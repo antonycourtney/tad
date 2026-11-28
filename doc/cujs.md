@@ -512,6 +512,86 @@ What D costs, and open questions:
 5. **The card pushes the rows below it down.** That's the price of keeping the grid uncovered while formats and colours change. In a long list, the card may need to be scrolled into view.
 6. **Date and true/false columns have no defaults** in this design, as in Tad today. If they gain settings (date formats, say), they would get chips too, and the Defaults row may then need to wrap.
 
+## Colouring by another column (round 3)
+
+A column can take its colours from another number column's values, hidden or not. In the mock-up, the "Direct: colored by another column" board shows revenue by product and quarter, coloured by profit, which is hidden. Gizmos, the best sellers, are red in every quarter.
+
+How it works in the Direct design:
+- **A By row** under Colors in the card: "Its own values", or any number column. The header menu has the same choice, under its swatches.
+- **Each cell takes its colour from the other column's value in the same row.** Under a column pivot, the matching copy is used: Sales in 2016 by Margin in 2016.
+- **The range is the other column's.** A diverging palette centres on zero (or the average) of the other column's values. When that column has values below zero and the palette is sequential, the card suggests a diverging one.
+- **Saying what the colours mean:**
+  - The header says "by Margin". Its tooltip gives the other column's range, and notes when that column is hidden.
+  - A cell's tooltip gives both values.
+  - The list shows a "by Margin" tag on the coloured column's row.
+  - The card notes when the other column is hidden.
+- **Several columns at once,** like every other setting. A mixed selection shows Mixed.
+- **When the other column is deleted,** the colours fall back to the column's own values.
+- **It's cheap to build.** Tad's pivot query already returns every column's aggregate, hidden ones included (`packages/aggtree/src/aggtree.ts`), so no extra query is needed.
+
+### What it changes in the journeys
+
+These are counted for D, with and without colouring by another column. Where it's used, the finished view changes, so each journey below says how.
+
+**Journey 4, Superstore:** Sales by year, coloured by Margin. Profit and Margin are hidden, and their values are in the tooltips.
+
+| Operation | D | Coloured by Margin |
+|---|---|---|
+| New columns: the year; Margin | 9 | 9 |
+| Hide all; show the values; pivot rows by Region, Category, Sub-Category; drag the year to Columns | 8: Sales, Profit and Margin | 6: Sales only |
+| Formats | 7: Sales and Profit with no decimals; Margin as a percentage | 6: Margin as a percentage (for the tooltips): click it, Percent; Sales with no decimals: click it, Custom, −, − |
+| Colours | 2: a diverging palette for Profit and Margin | 3: in Sales' card, a diverging palette, then By: Margin |
+| **Total** | **26** | **24** |
+| Data columns, over 4 years | 12 | **4** |
+
+The view answers the journey's question at a glance: what sells, and whether it makes money. Tables and Bookcases sell a lot and are red. The exact profit is one hover away rather than on screen.
+
+**Journey 6, CO₂:** each country's average yearly emissions (co2) by decade, coloured by emissions per person (co2_per_capita, hidden). Big emitters with low emissions per person, such as India, are pale. Small ones with high emissions, such as Qatar, are dark.
+
+| Operation | D | Coloured by co2_per_capita |
+|---|---|---|
+| Filter; New column decade | 8 | 8 |
+| Hide all; search; show the value; pivot rows by country and columns by decade | 5 | 5 (co2 instead) |
+| The value: by Avg, formatted | 6: co2_per_capita, 1 decimal, coloured | 6: co2, no decimals |
+| The source: co2_per_capita by Avg, 1 decimal | | 5: click it (the search "co2" lists it), menu, Custom, − |
+| Colours | (above) | 4: click co2, a palette, By: co2_per_capita |
+| Sort by the 2020s | 2 | 2 |
+| **Total** | **21** | **30** |
+| Data columns | 8 | 8, and 16 to show both values as numbers |
+
+It costs 9 more actions, and it answers a second question in the same 8 columns. But the countries are now ranked by total emissions. Nothing ranks them by emissions per person, because a column can't be sorted by its colours.
+
+**Journey 8, Iowa:** views 2 and 5 merge. Each category's sales, coloured by its price per liter (hidden), answer both "which categories sell most?" and "which are premium?".
+- In D, view 2 takes 3 actions and view 5 takes 12.
+- With colouring, the merged view takes 13: view 2's 3, the new column (5), hiding it (1), and colouring sales by it (4).
+- View 3's heatmap then needs By set back to sales' own values (+1).
+- In all, **49 actions instead of 50, in 4 views instead of 5.**
+
+**Journey 2, Titanic:** Count of passengers, coloured by survival rate (Survived by Avg, hidden), would halve the data columns from 4 to 2, at 14 actions against 12. But the survival rate is the journey's answer, and it would exist only as colour. Here the rate should stay a number.
+
+**Journey 5, NYC taxis:** no gain. Colouring tip % by the number of trips would flag cells based on few trips, but then the tip pattern leaves the colour. That needs a different encoding, such as fading cells with few rows.
+
+**Journeys 1 and 3:** no natural use. In journey 1, gross could be coloured by imdb_score, but that isn't the journey's question.
+
+**Journey 7, reading a view:** still no mode changes. The "by Margin" tag in the header and on the list row is what keeps the colours from being read as Sales' own. One gap remains: the hidden source's own row doesn't say that it colours another column.
+
+| Journey | D | Coloured by another column | Data columns |
+|---|---|---|---|
+| 2, Titanic | 12 | 14 | 4 → 2, but the answer becomes a colour |
+| 4, Superstore | 26 | **24** | **12 → 4** |
+| 6, CO₂ | 21 | 30 | 8 (16 for both as numbers); ranked by total, not per person |
+| 8, Iowa | 50 | **49** | 5 views → 4 |
+
+### Findings
+
+1. **It's worth most under a column pivot,** where every extra measure multiplies the columns (journey 4), and where a second question can share the same cells (journeys 6 and 8).
+2. **It changes what a view says.** The colouring column's exact values move into tooltips, and the rows can't be sorted by it. That suits "where are the losses?" and doesn't suit a view whose answer is the colouring column (journey 2).
+3. **The source's aggregation is a hidden dependency.** co2_per_capita sums by default. Summed over a decade's years, the 2020s (with only a few years of data) would look paler than the others, and wrongly. The aggregation is set on the source's own row, which is hidden. The By row should show the source's aggregation ("co2_per_capita · Avg") and let it be changed there.
+4. **Open questions:**
+   - Should a column coloured by another offer "Sort by its colours" in its header menu?
+   - Should the source's row in the list say what it colours?
+   - In journey 6's 80 columns, the By list needs search, as the column list has; the mock-up's plain menu wouldn't scale.
+
 ## Gaps the journeys expose
 
 These are features the journeys need, whatever the design:
