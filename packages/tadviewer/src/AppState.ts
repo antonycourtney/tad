@@ -12,6 +12,17 @@ import { Activity } from "./components/defs";
 
 export type ExportFormat = "csv" | "parquet";
 
+/** A message at the bottom of the table, usually with an Undo button. */
+export interface ToastState {
+  /** Tells one toast from the next (a new one restarts the timer). */
+  id: number;
+  text: string;
+  /** The button's label; "Undo" by default. */
+  actionLabel?: string;
+  /** What the button does; undoing the last change by default. */
+  onAction?: () => void;
+}
+
 export interface ParquetExportOptions {
   compression: "uncompressed" | "snappy" | "gzip" | "zstd";
 }
@@ -41,6 +52,7 @@ export interface AppStateProps {
   appLoadingTimer: Timer;
   activity: Activity;
   showRecordCount: boolean;
+  toast: ToastState | null;
 }
 
 const defaultAppStateProps: AppStateProps = {
@@ -59,6 +71,7 @@ const defaultAppStateProps: AppStateProps = {
   appLoadingTimer: new Timer(),
   activity: "None",
   showRecordCount: true,
+  toast: null,
 };
 
 export class AppState extends Immutable.Record(defaultAppStateProps) {
@@ -80,4 +93,5 @@ export class AppState extends Immutable.Record(defaultAppStateProps) {
   public readonly appLoadingTimer!: Timer;
   public readonly activity!: Activity;
   public readonly showRecordCount!: boolean;
+  public readonly toast!: ToastState | null;
 }

@@ -5,6 +5,7 @@ import { PagedDataView } from "./PagedDataView";
 import { Timer } from "./Timer";
 import * as reltab from "reltab";
 import { DataSourcePath } from "reltab";
+import { emptyHistory, UndoHistory } from "./undo";
 
 /**
  * Immutable representation of all state associated
@@ -28,6 +29,9 @@ export interface ViewStateProps {
   dataView: PagedDataView | undefined | null;
 
   delayedCalcMode: boolean; // If true, don't recalc from view params until user hits "apply"
+
+  /** Changes to viewParams that ⌘Z can undo (see undo.ts). */
+  undoHistory: UndoHistory;
 }
 
 const defaultViewStateProps: ViewStateProps = {
@@ -43,6 +47,7 @@ const defaultViewStateProps: ViewStateProps = {
   queryView: null,
   dataView: null,
   delayedCalcMode: true,
+  undoHistory: emptyHistory,
 };
 
 export class ViewState
@@ -61,4 +66,5 @@ export class ViewState
   public readonly queryView!: QueryView | undefined | null;
   public readonly dataView!: PagedDataView | undefined | null;
   public readonly delayedCalcMode!: boolean;
+  public readonly undoHistory!: UndoHistory;
 }

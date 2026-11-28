@@ -23,6 +23,7 @@ import { FilterBar } from "./ui/FilterBar";
 import { ViewSidebar } from "./ui/ViewSidebar";
 import { ActivityBar as NewActivityBar } from "./ui/ActivityBar";
 import { DataSourcePanel } from "./ui/DataSourcePanel";
+import { Toast } from "./ui/Toast";
 import {
   ExportDialog,
   ExportProgressDialog as NewExportProgressDialog,
@@ -433,6 +434,21 @@ export const AppPane: React.FunctionComponent<AppPaneProps> = ({
 
   let dsPath = viewState?.dsPath;
 
+  // ⌘Z and ⇧⌘Z (Ctrl+Z, Ctrl+Y) undo and redo changes to the view, except
+  // in text fields. Embedded in another app, only while Tad has the focus.
+  const paneRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const target: HTMLElement | Window | null = embedded ? paneRef.current : window;
+    if (target == null) {
+      return;
+    }
+    const onKeyDown = (e: Event) => {
+      actions.handleUndoKey(e as KeyboardEvent, stateRef);
+    };
+    target.addEventListener("keydown", onKeyDown);
+    return () => target.removeEventListener("keydown", onKeyDown);
+  }, [embedded, stateRef]);
+
   useDeepCompareEffect(() => {
     if (rtc && dsPath) {
       setTitleFromDSPath(rtc, dsPath);
@@ -479,6 +495,7 @@ export const AppPane: React.FunctionComponent<AppPaneProps> = ({
           onCellClick={onCellClick}
           onSelectionChange={onSelectionChange}
         />
+        {newUI ? <Toast toast={appState.toast} stateRef={stateRef} /> : null}
         {newUI ? (
           <FilterBar
             appState={appState}
@@ -513,7 +530,7 @@ export const AppPane: React.FunctionComponent<AppPaneProps> = ({
   );
   const ActivityBarImpl = newUI ? NewActivityBar : ActivityBar;
   mainContents = (
-    <div className="container-fluid full-height main-container tad-app-pane">
+    <div className="container-fluid full-height main-container tad-app-pane" ref={paneRef}>
       <DndProvider manager={dndManager}>
         <ActivityBarImpl
           activity={activity}

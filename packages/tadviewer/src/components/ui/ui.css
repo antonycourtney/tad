@@ -1985,3 +1985,61 @@ body.tui-col-resize * {
     animation-duration: 3s;
   }
 }
+
+/* The toast (Toast.tsx), as in the mock-up: dark, at the bottom of the table. */
+.tui-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 50px;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 8px;
+  background: #1c1917;
+  color: #fafaf9;
+  font-size: 12.5px;
+  box-shadow: 0 8px 24px rgba(28, 25, 23, 0.25);
+  white-space: nowrap;
+}
+
+.tui-toast-action {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  color: #9cc3ff;
+  font-weight: 600;
+}
+
+.tui-toast-action:hover {
+  text-decoration: underline;
+}
+
+.tui-toast-close {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #d6d3d1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex: none;
+}
+
+.tui-toast-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fafaf9;
+}
+
+.tui-toast button:focus-visible {
+  outline: 2px solid var(--tui-focus);
+  outline-offset: 2px;
+}

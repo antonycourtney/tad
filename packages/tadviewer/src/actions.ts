@@ -1,6 +1,6 @@
 import { ViewParams } from "./ViewParams";
 import { ViewState } from "./ViewState";
-import { AppState, ExportFormat } from "./AppState";
+import { AppState, ExportFormat, ToastState } from "./AppState";
 import * as reltab from "reltab";
 import { Activity, ColumnListTypes } from "./components/defs";
 import { Path, PathTree } from "aggtree";
@@ -23,6 +23,7 @@ import * as util from "./util";
 import { QueryView } from "./QueryView";
 import { chipsToFilterExp, filterExpToChips, RangeChip } from "./filterChips";
 import { newUI } from "./uiImpl";
+import * as undoHistory from "./undo";
 
 export async function initAppState(
   rtc: reltab.ReltabConnection,
@@ -202,13 +203,160 @@ export const openDataSourcePath = async (
 };
 
 // helper to hoist a ViewParams => ViewParams fn to an AppState => AppState
-// Always resets the viewport
-const vpUpdate =
+// Always resets the viewport.
+// The change is recorded in the view's undo history, and it dismisses the
+// toast (an action that shows one does so after its change).
+export const vpUpdate =
+  (f: (vp: ViewParams) => ViewParams, options: undoHistory.ChangeOptions = {}) =>
+  (s: AppState): AppState => {
+    const vs = s.viewState;
+    if (vs == null) {
+      return s;
+    }
+    const prev = vs.viewParams;
+    const next = f(prev);
+    if (next === prev) {
+      return s;
+    }
+    const history = undoHistory.recordChange(vs.undoHistory, prev, next, options);
+    return s
+      .set("viewState", vs.set("viewParams", next).set("undoHistory", history) as ViewState)
+      .set("toast", null) as AppState;
+  };
+
+// Like vpUpdate, for changes that aren't settings and so aren't undone, such as
+// expanding pivot rows:
+const vpNavUpdate =
   (f: (vp: ViewParams) => ViewParams) =>
   (s: AppState): AppState =>
-    s.updateIn(["viewState", "viewParams"], (vpu: unknown) =>
-      f(vpu as ViewParams)
-    ) as AppState;
+    s.viewState == null
+      ? s
+      : (s.updateIn(["viewState", "viewParams"], (vpu: unknown) =>
+          f(vpu as ViewParams)
+        ) as AppState);
+
+const applyUndo =
+  (step: typeof undoHistory.undo) =>
+  (s: AppState): AppState => {
+    const vs = s.viewState;
+    if (vs == null) {
+      return s;
+    }
+    const r = step(vs.undoHistory, vs.viewParams);
+    if (r == null) {
+      return s;
+    }
+    return s
+      .set(
+        "viewState",
+        vs.set("viewParams", r.viewParams).set("undoHistory", r.history) as ViewState
+      )
+      .set("toast", null) as AppState;
+  };
+
+/** Undo the last change to the view's settings. */
+export const undoView = (stateRef: StateRef<AppState>): void => {
+  update(stateRef, applyUndo(undoHistory.undo));
+};
+
+/** Redo the last change undone. */
+export const redoView = (stateRef: StateRef<AppState>): void => {
+  update(stateRef, applyUndo(undoHistory.redo));
+};
+
+/** Whether keys typed now go to a text field (whose undo is its own). */
+export const isTextEntry = (el: Element | null): boolean => {
+  if (el == null) {
+    return false;
+  }
+  if ((el as HTMLElement).isContentEditable) {
+    return true;
+  }
+  if (el.tagName === "TEXTAREA") {
+    return true;
+  }
+  if (el.tagName === "INPUT") {
+    const type = ((el as HTMLInputElement).type || "text").toLowerCase();
+    return !["checkbox", "radio", "button", "submit", "reset", "range", "color", "file"].includes(type);
+  }
+  return false;
+};
+
+// When ⌘Z was last handled from the keyboard. In Electron the Edit menu's
+// Undo has the same shortcut; this keeps one key press from undoing twice if
+// both see it.
+let lastKeyEditCommand = 0;
+
+/**
+ * ⌘Z or ⇧⌘Z pressed outside a text field: undo or redo a view change.
+ * Returns whether it was handled.
+ */
+export const handleUndoKey = (
+  e: KeyboardEvent,
+  stateRef: StateRef<AppState>
+): boolean => {
+  if (e.defaultPrevented || !(e.metaKey || e.ctrlKey) || e.altKey) {
+    return false;
+  }
+  const key = e.key.toLowerCase();
+  const isUndo = key === "z" && !e.shiftKey;
+  const isRedo = (key === "z" && e.shiftKey) || (key === "y" && e.ctrlKey && !e.metaKey);
+  if (!(isUndo || isRedo) || isTextEntry(document.activeElement)) {
+    return false;
+  }
+  e.preventDefault();
+  lastKeyEditCommand = Date.now();
+  if (isUndo) {
+    undoView(stateRef);
+  } else {
+    redoView(stateRef);
+  }
+  return true;
+};
+
+/**
+ * The Edit menu's Undo or Redo: in a text field, the field's own; otherwise
+ * the view's.
+ */
+export const editCommand = (
+  command: "undo" | "redo",
+  stateRef: StateRef<AppState>
+): void => {
+  if (Date.now() - lastKeyEditCommand < 250) {
+    return; // the key press already did it
+  }
+  if (isTextEntry(document.activeElement)) {
+    document.execCommand(command);
+  } else if (command === "undo") {
+    undoView(stateRef);
+  } else {
+    redoView(stateRef);
+  }
+};
+
+let nextToastId = 1;
+
+/**
+ * Show a toast. By default its button undoes the last change; pass
+ * actionLabel and onAction for another action.
+ */
+export const showToast = (
+  text: string,
+  stateRef: StateRef<AppState>,
+  options: { actionLabel?: string; onAction?: () => void } = {}
+): void => {
+  const toast: ToastState = { id: nextToastId++, text, ...options };
+  update(stateRef, (s) => s.set("toast", toast) as AppState);
+};
+
+/** Dismiss the toast (only if it's still the one with this id, if given). */
+export const dismissToast = (stateRef: StateRef<AppState>, id?: number): void => {
+  update(stateRef, (s) =>
+    s.toast != null && (id == null || s.toast.id === id)
+      ? (s.set("toast", null) as AppState)
+      : s
+  );
+};
 
 export const toggleShown = (
   cid: string,
@@ -414,14 +562,14 @@ export const openPath = (path: Path, stateRef: StateRef<AppState>) => {
   log.info("openPath: opening path: ", path);
   update(
     stateRef,
-    vpUpdate((viewParams) => viewParams.openPath(path))
+    vpNavUpdate((viewParams) => viewParams.openPath(path))
   );
 };
 
 export const closePath = (path: Path, stateRef: StateRef<AppState>) => {
   update(
     stateRef,
-    vpUpdate((viewParams) => viewParams.closePath(path))
+    vpNavUpdate((viewParams) => viewParams.closePath(path))
   );
 };
 
@@ -461,7 +609,9 @@ export const setDefaultFormatOptions = (
     stateRef,
     vpUpdate(
       (viewParams) =>
-        viewParams.setIn(["defaultFormats", colType], opts) as ViewParams
+        viewParams.setIn(["defaultFormats", colType], opts) as ViewParams,
+      // e.g. the decimals stepper's clicks:
+      { mergeKey: "format-default:" + colType }
     )
   );
 };
@@ -473,7 +623,9 @@ export const setColumnFormatOptions = (
 ) => {
   update(
     stateRef,
-    vpUpdate((viewParams) => viewParams.setColumnFormat(cid, opts))
+    vpUpdate((viewParams) => viewParams.setColumnFormat(cid, opts), {
+      mergeKey: "format:" + cid,
+    })
   );
 };
 
@@ -558,7 +710,10 @@ export const setFilter = (
 ) => {
   update(
     stateRef,
-    vpUpdate((viewParams) => viewParams.set("filterExp", fe) as ViewParams)
+    // Quick edits to the filter (e.g. typing) are undone together:
+    vpUpdate((viewParams) => viewParams.set("filterExp", fe) as ViewParams, {
+      mergeKey: "filter",
+    })
   );
 };
 

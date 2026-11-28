@@ -195,6 +195,8 @@ const init = async () => {
         contents: serState,
       });
     });
+    ipcRenderer.on("edit-undo", () => actions.editCommand("undo", stateRef));
+    ipcRenderer.on("edit-redo", () => actions.editCommand("redo", stateRef));
     ipcRenderer.on("set-show-hidden-cols", (event, val) => {
       actions.setShowHiddenCols(val, stateRef);
     });

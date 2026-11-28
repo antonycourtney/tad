@@ -111,7 +111,18 @@ export const createMenu = () => {
     });
   }
 
+  // Undo and Redo go to the window, which undoes a change to the view, or
+  // in a text field, the field's last edit:
+  const sendToWindow = (channel: string) => (
+    item: MenuItem,
+    focusedWindow: BaseWindow | undefined
+  ) => {
+    asBrowserWindow(focusedWindow)?.webContents.send(channel);
+  };
   const editSubmenu: MenuItemConstructorOptions[] = [
+    { label: "Undo", accelerator: "CmdOrCtrl+Z", click: sendToWindow("edit-undo") },
+    { label: "Redo", accelerator: "Shift+CmdOrCtrl+Z", click: sendToWindow("edit-redo") },
+    { type: "separator" },
     { label: "Cut", accelerator: "CmdOrCtrl+X", role: "cut" },
     { label: "Copy", accelerator: "CmdOrCtrl+C", role: "copy" },
     { label: "Paste", accelerator: "CmdOrCtrl+V", role: "paste" },

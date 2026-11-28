@@ -289,19 +289,29 @@ const noopSetLoadingCallback = (loading: boolean) => {};
  * manages issuing of query requests
  */
 
+/**
+ * How long changes to the view must pause before a query is sent for them.
+ * A change after a pause is queried at once; changes that follow it within
+ * this time (bulk edits, quick clicks through the Pivot box's states) wait
+ * until they settle, and are queried together.
+ */
+export const SETTLE_MS = 150;
+
 export class PivotRequester {
   /*
-   * 'pending' is really misnomer here -- for viewParams, offset and limit,
-   * which are the parameters observed by PivotRequester, they are really
-   * the 'most recent previous' parameters used to make an asynchronous request,
-   * which may or may not have already completed.  We want this because we
-   * need to compare application state changes with either what's currently
-   * displayed OR a pending request.
+   * The ViewParams of the latest change seen: the ones a query has been sent
+   * (or is about to be sent) for. Results of queries for any other ViewParams
+   * are stale, and dropped.
    */
   pendingViewParams: ViewParams | undefined | null;
-  pendingQueryRequest: Promise<QueryView> | undefined | null;
-  pendingDataRequest: Promise<void | PagedDataView> | undefined | null;
+  /** The ViewParams of currentQueryView. */
+  currentViewParams: ViewParams | undefined | null;
   currentQueryView: QueryView | undefined | null; // set when resolved
+  /** A query waiting for changes to settle. */
+  settleTimer: ReturnType<typeof setTimeout> | null;
+  lastChangeTime: number;
+  /** Counts data requests, so that only the latest one's rows are shown. */
+  dataRequestSeq: number;
 
   pendingOffset: number;
   pendingLimit: number;
@@ -327,11 +337,12 @@ export class PivotRequester {
       type: "filtered" | "unfiltered" | "view"
     ) => void
   ) {
-    const appState = mutableGet(stateRef);
-    this.pendingQueryRequest = null;
     this.currentQueryView = null;
-    this.pendingDataRequest = null;
+    this.currentViewParams = null;
     this.pendingViewParams = null;
+    this.settleTimer = null;
+    this.lastChangeTime = 0;
+    this.dataRequestSeq = 0;
     this.pendingOffset = 0;
     this.pendingLimit = 0;
     this.errorCallback = errorCallback;
@@ -343,23 +354,30 @@ export class PivotRequester {
 
     // And invoke onStateChange initially to get things started:
     this.onStateChange(stateRef);
-  } // issue a data request from current QueryView and
-  // offset, limit:
+  }
 
+  /** Whether results for these ViewParams are still wanted. */
+  isCurrent(viewParams: ViewParams): boolean {
+    return viewParams === this.pendingViewParams;
+  }
+
+  // issue a data request from a QueryView (for viewParams) and the
+  // viewport's offset and limit:
   sendDataRequest(
     stateRef: oneref.StateRef<AppState>,
-    queryView: QueryView
-  ): Promise<PagedDataView> {
+    queryView: QueryView,
+    viewParams: ViewParams
+  ): Promise<PagedDataView | null> {
     this.setLoadingCallback(true);
     const appState: AppState = mutableGet(stateRef);
     const viewState = appState.viewState;
-    const viewParams = viewState.viewParams;
     const [offset, limit] = paging.fetchParams(
       viewState.viewportTop,
       viewState.viewportBottom
     );
     this.pendingOffset = offset;
     this.pendingLimit = limit;
+    const seq = ++this.dataRequestSeq;
     const dreq = requestDataView(
       viewState.dbc,
       viewParams,
@@ -368,9 +386,12 @@ export class PivotRequester {
       limit,
       this.onViewQuery
     );
-    this.pendingDataRequest = dreq;
-    dreq.then((dataView) => {
-      this.pendingDataRequest = null;
+    return dreq.then((dataView) => {
+      // A later request (for other view settings, or other rows) replaces
+      // this one:
+      if (seq !== this.dataRequestSeq || !this.isCurrent(viewParams)) {
+        return null;
+      }
       oneref.update(
         stateRef,
         vsUpdate(
@@ -383,7 +404,89 @@ export class PivotRequester {
       this.setLoadingCallback(false);
       return dataView;
     });
-    return dreq;
+  }
+
+  // issue the queries for the view's current settings:
+  sendQueryRequest(stateRef: oneref.StateRef<AppState>) {
+    const appState: AppState = mutableGet(stateRef);
+    const viewState = appState.viewState;
+    if (viewState === null) {
+      return;
+    }
+    const viewParams = viewState.viewParams;
+    if (!this.isCurrent(viewParams)) {
+      return;
+    }
+    // TODO: interrupt the queries for earlier settings (their results are
+    // dropped, but the database still runs them).
+    // NOTE!  Very important to pass queryView (latest from appState) and not
+    // this.currentQueryView, which may be stale.
+    const qreq = requestQueryView(
+      viewState.dbc,
+      viewState.baseQuery,
+      viewState.baseSchema,
+      viewParams,
+      appState.showRecordCount,
+      viewState.queryView,
+      this.onViewRowCount,
+      this.onViewRowCountResolved
+    );
+    qreq
+      .then((queryView) => {
+        if (!this.isCurrent(viewParams)) {
+          return null; // the view changed since; its own query follows
+        }
+        this.currentQueryView = queryView;
+        this.currentViewParams = viewParams;
+        oneref.update(
+          stateRef,
+          vsUpdate((vs: ViewState) => {
+            /*
+             * queryView.rowCount may have changed since last data request;
+             * trim viewport to ensure its in range
+             */
+            const [viewportTop, viewportBottom] = paging.clampViewport(
+              queryView.rowCount,
+              vs.viewportTop,
+              vs.viewportBottom
+            );
+            return vs
+              .set("viewportTop", viewportTop)
+              .set("viewportBottom", viewportBottom)
+              .set("queryView", queryView) as ViewState;
+          })
+        );
+        return this.sendDataRequest(stateRef, queryView, viewParams);
+      })
+      .catch((err) => {
+        if (!this.isCurrent(viewParams)) {
+          return; // an error for settings since changed
+        }
+        console.error(
+          "PivotRequester: caught error updating view: ",
+          err.message,
+          err.stack
+        );
+        this.setLoadingCallback(false);
+        oneref.update(
+          stateRef,
+          vsUpdate((vs: ViewState) =>
+            vs.update("loadingTimer", (lt) => lt.stop())
+          )
+        );
+        if (this.errorCallback) {
+          this.errorCallback(err instanceof Error ? err : new Error(err));
+        }
+      });
+    const ltUpdater = util.pathUpdater<AppState, Timer>(stateRef, [
+      "viewState",
+      "loadingTimer",
+    ]);
+    const nextAppState = appState.updateIn(
+      ["viewState", "loadingTimer"],
+      (lt) => (lt as Timer).run(200, ltUpdater as unknown as TimerUpdater)
+    ) as AppState;
+    oneref.update(stateRef, (_) => nextAppState);
   }
 
   onStateChange(stateRef: oneref.StateRef<AppState>) {
@@ -394,129 +497,38 @@ export class PivotRequester {
       return;
     }
 
-    const { queryView } = viewState;
     const viewParams = viewState.viewParams;
 
     if (viewParams !== this.pendingViewParams) {
-      /*
-      log.debug(
-        "*** onStateChange: requesting new query: ",
-        viewState.toJS(),
-        this.pendingViewParams?.toJS()
-      );
-      */
-      /*
-      const viewStateJS = viewState.toJS();
-      const pendingJS = this.pendingViewParams?.toJS();
-      if (viewStateJS && pendingJS) {
-        const diffs = getObjectDiff(
-          viewState.toJS(),
-          this.pendingViewParams?.toJS()
-        );
-        console.log("*** state change diffs: ", diffs);
-      }
-      */
-
-      // Might be nice to cancel any pending request here...
-      // failing that we could calculate additional pages we need
-      // if viewParams are same and only page range differs.
-      const prevViewParams = this.pendingViewParams as ViewParams;
       this.pendingViewParams = viewParams;
-      // NOTE!  Very important to pass queryView (latest from appState) and not
-      // this.currentQueryView, which may be stale.
-      // TODO:  The sequencing and control flow here is really subtle; we should rework this to make
-      // it easier to reason about the sequencing.
-      const qreq = requestQueryView(
-        viewState.dbc,
-        viewState.baseQuery,
-        viewState.baseSchema,
-        this.pendingViewParams,
-        appState.showRecordCount,
-        queryView,
-        this.onViewRowCount,
-        this.onViewRowCountResolved
-      );
-      this.pendingQueryRequest = qreq;
-      this.pendingDataRequest = qreq
-        .then((queryView) => {
-          this.currentQueryView = queryView;
-          oneref.update(
-            stateRef,
-            vsUpdate((vs: ViewState) => {
-              /*
-               * queryView.rowCount may have changed since last data request;
-               * trim viewport to ensure its in range
-               */
-              const [viewportTop, viewportBottom] = paging.clampViewport(
-                queryView.rowCount,
-                vs.viewportTop,
-                vs.viewportBottom
-              );
-              return vs
-                .set("viewportTop", viewportTop)
-                .set("viewportBottom", viewportBottom)
-                .set("queryView", queryView) as ViewState;
-            })
-          );
-          /*
-          log.debug(
-            "*** onStateChange: sending request to satisfy view state update"
-          );
-          */
-          return this.sendDataRequest(stateRef, queryView);
-        })
-        .catch((err) => {
-          console.error(
-            "PivotRequester: caught error updating view: ",
-            err.message,
-            err.stack
-          );
-          this.setLoadingCallback(false);
-          // TODO:
-          // remoteErrorDialog("Error constructing view", err.message); // Now let's try and restore to previous view params:
-          oneref.update(
-            stateRef,
-            vsUpdate((vs: ViewState) =>
-              vs.update("loadingTimer", (lt) => lt.stop())
-            )
-          );
-          if (this.errorCallback) {
-            this.errorCallback(err instanceof Error ? err : new Error(err));
-          }
-        });
-      const ltUpdater = util.pathUpdater<AppState, Timer>(stateRef, [
-        "viewState",
-        "loadingTimer",
-      ]);
-      const nextAppState = appState.updateIn(
-        ["viewState", "loadingTimer"],
-        (lt) => (lt as Timer).run(200, ltUpdater as unknown as TimerUpdater)
-      ) as AppState;
-      oneref.update(stateRef, (_) => nextAppState);
-    } else {
-      if (
-        this.currentQueryView !== null &&
-        !paging.contains(
-          this.pendingOffset,
-          this.pendingLimit,
-          viewState.viewportTop,
-          viewState.viewportBottom
-        )
-      ) {
-        // No change in view parameters, but check for viewport out of range of
-        // pendingOffset, pendingLimit:
-        const qv: QueryView = this.currentQueryView as any; // Flow misses null check above!
-        /*
-        log.debug(
-          "*** onStateChange: sending request because paging parameters out of viewport: ",
-          this.pendingOffset,
-          this.pendingLimit,
-          viewState.viewportTop,
-          viewState.viewportBottom
-        );
-        */
-        this.sendDataRequest(stateRef, qv);
+      const now = Date.now();
+      const settling = now - this.lastChangeTime < SETTLE_MS;
+      this.lastChangeTime = now;
+      if (this.settleTimer !== null) {
+        clearTimeout(this.settleTimer);
+        this.settleTimer = null;
       }
+      if (settling) {
+        this.settleTimer = setTimeout(() => {
+          this.settleTimer = null;
+          this.sendQueryRequest(stateRef);
+        }, SETTLE_MS);
+      } else {
+        this.sendQueryRequest(stateRef);
+      }
+    } else if (
+      this.currentQueryView != null &&
+      this.currentViewParams === viewParams &&
+      !paging.contains(
+        this.pendingOffset,
+        this.pendingLimit,
+        viewState.viewportTop,
+        viewState.viewportBottom
+      )
+    ) {
+      // No change in view parameters, but the viewport is out of the range of
+      // pendingOffset, pendingLimit:
+      this.sendDataRequest(stateRef, this.currentQueryView, viewParams);
     }
   }
 }
