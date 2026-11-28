@@ -269,6 +269,7 @@ For `doc/site/index.html`, when the new UI ships:
   - Tags replace the Layout / Aggregation / Format switch.
   - The Pivot box cycles Rows → Columns → off, and pivoting hides the column.
   - Walked through all eight journeys in `doc/cujs.md`: the same as the new UI for layout, and fewer actions, moves and mode changes wherever display settings change. Open questions are listed there.
+- **The plan for building the Direct design is in `doc/direct-plan.md`** (2026-11-28). It covers the query layer, the saved view (version 5) and phases 0–7, and lists the decisions it needs.
 - Colouring a column by another column's values (2026-11-28), in the mock-up on the Direct design: a By row under Colors, "by Margin" in the header, both values in the tooltip. Walked through the journeys in `doc/cujs.md`.
   - Most useful under column pivots: Superstore's sales coloured by margin needs 4 columns instead of 12.
   - Open questions: show the source's aggregation in the By row; sorting by the colours; a tag on the source's row.
@@ -295,3 +296,4 @@ For `doc/site/index.html`, when the new UI ships:
 - 2026-11-28: the Direct design, from review: "Columns" has a row of its own, above the search; type defaults have a row of chips of their own, and their card opens there.
 - 2026-11-28: the Direct design's card picks colours with the header menu's swatches (an empty one for none), not an Off / On switch and a Palette row.
 - 2026-11-28: colouring by another column, mocked up on the Direct design and walked through the journeys.
+- 2026-11-28: `doc/direct-plan.md`, the implementation plan for the Direct design. The journeys now use a distinct count, not Uniq, for journey 8's stores; Uniq doesn't count.

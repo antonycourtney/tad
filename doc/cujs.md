@@ -175,13 +175,13 @@ Rebuilds `packages/tad-app/csv/movie-grossByCountryDirector.tad`.
   - BigQuery ML's contribution-analysis tutorial: which vendors drove a change between years;
   - the ialiquor R package's vignette: the top county each year, and profit by type.
 - **Finished views, one after another:**
-  1. **Where are sales highest?** Rows: County. Columns: Sale (Dollars) as whole dollars, and the number of distinct stores (Store Number, by Uniq). Sorted by sales, highest first.
+  1. **Where are sales highest?** Rows: County. Columns: Sale (Dollars) as whole dollars, and the number of distinct stores (Store Number, counted distinct; see Gaps). Sorted by sales, highest first.
   2. **Which categories sell most?** The same, but by Category Name, and with Volume Sold (Liters) too.
   3. **When do people buy?** Rows: year. Columns: month. Each cell is the total sales, coloured, so that the December and June peaks stand out.
   4. **Which vendors are growing?** Rows: Vendor Name. Columns: year. Sorted by the latest year.
   5. **What does a liter cost, in each category?** Rows: Category Name. A new column, price per liter = sum(Sale) / sum(Liters), sorted highest first.
 - **Operations:**
-  1. Show only Sale (Dollars) and Store Number. Pivot by County. Aggregate Store Number by Uniq. Sort by sales, descending. Show sales with no decimals.
+  1. Show only Sale (Dollars) and Store Number. Pivot by County. Aggregate Store Number by a distinct count. Sort by sales, descending. Show sales with no decimals.
   2. Swap County for Category Name in the pivot, and show Volume Sold (Liters).
   3. New columns: the year and the month of Date. *(Proposed.)* Pivot rows by year and columns by month. Show only sales, and colour it. Stop sorting by sales, so the years stay in order.
   4. Change the pivot to Vendor Name in the rows and the year in the columns. Sort by the latest year's column.
@@ -378,7 +378,7 @@ The card opens under the row that was clicked, so attention never leaves the lis
 | View | Operations | B | D |
 |---|---|---|---|
 | 1 | Hide all; show sales and Store Number; pivot by County; sort by sales, descending | 6 | 6 |
-| | Store Number by Uniq; sales with no decimals | 9: Aggregation, menu; Format, open, Custom, −, −, close | 7: name, menu; name, Custom, −, − |
+| | Store Number by distinct count; sales with no decimals | 9: Aggregation, menu; Format, open, Custom, −, −, close | 7: name, menu; name, Custom, −, − |
 | 2 | County out of the pivot, Category Name in; show liters | 3 | 3 |
 | 3 | New columns year and month; pivot rows by year and columns by month; hide liters and Store Number; colour sales; remove the sort | 17: B must also hide the year, which pivoting leaves shown | 16 |
 | 4 | Month out of the pivot, and hidden again; year from Rows to Columns; Vendor Name into Rows; sort by the latest year | 6 | 6 |
@@ -602,4 +602,5 @@ These are features the journeys need, whatever the design:
 - **A count per cell under a column pivot** (journey 2).
 - **One colour scale across a column's pivoted copies,** so that the 8 decades are comparable (journey 6).
 - **Comparing pivoted columns.** A vendor's growth from one year to the next (journey 8) is a change between two of a column's pivoted copies, not a formula over one row.
+- **A distinct count** (journey 8). Tad's Uniq shows a group's value only when every row has the same one; it doesn't count.
 - **Spotting repeated rows.** Journey 8's data repeats two months, and nothing in a pivot would show it.

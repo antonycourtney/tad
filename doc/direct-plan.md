@@ -1,0 +1,306 @@
+# Implementing the Direct design
+
+This plan covers everything the mock-up's Direct boards show:
+- the Direct sidebar: the column list, settings cards, tags and the Defaults row;
+- the features the boards rely on: calculated columns, column pivots, colours by value, and colouring by another column;
+- the many-columns study's selection, bulk edits and undo.
+
+**Sources of truth:**
+- the mock-up's boards: Direct, Direct-One, -Many, -Default, -Pivot and -ColorBy, plus the Proposal's Scene boards;
+- the walkthroughs in `doc/cujs.md`.
+
+Each phase ends with the relevant journeys walked in the real app, and with screenshots compared side by side with the boards.
+
+The work builds on the new UI as it stands. Steps 1–7 of `doc/ui-todo.md` are done. The new UI draws its grid with `DomDataGrid`; `GlideDataGrid` is a spike and isn't part of this plan.
+
+## Where things stand
+
+| Feature | In Tad today | Needed |
+|---|---|---|
+| Show, pivot (rows), sort, column order | Yes. `ViewParams.displayColumns`, `vpivots` and `sortKey` | A list in table order whose rows don't move. Pivoting hides the column |
+| Per-column aggregation | Yes. `aggMap`, one `AggFn` per column | Type defaults for aggregation, a distinct count, and avg typed as real |
+| Formats | Yes. Numbers: auto, full, custom (decimals, 1,000s, exponential); text: links. Type defaults for string, integer, real and boolean | Date formats by grain, names for date parts, range labels; later, percent |
+| Several columns at once, undo | No. Nothing in the code keeps a history | A shared selection, bulk edits, an Undo toast and ⌘Z |
+| Settings next to the column | A format popover and the Layout / Aggregation / Format modes | The settings card, row tags and the Defaults row |
+| Colours by value | No | Palettes, per-level ranges, legends, and colouring by another column |
+| Calculated columns | No. `extend` takes only a small typed expression tree, and raw SQL is possible only as a whole query (`sqlQuery`) | A SQL expression node, a describe and check call, the formula bar and templates |
+| Column pivots | No. Nothing like a crosstab, `PIVOT` or conditional aggregation | Spread columns, a query for the keys, stacked headers, Columns and Values shelves |
+| .tad files | Version 4: the data source path and `viewParams.toJS()`. Electron only; the web app has no save or load | Version 5, with the new fields |
+
+## Query layer (reltab, aggtree)
+
+### 1. Calculated columns: a SQL expression node
+
+- **Add `SqlExp { expType: "SqlExp", sql: string, type: string }` to `ColumnExtendExp`** (`reltab/src/defs.ts:139`).
+  - `colExtendExpToSqlStr` emits `(sql)` verbatim.
+  - `getSchema` takes the type from the node (`getSchema.ts:190-267`).
+  - Add it to the JSON reviver (`QueryExp.ts:199-210`) so it crosses Electron IPC and the web server. Add it to `toJS`.
+- **The type comes from DuckDB, not from inference.** reltab infers result schemas statically (`DataSource.ts:143`), so the node has to carry its type.
+- **Add a call that describes an expression.**
+  - `DbDriver.getSqlQuerySchema` exists (`DataSource.ts:67`, `reltab-duckdb.ts:255`), but it isn't on `DataSourceConnection` or in the remote protocol.
+  - Add `describeExpr(baseQuery, sql)`. It runs `DESCRIBE SELECT (sql) AS x FROM (<base>)` and returns the type or DuckDB's error text.
+  - It goes into `DataSourceConnection`, `remote/Connection.ts`, `remote/server.ts`, the Electron client and the web client.
+- **Dependencies between calculated columns.**
+  - DuckDB appends extends to one SELECT list (`allowNonConstExtend`, `DuckDBDialect.ts:133`; `toSql.ts:403-419`).
+  - A column that uses another calculated column therefore relies on DuckDB's lateral column aliases. Test this. If it fails, wrap a subquery whenever a `SqlExp` refers to an extended column.
+- **DuckDB only.** Hide "New column" for other dialects.
+- **Safety.** A .tad file from someone else carries SQL, which runs when the file is opened.
+  - Before running any saved expression, parse it with DuckDB's `json_serialize_sql`.
+  - Accept only scalar expressions: no subqueries, no table functions, and no functions that read files, the environment or the network (the `read_*` functions, `glob`, `getenv`, and so on).
+  - A rejected column opens disabled, with a message saying why.
+  - Decide between an allow-list and a deny-list (see Decisions).
+
+### 2. Column pivots: spread columns, then the usual pivot
+
+A column pivot is a row-level transform that runs before aggtree.
+- For each value column `v` and each key `k` of the column pivot, add the extend `v@k = CASE WHEN cp = k THEN v END`.
+- aggtree already aggregates every column of the base schema (`aggtree.ts:381-384`). Each `v@k` therefore becomes a conditional aggregate, using `v`'s AggFn, at every row level and in the totals row.
+
+This gives, with no change to aggtree:
+- **Sums, averages, counts, min, max, Uniq and the distinct count,** all correct per key, since NULLs are ignored.
+- **Leaf rows** whose value shows only under its own key.
+- **Sorting by a pivoted column.** It's an ordinary sort key on `v@k`, handled by `getSortQuery` (`aggtree.ts:215-247`).
+- **Totals columns:** `v` itself. **Subtotals** for a multi-level column pivot: `CASE WHEN cp1 = k1 THEN v END`.
+
+What's new:
+- **reltab: a conditional value node,** `CaseExp { when: FilterExp, then: ValExp }`, which becomes `CASE WHEN … THEN … END`.
+  - It's portable, so column pivots work on every driver.
+  - Comparisons need typed literals for dates, timestamps and booleans. A NULL key becomes `IS NULL`.
+  - Add it to the reviver.
+- **A query for the keys.**
+  - It returns the distinct key tuples under the current filters, ordered A–Z or newest first.
+  - Ask for one more than the cap (24 in the mock-up), to know when there are more. Re-run it when filters or calculated columns change.
+  - So a change makes two round trips: the keys, then the tree.
+- **Synthetic column ids** (such as `_cp2_5`), with a client-side map from each id to its value, key path and kind (key, subtotal or total).
+  - Saved sort keys refer to `{column, key}`, not to the ids.
+- **Only Values are spread** (plus colour sources, in phase 5). The query's width is values × keys.
+
+### 3. Aggregation
+
+- **Add `countDistinct`:** `count(DISTINCT x)`, offered for every type (`AggFn.ts`, `pp.ts:23-59`).
+  - Tad's Uniq shows a group's value only when all its rows agree, so it isn't a distinct count.
+- **Fix result types.** The output keeps the input's type (`getSchema.ts:74`), so an average of integers is typed integer and shows no decimals.
+  - Avg should give real; count and the distinct count, integer.
+  - Check what this changes in e2e snapshots.
+- **Type defaults for aggregation** are a viewer concern: `aggMap` is filled per column from the view's defaults before `vpivot` is called (`PivotRequester.ts:173-175`).
+
+### 4. Ranges for colours
+
+- **Each pivot level has its own range,** as in the mock-up. Leaf rows have one too.
+  - For level d, group by the first d pivot columns with the coloured columns' aggregations. Then group that result by nothing, for min, max, the mean and a count.
+  - Under a column pivot, the range covers all of a value's copies. Combine the per-copy results in the client.
+- **Add `getLevelStats(depth, columns)` to aggtree.**
+  - Run it only for the levels on screen, after the tree query.
+  - Cache it on everything in the view except the open paths and the sort.
+- **Totals rows and totals columns stay uncoloured.**
+
+### 5. Types and dates
+
+- **DuckDB's DATE and TIME map to the timestamp kind** (`DuckDBDialect.ts:141-170`).
+  - Map DATE to the date kind, so dates can have formats by grain.
+  - Add date to `FormatDefaults`.
+  - Check how today's date columns render after the change.
+
+## The saved view: ViewParams version 5
+
+All the new fields are optional and get defaults. `deserialize` migrates version 4. Bump `VIEW_PARAMS_FORMAT_VERSION` to 5 (`ViewParams.ts:98`), and `TAD_FILE_FORMAT_VERSION` to 5 (`tad-app/src/openParams.ts`). Versions since the new UI's step 2 warn when a file is newer than they are (`electronRenderMain.tsx:67-75`). Older ones don't check.
+
+| Field | Meaning | From version 4 |
+|---|---|---|
+| `columnOrder: string[]` | Every column, calculated ones included, in the list's order | `displayColumns`, then the rest in table order |
+| `displayColumns` (kept) | The shown columns, in order. Still written, so older versions can read the file | Unchanged |
+| `pivotHidden: string[]` | Columns that pivoting hid, to show again when they leave the pivot | Empty |
+| `calcColumns: {id, sql, type, grain?}[]` | Calculated columns | Empty |
+| `colPivot: string[]`, `values: string[]` | The Columns and Values shelves | Empty |
+| `colPivotOptions` | Values above or below; subtotals; totals column; newest first; names for values; aggregation in names | Defaults as in the mock-up |
+| `defaultAggs` | Aggregation per kind (integer, real, string, …) | `reltab.defaultAggFn` per kind |
+| `columnColors: Map<id, {on?, palette?, reversed?, center?, by?}>` | A column's own colour settings. Each one overrides the type default separately | Empty |
+| `defaultColors` | Colours per kind (on, palette, direction, centre) | Off |
+| `defaultFormats` (extended) | Adds date | Date in ISO form |
+| Number format options | Adds `names` (month, weekday, quarter) and `rangeStep`; later `percent` | Off |
+| `sortKey` | Entries can name a pivoted column's key: `[{column, key}, asc]` | Unchanged |
+
+Not saved (UI state in `ViewState`):
+- the selection and its anchor;
+- where the card is open, and whether it shows a type default;
+- the toast;
+- the undo history;
+- the formula bar's draft.
+
+## Phases
+
+The phases are listed in order of dependence. Each one can ship behind the new UI and be committed to master as usual. Sizes are relative.
+
+### Phase 0: groundwork (M)
+
+- **ViewParams version 5** with migration. Add round-trip unit tests: version 4 to 5, version 5 to 5, and version 5 still read by version 4 code through `displayColumns`.
+- **Undo.**
+  - Keep `past` and `future` ViewParams in `ViewState`, bounded to about 100 steps. `vpUpdate` (`actions.ts:206-211`) records them.
+  - Merge quick repeats, such as the decimals stepper.
+  - ⌘Z and ⇧⌘Z go in the app menu (`appMenu.ts`). The history is cleared when a view opens.
+  - A Toast component with an action button.
+- **Stale results and settling.**
+  - `PivotRequester` applies every query result when it arrives, even one for a view that has since changed (`PivotRequester.ts:418-462`; its own comment says cancelling would be nice). A slow query for an earlier view can therefore overwrite a newer one. Phase 1's quick clicks and bulk edits make this likelier.
+  - Drop results whose ViewParams are no longer the pending ones.
+  - Wait about 150 ms after a change before querying, so that clicking the Pivot box through its cycle doesn't query each step.
+  - Later: interrupt running DuckDB queries.
+- **reltab:** `countDistinct`; result types for avg and count; DATE as the date kind.
+
+### Phase 1: the Direct sidebar on today's features (L)
+
+The goal is Direct as on its boards, apart from colours, calculated columns and column pivots.
+- **The column list** replaces the Layout mode.
+  - Rows are in `columnOrder` (or A–Z), and don't move when shown or hidden.
+  - Each row has a type icon (which is also its selection box), its name (click to select it and open its card), a chevron, and the Show, Pivot and Sort boxes.
+  - In this phase Pivot cycles Rows → off; Columns arrives in phase 4.
+  - The All row has the show-all tri-state, the selection label and the select menu: by type, by own settings, all but.
+  - Search, and drag to reorder (dnd-kit is already in use).
+- **Selection.**
+  - Click, ⌘-click and Shift-click, shared with the grid's headers (⌘-click or Shift-click a header in `DomDataGrid`).
+  - A box on a selected row applies to the whole selection.
+  - A change to more than one column shows an Undo toast.
+  - Esc closes the card and clears the selection.
+- **Pivoting hides the column**, using `pivotHidden`. Taking it out of the pivot shows it again.
+  - The toast offers "Show it too", and stops after the first few times (a pref).
+- **The settings card:** a new component, opened under its row.
+  - Header: the title, a sub-line, the ⋯ menu and ×.
+  - Rows: Aggregate, Format (Auto / Full / Custom, the decimals stepper, 1,000s) and Text, with Mixed, blue for own settings, and ↺.
+  - Footer: a link to the type default, and back.
+  - Reuse `FormatEditor`'s logic (`FormatEditor.tsx:126-220`) in the new layout.
+  - The header menu's "Format…" and a click on a shelf chip open the same card.
+- **Tags** on rows for own aggregation and format.
+- **The Defaults row:** Integer, Real and Text chips with counts. Each opens the type-default card, and the columns of that type are highlighted.
+- **Remove the Layout / Aggregation / Format modes.** Options (histograms, totals as top row) and "Label leaf rows with" stay.
+- **Tests:**
+  - Update the e2e driver `new-ui-controls.ts`.
+  - Unit tests for the bulk edits, written as pure ViewParams transforms in a new module.
+  - e2e for journeys 1, 1b, 3 and 7.
+- **Done when** journeys 1, 1b, 3 and 7 take the counts in `doc/cujs.md` (12, 23 and 14 actions, no mode changes), and the Direct, Direct-One, Direct-Many and Direct-Default boards match.
+
+### Phase 2: colours by value (M–L)
+
+- **`colorScales.ts`:** port the mock-up's seven palettes, the ramp interpolation, the text contrast and the swatch gradients.
+- **`columnColors` and `defaultColors`.** `getLevelStats` (query layer §4).
+- **`DomDataGrid`:**
+  - cell backgrounds and text colour;
+  - the legend bar in the header, with its range in a tooltip;
+  - tooltips on coloured cells;
+  - coloured histogram bars.
+- **The card:**
+  - Colors is a row of swatches: the empty one first, a dot for what the type default gives, a dark ring for inherited settings and a blue one for own.
+  - Low → high, and Center for diverging palettes.
+- **The header menu:** the swatches, Low → high and the legend's words. The same in the menu for several selected columns.
+- **Elsewhere:** tags and the Defaults chips' swatches; the type default's card.
+- **Tests:** unit tests for the scales; an aggtree test of the level ranges on SQLite; e2e for journey 3's colours.
+
+### Phase 3: calculated columns (L)
+
+- **reltab:** `SqlExp`, `describeExpr` and the safety check (query layer §1).
+- **The base query** is the table plus the calculated columns, before the filters, so filters and value lists can use them.
+  - One helper builds it for every user: `PivotRequester.ts:177`, `filterQueries.ts`, export and histograms.
+- **The formula bar** above the grid, as in the mock-up.
+  - The editor: syntax colours, and autocomplete for columns and for functions (from `duckdb_functions()`, cached).
+  - A check after a 300 ms pause, showing the type or the error.
+  - A "did you mean" fix, from DuckDB's candidate bindings, with edit distance over the column names as a fallback.
+  - The draft shown as a preview column in the grid; a name field; Add and Cancel.
+- **Templates** under "New column ›" in the header menu and the list's + button: date parts, ranges, high or low, text parts, contains, joined, true/false as 1 or 0, and a custom expression. Port `templatesFor` from the mock-up.
+- **Display formats that templates set:**
+  - dates by grain (2026-Q1, Q1 2026, …): new date format options;
+  - month, weekday and quarter names, and range labels (500–1,000): `names` and `rangeStep` on number formats.
+- **Edit, rename and delete,** from the header menu and the card's ⋯.
+  - Renaming updates references in other expressions; the replacement has to be token-aware.
+  - Deleting a column that others use lists them first.
+  - Sort keys, filters and pivots on a deleted column are removed.
+- **Opening a view whose table has changed:** a calculated column that no longer checks is marked broken, its dependents too, and the view still opens.
+- **Tests:**
+  - reltab: `toSql` of `SqlExp`, and the reviver.
+  - DuckDB: the describe call, the safety check and lateral aliases.
+  - Unit: renaming and the templates.
+  - e2e: add a column from a template; an error and its fix; save and reopen.
+- **Done when** the Scene-Formula, Scene-Autocomplete and Scene-Error boards match, and journeys 4, 5 and 6 can make their new columns.
+
+### Phase 4: column pivots (XL)
+
+- **reltab:** `CaseExp`.
+- **The spread transform, the keys query and the column map** (query layer §2).
+- **ViewParams:** `colPivot`, `values` and `colPivotOptions`; sort keys on pivoted columns.
+- **Shelves:** Columns and Values (`Shelves.tsx`, `ShelfName`), dragging between Rows, Columns and Values, and chips that open the card.
+- **The Pivot box** cycles Rows → Columns → off, with marks for the level.
+- **`DomDataGrid`:**
+  - stacked headers (the column pivot's levels, plus a row for the values, above or below);
+  - sorting from a header cell;
+  - styles for totals and subtotals;
+  - the header options popover (right-click): values above or below, subtotals, newest first, names, aggregation in names;
+  - leaf rows;
+  - one colour range per value block (§4).
+- **The cap:** a notice when there are more keys than are shown, with a way to show more.
+- **Export:** what's shown (spread) or the flat rows (see Decisions).
+- **Tests:**
+  - aggtree on SQLite: spread sums, counts, averages, Uniq and the distinct count; NULL keys; date keys; subtotals; sorting by a key column.
+  - e2e for journeys 2, 4 and 6 on small fixtures.
+- **Done when** the Scene-Stacked and Direct-Pivot boards match, and journeys 2, 4 and 6 walk as counted.
+
+### Phase 5: colour by another column (S–M)
+
+- **The model and the query:**
+  - `columnColors[c].by`.
+  - Under a column pivot, the source column is spread too (`source@k`).
+  - Ranges come from the source.
+  - The cell takes the source's value from its own row.
+- **What it shows:**
+  - The tooltip gives both values; the header says "by X", widening a plain column to fit; the list row gets a tag.
+  - The By row in the card and in the header menu. It needs a searchable list, for wide tables like journey 6's.
+- **Findings from the walkthroughs:**
+  - The By row shows the source's aggregation ("co2_per_capita · Avg") and lets it be changed there.
+  - If the source column disappears, the colours fall back to the column's own values.
+- **Done when** the Direct-ColorBy board matches and journey 4's view coloured by Margin takes 24 actions.
+
+### Phase 6: gaps from the journeys (each needs a design pass first)
+
+- **A percentage format** (journeys 2, 4 and 5).
+- **Formulas over aggregates**, such as Margin as sum(Profit) / sum(Sales), and price per liter (journeys 4 and 8).
+  - In reltab, an `AggColSpec` that is an aggregate SQL expression.
+- **Ordering a pivot's values other than A–Z.** Weekday names sort correctly once phase 3's names format is in.
+- **Sorting by a column's colours,** when it's coloured by another column.
+- **Comparing pivoted columns,** such as growth from one year to the next (journey 8).
+- **Spotting repeated rows** (journey 8).
+
+### Phase 7: the new UI by default, and the old one removed
+
+This is Step 8 of `doc/ui-todo.md`. It waits for your decision.
+
+## Testing
+
+- **Fixtures:**
+  - `movie_metadata.csv` (already in the repo);
+  - Palmer penguins (CC0);
+  - the mock-up's synthetic orders, written to a CSV by a script ported from its generator, which is deterministic;
+  - a Titanic-like table generated the same way, if the original's licence is unclear.
+- **e2e:** each journey becomes a test of its steps on its fixture, through the `new-ui-controls.ts` driver. CI already runs the new UI on Linux.
+- **Big data:** a table of about 10 million rows generated in DuckDB with `range()`.
+  - Time the column pivot's keys and tree queries, the level ranges, and the formula bar's check and preview.
+  - Agree targets before phase 4.
+- **The mock-up:** compare screenshots of each phase with its boards, side by side, before calling it done.
+
+## Risks
+
+- **Column pivots on large tables:** values × keys CASE columns, at every level.
+  - The cap, spreading only Values, ranges only for levels on screen, settling, and later interrupting all help.
+- **Shared .tad files run SQL.** See the safety check, and Decisions.
+- **Types change when the data changes.** Describe calculated columns again on open, and keep a column's own format only if it still fits the type.
+- **Lateral column aliases.** Test them early; there's a subquery fallback.
+- **`DomDataGrid` with a style on every cell and many spread columns.** Check its virtualization across columns before phase 4.
+- **Two UIs until phase 7.**
+  - The Blueprint UI can't show the new features. It must keep the new fields when it saves; it writes `viewParams.toJS()`, so they survive.
+  - Calculated columns and column pivots still reach the grid through `PivotRequester`.
+
+## Decisions needed
+
+1. **The formula editor:** CodeMirror 6 with its SQL mode, or a small editor using the mock-up's tokenizer. Recommendation: CodeMirror. It handles undo, selection, IME and accessibility.
+2. **Safety for SQL in shared files:** an allow-list of functions (recommended; safer, but needs upkeep) or a deny-list. And whether opening a file someone else saved should first show its expressions.
+3. **The cap on column-pivot keys:** 24 as in the mock-up, or higher. And what "more" does.
+4. **Types of calculated columns:** describe them again on every open (recommended), or trust the saved type.
+5. **Undo:** a full ⌘Z history (recommended), or Undo only in toasts.
+6. **Exporting a view with a column pivot:** as shown, or the flat rows.
+7. **The order of phases 3 and 4.** Calculated columns come first here, because most journeys make the column (year, quarter, decade) that they then pivot by.
+8. **When the new UI becomes the default** (phase 7).
