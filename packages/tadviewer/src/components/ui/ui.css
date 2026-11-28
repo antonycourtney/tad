@@ -3293,3 +3293,58 @@ body.tui-col-resize * {
 .tui-cph .tui-poph-title {
   flex: none;
 }
+
+/* The By row's choice: colour by another column (as the mock-up's 132px select) */
+.tui-aggwrap.tui-bywrap {
+  margin-right: 0;
+}
+
+.tui-aggsel.tui-bysel {
+  width: 132px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-align: left;
+  color: var(--tad-grid-text);
+  font-family: inherit;
+}
+
+.tui-bysel-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tui-bysel-agg {
+  flex: none;
+  font-weight: 400;
+  color: var(--tad-grid-text-dim);
+}
+
+.tui-byagg {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 6px 4px 2px;
+  border-top: 1px solid var(--tui-border);
+  font-size: 11px;
+  color: var(--tad-grid-text-dim);
+}
+
+.tui-byagg .tui-aggwrap {
+  margin-right: 0;
+}
+
+/* A list row's "by profit" tag (the mock-up's .tag.by) */
+.tui-tag.tui-tag-by {
+  font-weight: 500;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+.tui-pop.tui-narrow.tui-bypop {
+  width: 248px;
+}

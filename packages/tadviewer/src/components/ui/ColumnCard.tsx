@@ -23,7 +23,8 @@ import * as columnActions from "../../columnActions";
 import { nCols } from "../../columnActions";
 import * as sel from "../../columnSelection";
 import { builtinColors, hasOwnDisplay } from "../../columnEdits";
-import { columnColors, ColorSpec, defaultColorSettings, paletteById } from "../../colorScales";
+import { colorable, columnColors, ColorSpec, defaultColorSettings, paletteById } from "../../colorScales";
+import { ColorByPicker } from "./ColorByPicker";
 import { directionOptions, Swatches, swatchOptions } from "./ColorControls";
 import { AppState } from "../../AppState";
 import { FormatOptions } from "../../FormatOptions";
@@ -699,7 +700,7 @@ const ColumnsCard: React.FC<ColumnCardProps & { columns: string[] }> = ({
 
   // Colours by value
   if (nums.length > 0) {
-    rows.push(...colorRows(nums, SC.length, one, vp, schema, stateRef));
+    rows.push(...colorRows(nums, SC.length, one, vp, schema, stateRef, viewState));
   }
 
   // The footer: where the rest comes from.
@@ -787,7 +788,8 @@ const colorRows = (
   one: string | null,
   vp: ViewParams,
   schema: Schema,
-  stateRef: StateRef<AppState>
+  stateRef: StateRef<AppState>,
+  viewState: ViewState
 ): React.ReactNode[] => {
   const rows: React.ReactNode[] = [];
   const kindOf = (c: string) => schema.columnType(c).kind as ColumnKind;
@@ -835,6 +837,50 @@ const colorRows = (
   if (colored.length > 0) {
     const cspecs = colored.map((c) => specs.get(c)!);
     const ownOf = (key: "reversed" | "center") => (c: string) => vp.columnColors[c]?.[key] !== undefined;
+    // By: whose values set the colours (the mock-up's By row).
+    const byV = cspecs.map((sp) => sp.by ?? "");
+    const sameBy = byV.every((b) => b === byV[0]);
+    const byOwn = byV.some((b) => b !== "");
+    const src = sameBy && byV[0] !== "" ? byV[0] : null;
+    const byNotes: string[] = [];
+    if (src !== null && !vp.displayColumns.includes(src) && !vp.values.includes(src)) {
+      byNotes.push(`${src} is hidden, but its values still set the colors`);
+    }
+    // (Below zero: in the range of the values that set the colours, at the top level.)
+    const top = viewState.queryView?.levelStats?.[1];
+    if (src !== null && colored.some((c) => (top?.[c]?.lo ?? 0) < 0) && cspecs.some((sp) => sp.palette.kind !== "div")) {
+      byNotes.push(`${src} has values below zero: a diverging palette shows them`);
+    }
+    const pivoted = vp.vpivots.length > 0 || vp.colPivot.length > 0;
+    rows.push(
+      <CardRow
+        key="by"
+        label="By"
+        tip={
+          "Whose values set the colors: the column’s own, or another number column’s, hidden or not" +
+          (sameBy ? "" : ". Now " + tally(byV, (b) => b || "their own"))
+        }
+        reset={
+          byOwn
+            ? {
+                title: `Color by ${colored.length === 1 ? "its" : "their"} own values`,
+                onReset: () => columnActions.setColorBy(colored, "", stateRef),
+              }
+            : null
+        }
+        note={byNotes.length > 0 ? byNotes.join(". ") : undefined}
+      >
+        <ColorByPicker
+          schema={schema}
+          choices={schema.columns.filter((c) => colorable(schema.columnType(c).kind))}
+          value={sameBy ? byV[0] : null}
+          own={byOwn}
+          agg={src !== null && pivoted ? vp.getAggFn(schema, src) : null}
+          onAggChange={(fn) => columnActions.setAggs([src!], fn, stateRef)}
+          onChange={(b) => columnActions.setColorBy(colored, b, stateRef)}
+        />
+      </CardRow>
+    );
     rows.push(
       <CardRow
         key="direction"

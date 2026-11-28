@@ -732,6 +732,19 @@ const ColumnRow: React.FC<{
   const colorTag = ownColorTag(vp, schema, c);
   if (colorTag) {
     tags.push(colorTag);
+    const by = columnColors(vp, schema, c)?.by;
+    if (by) {
+      const byHidden = !vp.displayColumns.includes(by) && !vp.values.includes(by);
+      tags.push(
+        <span
+          key="by"
+          className="tui-tag tui-tag-by"
+          title={`Colored by ${by}’s values` + (byHidden ? " (hidden as a column)" : "")}
+        >
+          by {by}
+        </span>
+      );
+    }
   }
   const nameTitle = carded
     ? "Click to close its settings"

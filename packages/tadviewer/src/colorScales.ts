@@ -63,6 +63,8 @@ export interface ColorSpec {
   palette: Palette;
   reversed: boolean;
   center: "zero" | "mean";
+  /** Another number column whose values set the colours, or null for the column's own. */
+  by: string | null;
 }
 
 /**
@@ -86,6 +88,7 @@ export const resolveColors = (
     palette,
     reversed: own?.reversed ?? def?.reversed ?? false,
     center: own?.center ?? def?.center ?? "zero",
+    by: null,
   };
 };
 
@@ -99,7 +102,15 @@ export const columnColors = (
     return null;
   }
   const kind = schema.columnType(cid).kind;
-  return resolveColors(kind, vp.columnColors[cid], vp.defaultColors[kind]);
+  const spec = resolveColors(kind, vp.columnColors[cid], vp.defaultColors[kind]);
+  if (spec === null) {
+    return null;
+  }
+  // Coloured by another column: a number column of the table. If it's gone,
+  // the column's own values set the colours.
+  const by = vp.columnColors[cid]?.by;
+  const ok = by !== undefined && by !== cid && schema.columnIndex(by) != null && colorable(schema.columnType(by).kind);
+  return ok ? { ...spec, by: by! } : spec;
 };
 
 /** The settings a kind's columns start with: the type default, with its palette. */
@@ -221,6 +232,17 @@ export const directionTitle = (palette: Palette, reversed: boolean): string => {
 export interface ColumnColoring {
   /** A cell's colours, for its value at the row's depth (0, the totals row: none). */
   cell(value: any, depth: number): CellColor | null;
+  /**
+   * Coloured by another column: its name, and the row's field with its value
+   * (for a column pivot's column, the source's column for the same key).
+   * Null for the column's own values.
+   */
+  by: string | null;
+  source: string | null;
+  /** The source's value as its cells show it (for the tooltip). */
+  sourceText(value: any): string;
+  /** The "by X" tag's tooltip. */
+  byTitle: string;
   /** The legend under the header: the gradient, and what it means. */
   gradient: string;
   legendTitle: string;
@@ -234,14 +256,18 @@ type StatsByDepth = { [depth: number]: { [cid: string]: ValueRange } } | null | 
 /**
  * How the grid colours column `cid`, given the ranges of its values at each
  * depth on screen (see QueryView's levelStats), or null if it isn't coloured.
- * `format` shows a value as the column's cells do (for the legend's range).
+ * `format` shows a value as the column's cells do (for the legend's range);
+ * coloured by another column, it's that column's format, and the ranges are
+ * that column's values.
  */
 export const columnColoring = (
   spec: ColorSpec | null,
   cid: string,
   stats: StatsByDepth,
   nPivots: number,
-  format: (v: any) => string | null | undefined
+  format: (v: any) => string | null | undefined,
+  /** Coloured by another column, which isn't shown. */
+  sourceHidden = false
 ): ColumnColoring | null => {
   if (spec === null) {
     return null;
@@ -249,14 +275,25 @@ export const columnColoring = (
   const range = (depth: number) => stats?.[depth]?.[cid] ?? null;
   const top = range(1);
   const leaf = range(nPivots + 1);
-  const span =
-    top && top.lo !== null && top.hi !== null ? `, ${format(top.lo) ?? top.lo} to ${format(top.hi) ?? top.hi}` : "";
+  const fromTo = top && top.lo !== null && top.hi !== null ? `${format(top.lo) ?? top.lo} to ${format(top.hi) ?? top.hi}` : "";
+  const span = fromTo ? ", " + fromTo : "";
   return {
+    byTitle:
+      spec.by === null
+        ? ""
+        : `The colors show ${spec.by}${sourceHidden ? " (hidden as a column)" : ""}, not ${cid}. ` +
+          colorWords(spec) +
+          (fromTo ? "; " + fromTo : "") +
+          ". Hover a cell for both values",
     cell: (value, depth) => (depth > 0 ? colorFor(spec, value, range(depth)) : null),
+    by: spec.by,
+    source: spec.by,
+    sourceText: (v) => (v == null ? "NULL" : format(v) ?? String(v)),
     gradient: gradientCss(spec.palette, spec.reversed),
     legendTitle:
-      `Colored by value${span}` +
+      `Colored by ${spec.by ?? "value"}${span}` +
       (nPivots > 0 ? " in the top level. Each level has its own range." : "."),
-    bar: (value) => colorFor(spec, value, leaf)?.bg ?? null,
+    // (A histogram shows the column's own values, so it isn't coloured by another's.)
+    bar: (value) => (spec.by !== null ? null : colorFor(spec, value, leaf)?.bg ?? null),
   };
 };

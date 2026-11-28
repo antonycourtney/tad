@@ -443,6 +443,22 @@ export function setColorField<K extends keyof ColorSettings>(
   return vp.set("columnColors", colors) as ViewParams;
 }
 
+/**
+ * Colour `cs` by column `by`'s values, or ("") by their own. A column isn't
+ * coloured by itself: that's its own values.
+ */
+export function setColorBy(vp: ViewParams, cs: string[], by: string): ViewParams {
+  const colors = { ...vp.columnColors };
+  for (const c of cs) {
+    if (by !== "" && by !== c) {
+      colors[c] = { ...colors[c], by };
+    } else {
+      withoutColorKeys(colors, c, ["by"]);
+    }
+  }
+  return vp.set("columnColors", colors) as ViewParams;
+}
+
 /** `cs` go back to their type default's colours (whether, and which palette), keeping the rest. */
 export function clearColors(vp: ViewParams, cs: string[]): ViewParams {
   const colors = { ...vp.columnColors };

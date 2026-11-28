@@ -378,25 +378,41 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     const schema = baseSchema;
     const nPivots = viewParams.vpivots.length;
     const cache = new Map<string, ColumnColoring | null>();
+    const shown = new Set(displayColumns);
     // (A spread column is coloured as its value: on one range for the
     // value's columns. The grid leaves the totals plain.)
-    return (cid0: string): ColumnColoring | null => {
-      const cid = stacked?.valueOf[cid0] ?? cid0;
+    const coloringOf = (cid: string): ColumnColoring | null => {
       if (!cache.has(cid)) {
+        const spec = columnColors(viewParams, schema, cid);
+        const src = spec?.by ?? cid;
         cache.set(
           cid,
           columnColoring(
-            columnColors(viewParams, schema, cid),
+            spec,
             cid,
             levelStats,
             nPivots,
-            viewParams.getColumnFormatter(schema, cid)
+            viewParams.getColumnFormatter(schema, src),
+            spec?.by != null && !shown.has(spec.by) && !(spread?.values.includes(spec.by) ?? false)
           )
         );
       }
       return cache.get(cid)!;
     };
-  }, [viewParams, baseSchema, levelStats, stacked]);
+    return (cid0: string): ColumnColoring | null => {
+      const value = stacked?.valueOf[cid0];
+      if (value === undefined) {
+        return coloringOf(cid0);
+      }
+      const c = coloringOf(value);
+      if (c === null || c.by === null || cid0 === value) {
+        return c;
+      }
+      // A key column coloured by another column: by that column's for the same key.
+      const source = spread?.sourceOf[cid0];
+      return source === undefined ? null : { ...c, source };
+    };
+  }, [viewParams, baseSchema, levelStats, stacked, spread, displayColumns]);
 
   const dataGridProps: DataGridProps = {
     dataView,

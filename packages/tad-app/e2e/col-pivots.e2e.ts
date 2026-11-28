@@ -8,7 +8,7 @@ import { Locator, Page } from "@playwright/test";
 import { NewUIControls } from "./new-ui-controls";
 import { DomGrid } from "./dom-grid";
 import { expect, GRID_IMPL, test } from "./fixtures";
-import { tadFile, testFile } from "./test-data";
+import { tadFile } from "./test-data";
 import { UI_IMPL } from "./view-controls";
 
 test.skip(UI_IMPL !== "new" || GRID_IMPL !== "dom", "for the new UI, with the DOM grid");
@@ -70,7 +70,8 @@ const rowValues = async (page: Page, grid: DomGrid, ids: string[], r: number): P
 };
 
 const writeCsv = (name: string, header: string[], rows: (string | number | null)[][]): string => {
-  const file = testFile(name);
+  // (In the test's own folder: the shared one's list of files is tested.)
+  const file = test.info().outputPath(name);
   const cell = (v: string | number | null) => (v === null ? "" : String(v));
   fs.writeFileSync(file, [header.join(","), ...rows.map((r) => r.map(cell).join(","))].join("\n") + "\n");
   return file;
@@ -291,7 +292,7 @@ const co2 = (() => {
 
 test("journey 6: a decade for each column, formatted, coloured and sorted as one", async ({ openInTad }) => {
   const file = writeCsv("co2.csv", ["country", "year", "iso_code", "co2_per_capita"], co2);
-  const fileTad = testFile("co2.tad");
+  const fileTad = test.info().outputPath("co2.tad");
   // (Its filter and decade column, as journey 6's first steps make them:)
   const json = JSON.parse(
     tadFile(file, {

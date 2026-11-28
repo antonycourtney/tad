@@ -1,6 +1,7 @@
 import * as reltab from "reltab";
 import { spreadColumns } from "aggtree";
-import { combineStats, crosstabOf, Spread, spreadSortKey, stackedHeader } from "../src/colPivots";
+import { combineStats, crosstabOf, makeSpread, Spread, spreadSortKey, stackedHeader } from "../src/colPivots";
+import { columnColors } from "../src/colorScales";
 import { ViewParams } from "../src/ViewParams";
 import * as edits from "../src/columnEdits";
 
@@ -22,6 +23,8 @@ const spreadOf = (values: string[], colPivot: string[], keys: reltab.Scalar[][],
   keys,
   total: keys.length,
   columns: spreadColumns(values, colPivot, keys, { subtotals: subtotals && colPivot.length > 1, totals: true, valuesBelow: below }),
+  sources: [],
+  sourceOf: {},
 });
 const keyText = (_i: number, v: reltab.Scalar) => (v === null ? "NULL" : String(v));
 const cellsAt = (h: ReturnType<typeof stackedHeader>, row: number) =>
@@ -179,5 +182,32 @@ describe("the pivot's shelves", () => {
     expect(gone.values).toEqual([]);
     expect(gone.sortKey).toEqual([["quantity", true]]);
     expect(edits.deleteColumns(vp, ["quarter"]).colPivot).toEqual([]);
+  });
+});
+
+describe("colouring by another column", () => {
+  test("only by a number column of the table, other than itself", () => {
+    const on = (by: string) => edits.setColorBy(edits.setColorPalette(vp0, schema, ["revenue"], "rdbu").vp, ["revenue"], by);
+    expect(columnColors(on("quantity"), schema, "revenue")?.by).toBe("quantity");
+    expect(columnColors(on("note"), schema, "revenue")?.by).toBeNull();
+    expect(columnColors(on("gone"), schema, "revenue")?.by).toBeNull();
+    // Itself, or "": its own values, with no setting left.
+    expect(on("revenue").columnColors.revenue).toEqual({ on: true, palette: "rdbu" });
+    expect(edits.setColorBy(on("quantity"), ["revenue"], "").columnColors.revenue).toEqual({ on: true, palette: "rdbu" });
+  });
+
+  test("under a column pivot, the source is spread too, for the same keys", () => {
+    const opts = { subtotals: false, totals: true, valuesBelow: false };
+    const sp = makeSpread(["quarter"], ["revenue"], { revenue: "quantity" }, [["Q1"], ["Q2"]], 2, opts);
+    expect(sp.columns.map((c) => c.id)).toEqual(["_cp0_0", "_cp0_1", "revenue"]);
+    expect(sp.sources.map((c) => [c.id, c.value, c.key])).toEqual([
+      ["_cp1_0", "quantity", ["Q1"]],
+      ["_cp1_1", "quantity", ["Q2"]],
+    ]);
+    expect(sp.sourceOf).toEqual({ _cp0_0: "_cp1_0", _cp0_1: "_cp1_1" });
+    // A source that's a value too isn't spread twice:
+    const two = makeSpread(["quarter"], ["revenue", "quantity"], { revenue: "quantity" }, [["Q1"]], 1, opts);
+    expect(two.sources).toEqual([]);
+    expect(two.sourceOf).toEqual({ _cp0_0: "_cp1_0" });
   });
 });

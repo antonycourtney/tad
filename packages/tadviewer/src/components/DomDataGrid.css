@@ -85,6 +85,8 @@
   --tad-grid-preview-bg: #f7faff;
   --tad-grid-fx: #2965cc;
   --tad-grid-fx-bad: #b42318;
+  --tad-grid-bytag-bg: #f0efed;
+  --tad-grid-bytag-text: #57534e;
 }
 
 .tad-grid {
@@ -133,6 +135,8 @@
   --tad-grid-preview-bg: #232a33;
   --tad-grid-fx: #6cb4ff;
   --tad-grid-fx-bad: #ff8a80;
+  --tad-grid-bytag-bg: #3a3734;
+  --tad-grid-bytag-text: #cfc5bc;
 }
 
 .tad-grid-scroller {
@@ -510,6 +514,22 @@
   font-weight: 600;
   font-size: 11px;
   color: var(--tad-grid-fx);
+}
+
+/* Coloured by another column: "by profit" (the mock-up's .bytag). */
+.tad-grid .tad-grid-bytag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 5px;
+  margin-left: 5px;
+  border-radius: 4px;
+  background: var(--tad-grid-bytag-bg);
+  color: var(--tad-grid-bytag-text);
+  font-size: 10.5px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .tad-grid .tad-grid-fxtag.tad-grid-fxtag-bad {

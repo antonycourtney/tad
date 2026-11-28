@@ -302,6 +302,15 @@ export const setColorField = <K extends keyof ColorSettings>(
   commit(stateRef, edits.setColorField(vp, cs, key, value), { text: forN(cs, what), n: cs.length });
 };
 
+/** Colour `cs` by another column's values, or ("") their own. */
+export const setColorBy = (cs: string[], by: string, stateRef: StateRef<AppState>): void => {
+  const { vp } = current(stateRef);
+  commit(stateRef, edits.setColorBy(vp, cs, by), {
+    text: forN(cs, by !== "" ? `Colored by ${by}` : cs.length === 1 ? "Colored by its own values" : "Colored by their own values"),
+    n: cs.length,
+  });
+};
+
 export const clearColors = (cs: string[], stateRef: StateRef<AppState>): void => {
   const { vp } = current(stateRef);
   commit(stateRef, edits.clearColors(vp, cs), { text: forN(cs, "The default colors"), n: cs.length });

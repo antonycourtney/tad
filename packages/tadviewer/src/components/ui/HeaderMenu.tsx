@@ -49,6 +49,8 @@ import { typeIcon } from "./typeIcon";
 import { aggChoices, aggLabel, aggTitle, inAggOrder } from "./aggs";
 import { colorable, columnColors, colorWords, defaultColorSettings } from "../../colorScales";
 import { directionOptions, NoneGlyph, swatchOptions } from "./ColorControls";
+import { OWN_VALUES } from "./ColorByPicker";
+import { ChevronDown } from "./icons";
 import "./ui.css";
 
 /**
@@ -305,6 +307,29 @@ const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) 
             {colors ? (
               <>
                 <div className="tui-dirrow">
+                  <span className="tui-mgroup-note">By</span>
+                  <span className="tui-aggwrap tui-bywrap">
+                    <select
+                      className={"tui-aggsel tui-bysel" + (colors.by ? " tui-own" : "")}
+                      value={colors.by ?? ""}
+                      aria-label="Color by"
+                      // (The keys are the select's, not the menu's.)
+                      onKeyDown={(e) => e.stopPropagation()}
+                      onChange={(e) => columnActions.setColorBy([column], e.target.value, stateRef)}
+                    >
+                      <option value="">{OWN_VALUES}</option>
+                      {schema.columns
+                        .filter((c) => colorable(schema.columnType(c).kind))
+                        .map((c) => (
+                          <option key={c} value={c}>
+                            {schema.displayName(c)}
+                          </option>
+                        ))}
+                    </select>
+                    <ChevronDown size={12} strokeWidth={1.7} />
+                  </span>
+                </div>
+                <div className="tui-dirrow">
                   <span className="tui-mgroup-note">Low → high</span>
                   <DropdownMenu.RadioGroup
                     className="tui-seg"
@@ -328,7 +353,11 @@ const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) 
                     ))}
                   </DropdownMenu.RadioGroup>
                 </div>
-                <span className="tui-mgroup-note">{colorWords(colors)}</span>
+                <span className="tui-mgroup-note">
+                  {colors.by
+                    ? `${colors.by}: ${colorWords(colors).charAt(0).toLowerCase()}${colorWords(colors).slice(1)}`
+                    : colorWords(colors)}
+                </span>
               </>
             ) : null}
           </DropdownMenu.Group>

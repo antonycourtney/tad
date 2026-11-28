@@ -24,6 +24,7 @@ import {
   CP_CAP,
   CP_MAX,
   crosstabOf,
+  makeSpread,
   Spread,
   spreadOptions,
   spreadSchema,
@@ -205,12 +206,20 @@ const requestQueryView = async (
       opts.newestFirst,
       opts.allKeys ? CP_MAX : CP_CAP
     );
-    const columns = aggtree.spreadColumns(ct.values, ct.colPivot, pk.keys, spreadOptions(viewParams));
+    // (A value coloured by another column needs that column for each key too.)
+    const colorBy: { [v: string]: string } = {};
+    for (const v of ct.values) {
+      const by = columnColors(viewParams, baseSchema, v)?.by;
+      if (by != null) {
+        colorBy[v] = by;
+      }
+    }
+    spread = makeSpread(ct.colPivot, ct.values, colorBy, pk.keys, pk.total, spreadOptions(viewParams));
+    const columns = [...spread.columns, ...spread.sources];
     pivotQuery = aggtree.spreadQuery(filterQuery, baseSchema, ct.colPivot, columns);
     pivotSchema = spreadSchema(baseSchema, columns);
     pivotAggMap = aggtree.spreadAggMap(aggMap, columns);
-    sortKey = spreadSortKey(sortKey, columns);
-    spread = { ...ct, keys: pk.keys, total: pk.total, columns };
+    sortKey = spreadSortKey(sortKey, spread.columns);
   } else {
     // (A sort by a column pivot's column waits, unused, for the columns to come back.)
     sortKey = sortKey.filter(([id]) => aggtree.sortIdValue(id) === null || baseSchema.columns.includes(id));
@@ -312,13 +321,21 @@ const requestLevelStats = async (
   prevQueryView: QueryView | null | undefined,
   spread: Spread | null
 ): Promise<{ levelStats: LevelStatsMap | null; levelStatsKey: string | null }> => {
-  const isColored = (cid: string) => columnColors(viewParams, baseSchema, cid) !== null;
+  const specOf = (cid: string) => columnColors(viewParams, baseSchema, cid);
   // Under a column pivot, a value's key columns share one range:
-  const spreadValues = spread !== null ? spread.values.filter(isColored) : [];
+  const spreadValues = spread !== null ? spread.values.filter((v) => specOf(v) !== null) : [];
   const keyCols = (v: string) => spread!.columns.filter((sc) => sc.value === v && sc.kind === "key").map((sc) => sc.id);
-  const colored = viewParams.displayColumns
-    .filter((cid) => isColored(cid) && !spreadValues.includes(cid))
-    .concat(spreadValues.flatMap(keyCols));
+  // Each coloured column's range is of the values that colour it: its own,
+  // or another column's (for a value, its key columns'):
+  const targets: [string, string[]][] = viewParams.displayColumns
+    .filter((cid) => specOf(cid) !== null && !spreadValues.includes(cid))
+    .map((cid): [string, string[]] => [cid, [specOf(cid)!.by ?? cid]]);
+  for (const v of spreadValues) {
+    const own = keyCols(v);
+    const by = specOf(v)!.by;
+    targets.push([v, by === null ? own : own.flatMap((id) => (spread!.sourceOf[id] ? [spread!.sourceOf[id]] : []))]);
+  }
+  const colored = _.uniq(targets.flatMap(([, srcs]) => srcs));
   if (colored.length === 0) {
     return { levelStats: null, levelStatsKey: null };
   }
@@ -336,6 +353,7 @@ const requestLevelStats = async (
   const key = JSON.stringify([
     filterQuery.toJS(),
     viewParams.vpivots,
+    targets,
     colored.map((cid) => [cid, aggMap[cid]]),
     spread?.columns.map((sc) => sc.sortId) ?? null,
   ]);
@@ -350,9 +368,19 @@ const requestLevelStats = async (
   );
   const levelStats: LevelStatsMap = {};
   depths.forEach((depth, i) => {
-    const at = { ...stats[i] };
-    for (const v of spreadValues) {
-      at[v] = combineStats(keyCols(v).flatMap((id) => (at[id] ? [at[id]] : [])));
+    if (prev?.[depth]) {
+      levelStats[depth] = prev[depth];
+      return;
+    }
+    const raw = stats[i];
+    const at: typeof raw = {};
+    for (const [t, srcs] of targets) {
+      const ss = srcs.flatMap((s) => (raw[s] ? [raw[s]] : []));
+      if (spreadValues.includes(t)) {
+        at[t] = combineStats(ss);
+      } else if (ss.length > 0) {
+        at[t] = ss[0];
+      }
     }
     levelStats[depth] = at;
   });

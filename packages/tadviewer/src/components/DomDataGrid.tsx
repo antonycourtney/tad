@@ -75,6 +75,8 @@ interface Selection {
 interface ColumnMeta {
   cid: string;
   title: string;
+  /** What a cell shows, for its tooltip (a column pivot's: "revenue in 2026-Q1"). */
+  tipName: string;
   /** reltab ColumnKind, or "pivot" / "hidden" for Tad's own columns */
   kind: string;
   formatter: (val: any) => string | null | undefined;
@@ -186,8 +188,10 @@ function estimateColWidth(
       width = Math.max(width, measureText(htmlText(html), "600 " + fonts.cell));
     }
   }
+  // (A plain column's header widens for its "by X" tag.)
+  const byTag = meta.coloring?.by ? 15 + measureText("by " + meta.coloring.by, fonts.header.replace(/[\d.]+px/, "10.5px")) : 0;
   const headerWidth = Math.max(
-    measureText(meta.title, fonts.header) + HEADER_EXTRAS,
+    measureText(meta.title, fonts.header) + HEADER_EXTRAS + byTag,
     extraTitle ? measureText(extraTitle, fonts.header) + HEADER_EXTRAS : 0
   );
   return {
@@ -397,8 +401,11 @@ const GridRow = React.memo(function GridRow({
       );
     }
     const [html, extraClass] = cellContent(meta, item[meta.cid], isLeafRow);
-    // Colours by value: from the range of the row's level (none for totals):
-    const color = meta.coloring?.cell(item[meta.cid], item._depth ?? 1) ?? null;
+    // Colours by value: from the range of the row's level (none for totals),
+    // by the cell's value or, coloured by another column, that column's in the row:
+    const coloring = meta.coloring;
+    const srcVal = coloring?.source != null ? item[coloring.source] : item[meta.cid];
+    const color = coloring?.cell(srcVal, item._depth ?? 1) ?? null;
     const cellStyle = color ? { ...style, background: color.bg, color: textOn(color) } : style;
     const colorClass = color ? " tad-grid-colored" : "";
     // Most cells are plain text: set it as text rather than parsing HTML.
@@ -411,7 +418,11 @@ const GridRow = React.memo(function GridRow({
         data-col={ci.index}
         className={className + extraClass + colorClass}
         style={cellStyle}
-        title={color && html !== "" ? `${meta.title}: ${html}` : undefined}
+        title={
+          color && html !== ""
+            ? `${meta.tipName}: ${html}` + (coloring!.by !== null ? ` · ${coloring!.by}: ${coloring!.sourceText(srcVal)}` : "")
+            : undefined
+        }
       >
         {html}
       </div>
@@ -521,13 +532,14 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
         return {
           cid,
           title: pivotColumnDisplayName ?? "",
+          tipName: "",
           kind: "pivot",
           formatter: rawText,
           cellClass: "",
         };
       }
       if (schema.columnIndex(cid) == null) {
-        return { cid, title: cid, kind: "hidden", formatter: rawText, cellClass: "" };
+        return { cid, title: cid, tipName: cid, kind: "hidden", formatter: rawText, cellClass: "" };
       }
       const picked =
         (selectedColumns?.includes(cid) ? "tad-grid-picked" : "") +
@@ -536,9 +548,11 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
         ? (stacked.totals.includes(cid) ? " tad-grid-tot" : "") + (stacked.blockEnds.includes(cid) ? " tad-grid-blk" : "")
         : "";
       const cellClass = (getColumnCssClassName(schema, cid) ?? "") + spreadClass;
+      const title = previewColumn?.id === cid ? previewColumn.label : schema.displayName(cid);
       return {
         cid,
-        title: previewColumn?.id === cid ? previewColumn.label : schema.displayName(cid),
+        title,
+        tipName: stacked?.names[cid] ?? title,
         kind: displayKind(schema.columnType(cid)),
         formatter: getColumnFormatter(schema, cid),
         cellClass: cellClass && picked ? cellClass + " " + picked : cellClass || picked,
@@ -1653,6 +1667,11 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
               ƒx
             </span>
           ) : null}
+          {meta.coloring?.by ? (
+            <span className="tad-grid-bytag" title={meta.coloring.byTitle}>
+              by {meta.coloring.by}
+            </span>
+          ) : null}
           {meta.coloring ? (
             <span
               className="tad-grid-legend"
@@ -1772,6 +1791,11 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
               </span>
               <span className="tad-grid-header-title">{c.label}</span>
               {c.agg ? <span className="tad-grid-header-agg">· {c.agg}</span> : null}
+              {coloring?.by ? (
+                <span className="tad-grid-bytag" title={coloring.byTitle}>
+                  by {coloring.by}
+                </span>
+              ) : null}
               {filteredColumns?.includes(v) ? (
                 <span className="tad-grid-filtered" title="Filtered">
                   <FilledFilterGlyph />

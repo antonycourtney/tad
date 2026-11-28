@@ -447,3 +447,33 @@ Implementation started 2026-11-28, working autonomously. Choices made along the 
   - The Total row has no expand toggle.
   - The key headers use the grid's tabular digits, which the mock-up's headers don't.
   - Export stays the flat rows, as planned.
+
+### Phase 5: done (2026-11-28)
+
+- The model: `columnColors[c].by` names a number column of the table other than c. If that column is gone, c's own values set the colours. Renaming and deleting columns keep it right (from phase 3), and `setColorBy` sets or clears it.
+- The query:
+  - Under a column pivot, the source is spread too, with key columns that aren't shown (`makeSpread`'s `sources` and `sourceOf`).
+  - A coloured column's range is its source's. For a value, that's the source's key columns, on one range.
+  - A cell takes the source's value from its own row, for the same key.
+- What it shows, as on the mock-up's Direct-ColorBy:
+  - The tooltip gives both values: "revenue in 2026-Q1: 261 · profit: 23".
+  - The header has a "by profit" tag, whose tooltip says what the colours show and whether the source is hidden. A plain column widens for the tag.
+  - The legend says "Colored by profit, …".
+  - The column list row gets a "by profit" tag.
+  - A histogram isn't coloured by another column, as on the mock-up.
+- The By row:
+  - It's in the card, after Colors, with Mixed for a selection and ↺ for "Color by its own values".
+  - Its notes say when the source is hidden, and when the source has values below zero but the palette isn't diverging.
+  - It's also in the header menu's Color by value, with "profit: red below zero, blue above".
+- Tests:
+  - `colorScales.test.ts`: the source's range, name, tooltip text and legend.
+  - `colPivots.test.ts`: which columns can colour another, the edit, and the spread's sources.
+  - `e2e/color-by.e2e.ts`: journey 4 with Sales by year coloured by the hidden Profit. It changes Profit's aggregation from the By list, goes back to its own values from the header menu, undoes, and ends the column pivot.
+- Screenshots of the app in the Direct-ColorBy scene (product rows, order_quarter columns, revenue in Red to blue by profit, its card open), its By list and its header menu, and of a plain column coloured by another, compared against the mock-up's code: they match, apart from the differences below.
+- Fixed on the way: phase 4's e2e tests wrote their files into the shared test-data folder, whose list of files `data-sources.e2e.ts` checks. Each test now writes into its own output folder.
+- **Decided:**
+  - The card's By is a list with a search (shown from nine number columns up), not the mock-up's select, as the walkthroughs asked for wide tables. The header menu keeps the mock-up's select.
+  - In a pivoted view, the source's aggregation shows in the By button ("profit · Sum"), and changes at the foot of the list ("In pivot rows, profit shows Sum"). It's the source column's own aggregation, so it changes wherever that column shows.
+  - The note about values below zero uses the top level's range of the source. The mock-up looks at the rows.
+  - A value coloured by one of the column pivot's own columns isn't coloured.
+- Not yet: journey 4's Margin needs a formula over aggregates (phase 6), so the journey's count of 24 actions waits for it.

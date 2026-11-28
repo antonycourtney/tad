@@ -1,0 +1,138 @@
+/*
+ * Colour by another column (doc/direct-plan.md, phase 5): journey 4 of
+ * doc/cujs.md on a small table, with Sales by year coloured by Profit, which
+ * is hidden. (The journey's Margin needs a formula over aggregates: phase 6.)
+ */
+import * as fs from "fs";
+import { Page } from "@playwright/test";
+import { NewUIControls } from "./new-ui-controls";
+import { DomGrid } from "./dom-grid";
+import { expect, GRID_IMPL, test } from "./fixtures";
+import { tadFile } from "./test-data";
+import { UI_IMPL } from "./view-controls";
+
+test.skip(UI_IMPL !== "new" || GRID_IMPL !== "dom", "for the new UI, with the DOM grid");
+
+const sidebar = (page: Page) => page.getByRole("complementary", { name: "View settings" });
+const row = (page: Page, c: string) => sidebar(page).locator(`.tui-mrow[data-column="${c}"]`);
+const shelf = (page: Page, name: string) => sidebar(page).getByRole("group", { name, exact: true });
+const leafTitles = (page: Page) => page.locator(".tad-grid-header-sub").allTextContents();
+const fmt = (n: number) => n.toLocaleString("en-US");
+
+const YEARS = [2022, 2023];
+const REGIONS = ["Central", "East", "West"];
+// Year, Region, Sales, Profit: some of each year's regions lose money.
+const STORE: [number, string, number, number][] = [];
+REGIONS.forEach((r, ri) =>
+  YEARS.forEach((y, yi) => {
+    for (let i = 0; i < 3; i++) {
+      const sales = 100 + 37 * ri + 53 * yi + 11 * i;
+      const profit = (ri + yi) % 2 === 0 ? 20 + 3 * i : -15 - 4 * i;
+      STORE.push([y, r, sales, profit]);
+    }
+  })
+);
+const sum = (r: string, y: number | null, k: 2 | 3) =>
+  STORE.filter((s) => s[1] === r && (y === null || s[0] === y)).reduce((a, s) => a + s[k], 0);
+
+/** Red over blue (a loss), or blue over red (a gain), in a cell's background. */
+const hue = async (page: Page, cell: ReturnType<DomGrid["cell"]>) => {
+  const bg = await cell.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const [r, , b] = bg.match(/\d+/g)!.map(Number);
+  return r > b ? "red" : b > r ? "blue" : "grey";
+};
+
+const openStore = async (openInTad: (f: string) => Promise<any>) => {
+  const file = test.info().outputPath("store-colorby.csv");
+  fs.writeFileSync(file, ["Year,Region,Sales,Profit", ...STORE.map((s) => s.join(","))].join("\n") + "\n");
+  // Region down the side, the years across the top, Sales in each; Profit hidden:
+  const json = JSON.parse(
+    tadFile(file, {
+      displayColumns: ["Sales"],
+      vpivots: ["Region"],
+      colPivot: ["Year"],
+      values: ["Sales"],
+      pivotHidden: ["Region", "Year"],
+      columnFormats: { Year: { type: "NumFormatOptions", rangeStep: null, commas: false, decimalPlaces: 0 } },
+    })
+  );
+  json.tadFileFormatVersion = 5;
+  const fileTad = test.info().outputPath("store-colorby.tad");
+  fs.writeFileSync(fileTad, JSON.stringify(json, null, 2));
+  return openInTad(fileTad);
+};
+
+test("journey 4: Sales by year, coloured by the hidden Profit, with both in the tooltips", async ({ openInTad }) => {
+  const { page, grid, controls } = await openStore(openInTad);
+  const dom = grid as DomGrid;
+  const nc = controls as NewUIControls;
+  await expect.poll(() => leafTitles(page)).toEqual(["2022", "2023", "Total"]);
+  await controls.openViewSettings();
+
+  // Sales: red to blue, by Profit (from its card's By list).
+  await row(page, "Sales").locator(".tui-mname").click();
+  const card = nc.card;
+  await card.getByRole("group", { name: "Colors" }).getByRole("button", { name: /^Red to blue/ }).click();
+  const by = card.getByRole("button", { name: "Color by", exact: true });
+  await expect(by).toHaveText("Its own values");
+  await by.click();
+  await page.getByRole("menuitemradio", { name: "Profit" }).click();
+  await expect(by).toHaveText(/^Profit\s*· Sum$/);
+  await expect(card).toContainText("Profit is hidden, but its values still set the colors");
+  await expect(row(page, "Sales").locator(".tui-tag-by")).toHaveText("by Profit");
+  await expect(page.locator(".tad-grid-header-block .tad-grid-bytag")).toHaveText("by Profit");
+
+  // Each year's cells take their colour from that year's Profit (red for a
+  // loss, blue for a gain), and the tooltip has both; the totals stay plain.
+  const regionRow = async (r: string) => {
+    for (let i = 0; i < REGIONS.length; i++) {
+      if ((await grid.cellText(0, i)) === r) {
+        return i;
+      }
+    }
+    throw new Error(`no row for ${r}`);
+  };
+  const leafCol = async (y: number) =>
+    grid.columnIndex((await page.locator(`.tad-grid-header-sub[data-sort-id="Sales@[${y}]"]`).getAttribute("data-col-id"))!);
+  for (const r of REGIONS) {
+    const ri = await regionRow(r);
+    for (const y of YEARS) {
+      const cell = dom.cell(await leafCol(y), ri);
+      await expect(cell).toHaveAttribute("title", `Sales in ${y}: ${fmt(sum(r, y, 2))} · Profit: ${fmt(sum(r, y, 3))}`);
+      expect(await hue(page, cell)).toBe(sum(r, y, 3) < 0 ? "red" : "blue");
+    }
+  }
+  await expect(dom.cell(await grid.columnIndex("Sales"), 0)).not.toHaveClass(/tad-grid-colored/);
+
+  // Profit by its average, from the By list:
+  await by.click();
+  await page.getByRole("combobox", { name: "How Profit is combined" }).selectOption("avg");
+  await page.keyboard.press("Escape");
+  await expect(by).toHaveText(/^Profit\s*· Avg$/);
+  const avg = (r: string, y: number) => sum(r, y, 3) / STORE.filter((s) => s[1] === r && s[0] === y).length;
+  const east = await regionRow("East");
+  await expect(dom.cell(await leafCol(2022), east)).toHaveAttribute(
+    "title",
+    new RegExp(` · Profit: ${fmt(avg("East", 2022)).replace(/[.]/g, "\\.")}`)
+  );
+
+  // Its own values again (from the header menu), and back with ⌘Z:
+  await page.locator(".tad-grid-header-block").first().click({ button: "right" });
+  await page.getByRole("menu").getByRole("combobox", { name: "Color by" }).selectOption("");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".tad-grid-bytag")).toHaveCount(0);
+  await expect(row(page, "Sales").locator(".tui-tag-by")).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(page.locator(".tad-grid-bytag")).toHaveText("by Profit");
+
+  // Without the column pivot, the Sales column is coloured by Profit too:
+  await shelf(page, "Columns").getByRole("button", { name: "Remove Year from the columns" }).click();
+  await expect(page.locator(".tad-grid-header-sub")).toHaveCount(0);
+  await expect(page.locator(`.tad-grid-header-cell[data-col-id="Sales"] .tad-grid-bytag`)).toHaveText("by Profit");
+  const west = await regionRow("West");
+  const avgAll = sum("West", null, 3) / STORE.filter((s) => s[1] === "West").length;
+  await expect(dom.cell(await grid.columnIndex("Sales"), west)).toHaveAttribute(
+    "title",
+    new RegExp(`^Sales: ${fmt(sum("West", null, 2))} · Profit: ${fmt(avgAll)}\\b`)
+  );
+});

@@ -39,7 +39,7 @@ describe("rampColor", () => {
 });
 
 describe("rampPosition", () => {
-  const seq = { palette: blues, reversed: false, center: "zero" as const };
+  const seq = { palette: blues, reversed: false, center: "zero" as const, by: null };
   const range = { lo: 10, hi: 30, mean: 15 };
 
   test("sequential: from the level's lowest to its highest", () => {
@@ -50,7 +50,7 @@ describe("rampPosition", () => {
   });
 
   test("diverging: the middle is zero, or the average", () => {
-    const div = { palette: rdbu, reversed: false, center: "zero" as const };
+    const div = { palette: rdbu, reversed: false, center: "zero" as const, by: null };
     const r = { lo: -10, hi: 40, mean: 15 };
     expect(rampPosition(div, 0, r)).toBe(0.5);
     expect(rampPosition(div, 40, r)).toBe(1);
@@ -90,9 +90,9 @@ describe("resolveColors", () => {
 
 describe("words and gradients", () => {
   test("what the colours mean", () => {
-    expect(colorWords({ palette: blues, reversed: false, center: "zero" })).toBe("Darker is higher");
-    expect(colorWords({ palette: rdbu, reversed: false, center: "mean" })).toBe("Red below the average, blue above");
-    expect(colorWords({ palette: rdbu, reversed: true, center: "zero" })).toBe("Blue below zero, red above");
+    expect(colorWords({ palette: blues, reversed: false, center: "zero", by: null })).toBe("Darker is higher");
+    expect(colorWords({ palette: rdbu, reversed: false, center: "mean", by: null })).toBe("Red below the average, blue above");
+    expect(colorWords({ palette: rdbu, reversed: true, center: "zero", by: null })).toBe("Blue below zero, red above");
   });
 
   test("a gradient, either way", () => {
@@ -102,7 +102,7 @@ describe("words and gradients", () => {
 });
 
 describe("columnColoring", () => {
-  const spec = { palette: blues, reversed: false, center: "zero" as const };
+  const spec = { palette: blues, reversed: false, center: "zero" as const, by: null };
   const stats = {
     1: { x: { lo: 10, hi: 30, mean: 20 } },
     2: { x: { lo: 1, hi: 3, mean: 2 } },
@@ -124,5 +124,33 @@ describe("columnColoring", () => {
     );
     expect(columnColoring(spec, "x", { 1: stats[1] }, 0, fmt)!.legendTitle).toBe("Colored by value, 10 to 30.");
     expect(columnColoring(null, "x", stats, 1, fmt)).toBeNull();
+  });
+});
+
+describe("colouring by another column", () => {
+  const spec = { palette: rdbu, reversed: false, center: "zero" as const, by: "profit" };
+  const stats = { 1: { revenue: { lo: -50, hi: 100, mean: 20 } } };
+  const fmt = (v: any) => `$${v}`;
+
+  test("the source's range, name and values", () => {
+    const cc = columnColoring(spec, "revenue", stats, 0, fmt, true)!;
+    expect(cc.by).toBe("profit");
+    expect(cc.source).toBe("profit");
+    expect(cc.sourceText(-50)).toBe("$-50");
+    expect(cc.sourceText(null)).toBe("NULL");
+    expect(cc.cell(100, 1)?.bg).toBe("#2166ac");
+    expect(cc.legendTitle).toBe("Colored by profit, $-50 to $100.");
+    expect(cc.byTitle).toBe(
+      "The colors show profit (hidden as a column), not revenue. Red below zero, blue above; $-50 to $100. Hover a cell for both values"
+    );
+    // (A histogram shows the column's own values.)
+    expect(cc.bar(10)).toBeNull();
+  });
+
+  test("its own values", () => {
+    const cc = columnColoring({ ...spec, by: null }, "revenue", stats, 0, fmt)!;
+    expect(cc.by).toBeNull();
+    expect(cc.source).toBeNull();
+    expect(cc.byTitle).toBe("");
   });
 });

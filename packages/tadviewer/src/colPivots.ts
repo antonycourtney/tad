@@ -20,8 +20,43 @@ export interface Spread {
   keys: PivotKey[];
   /** How many keys there are (more than keys.length when they're capped). */
   total: number;
+  /** The values' columns, as shown. */
   columns: SpreadColumn[];
+  /** Key columns of other columns that colour values (phase 5), not shown. */
+  sources: SpreadColumn[];
+  /** A value's key column → the key column, for the same key, of the column that colours it. */
+  sourceOf: { [id: string]: string };
 }
+
+/**
+ * The spread of a column pivot: the values' columns, and, not shown, the key
+ * columns of the columns that colour them (`colorBy[v]`, if another column
+ * colours value v), so that a cell's colour comes from the same key.
+ */
+export const makeSpread = (
+  colPivot: string[],
+  values: string[],
+  colorBy: { [v: string]: string },
+  keys: PivotKey[],
+  total: number,
+  opts: SpreadOptions
+): Spread => {
+  const extra = [...new Set(Object.values(colorBy))].filter((s) => !values.includes(s) && !colPivot.includes(s));
+  const all = aggtree.spreadColumns([...values, ...extra], colPivot, keys, opts);
+  const columns = all.filter((sc) => values.includes(sc.value));
+  const sources = all.filter((sc) => !values.includes(sc.value) && sc.kind === "key");
+  const bySortId = new Map(all.map((sc) => [sc.sortId, sc.id]));
+  const sourceOf: { [id: string]: string } = {};
+  for (const sc of columns) {
+    const by = colorBy[sc.value];
+    // (Totals aren't coloured.)
+    const id = by !== undefined && sc.kind === "key" ? bySortId.get(aggtree.spreadSortId(by, "key", sc.key)) : undefined;
+    if (id !== undefined) {
+      sourceOf[sc.id] = id;
+    }
+  }
+  return { colPivot, values, keys, total, columns, sources, sourceOf };
+};
 
 /** The column pivot's columns and values that the table has. */
 export const crosstabOf = (vp: ViewParams, schema: reltab.Schema): { colPivot: string[]; values: string[] } | null => {
@@ -114,6 +149,8 @@ export interface StackedHeader {
   sortIds: { [id: string]: string };
   /** Each spread column's value column, by its id. */
   valueOf: { [id: string]: string };
+  /** What each spread column shows, in words ("revenue in 2026-Q1", "revenue, the total"), by its id. */
+  names: { [id: string]: string };
   /** The columns to be shown as totals (plain, not coloured). */
   totals: string[];
   /** The last column of each value's block (or each key's, with the values below), for its edge. */
@@ -221,9 +258,11 @@ export const stackedHeader = (
   }
   const sortIds: { [id: string]: string } = {};
   const valueOf: { [id: string]: string } = {};
+  const names: { [id: string]: string } = {};
   cols.forEach((sc) => {
     sortIds[sc.id] = sc.sortId;
     valueOf[sc.id] = sc.value;
+    names[sc.id] = describe(sc);
   });
   const blockEnds = cols
     .filter((sc, i) => {
@@ -236,6 +275,7 @@ export const stackedHeader = (
     cells,
     sortIds,
     valueOf,
+    names,
     totals: cols.filter((sc) => sc.kind !== "key").map((sc) => sc.id),
     blockEnds,
   };
