@@ -43,6 +43,24 @@ const MATCH_OPS: Record<string, string> = {
 /** The sidebar's shelves, by their labels. */
 export type ShelfName = "Rows" | "Columns" | "Values" | "Sort";
 
+/** Open a column's header menu, then its New column submenu. */
+export const openNewColumn = async (page: Page, column: string): Promise<Locator> => {
+  await page.locator(`.tad-grid-header-cell[data-col-id="${column}"]`).click({ button: "right" });
+  const trigger = page.getByRole("menuitem", { name: "New column" });
+  const sub = page.locator(".tui-newcol");
+  await expect(async () => {
+    if (!(await sub.isVisible())) {
+      await trigger.hover();
+      await page.waitForTimeout(200);
+      if (!(await sub.isVisible())) {
+        await trigger.press("ArrowRight");
+      }
+    }
+    await expect(sub).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  return sub;
+};
+
 export class NewUIControls implements ViewControls {
   constructor(readonly page: Page) {}
 

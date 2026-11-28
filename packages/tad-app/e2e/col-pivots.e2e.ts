@@ -5,7 +5,7 @@
  */
 import * as fs from "fs";
 import { Locator, Page } from "@playwright/test";
-import { NewUIControls } from "./new-ui-controls";
+import { NewUIControls, openNewColumn } from "./new-ui-controls";
 import { DomGrid } from "./dom-grid";
 import { expect, GRID_IMPL, test } from "./fixtures";
 import { tadFile } from "./test-data";
@@ -438,4 +438,56 @@ test("a column pivot without row pivots is one row; too many keys show a note wi
   await expect.poll(() => shelfOrder(page, "Columns")).toEqual(["day_month"]);
   await expect(note).toHaveCount(0);
   await expect.poll(() => leafTitles(grid)).toEqual(["2026-01", "2026-02", "Total"]);
+});
+
+// --- Journey 5: taxi tips, by hour and day of the week ---
+
+// 2026-03-02 is a Monday. Hours whose text order isn't their numeric order:
+const HOURS = [0, 2, 9, 10, 23];
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const TRIPS: [string, number, number][] = [];
+DAYS.forEach((_, d) =>
+  HOURS.forEach((h, hi) => {
+    const pickup = `2026-03-${String(2 + d).padStart(2, "0")} ${String(h).padStart(2, "0")}:15:00`;
+    TRIPS.push([pickup, 10 + d + hi, 1 + d * 0.5 + hi * 0.25]);
+  })
+);
+
+test("journey 5: the hours down the side and the days across the top, each in its own order", async ({
+  openInTad,
+}) => {
+  const file = writeCsv("trips.csv", ["pickup", "fare", "tip"], TRIPS);
+  const { page, grid, controls } = await openInTad(file);
+  const nc = controls as NewUIControls;
+  // New columns from pickup: the day of the week, and the hour.
+  for (const [template, id] of [
+    ["Day of the week", "pickup_weekday"],
+    ["Hour of the day", "pickup_hour"],
+  ]) {
+    const sub = await openNewColumn(page, "pickup");
+    await sub.getByRole("menuitem", { name: new RegExp(`^${template}`) }).click();
+    await page.locator(".tui-fxbar").getByRole("button", { name: "Add column" }).click();
+    await expect(header(page, id)).toHaveCount(1);
+  }
+  await nc.openViewSettings();
+  await nc.setAllShown(false);
+  await button(page, "Pivot by pickup_hour").click();
+  await drag(page, row(page, "pickup_weekday").locator(".tui-grip"), shelf(page, "Columns"));
+  await drag(page, row(page, "tip").locator(".tui-grip"), shelf(page, "Values"));
+  await expect.poll(() => shelfOrder(page, "Values")).toEqual(["tip"]);
+
+  // The days in calendar order, not A–Z, and the hours as numbers:
+  await expect.poll(() => leafTitles(grid)).toEqual([...DAYS, "Total"]);
+  const labels = async () => {
+    const out: (string | null)[] = [];
+    for (let r = 0; r < HOURS.length; r++) {
+      out.push(await grid.cellText(0, r));
+    }
+    return out;
+  };
+  await expect.poll(labels).toEqual(HOURS.map(String));
+  // Friday at 10:
+  const fri = (await grid.columnIds()).filter((c) => c.startsWith("_cp"))[4];
+  const [, , tip] = TRIPS.find(([p]) => p === "2026-03-06 10:15:00")!;
+  await expect.poll(async () => num(await grid.cellText(await grid.columnIndex(fri), HOURS.indexOf(10)))).toBe(tip);
 });

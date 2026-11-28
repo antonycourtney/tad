@@ -4,8 +4,8 @@
  * open again, are edited, renamed and deleted.
  */
 import * as fs from "fs";
-import { Locator, Page } from "@playwright/test";
-import { NewUIControls } from "./new-ui-controls";
+import { Page } from "@playwright/test";
+import { NewUIControls, openNewColumn } from "./new-ui-controls";
 import { expect, GRID_IMPL, test } from "./fixtures";
 import { COLUMNS, countOrders, PARQUET_FILE, tadFile, testFile } from "./test-data";
 import { UI_IMPL } from "./view-controls";
@@ -19,23 +19,6 @@ const bar = (page: Page) => page.locator(".tui-fxbar");
 const status = (page: Page) => bar(page).getByRole("status");
 const expr = (page: Page) => page.locator("#tad-fx");
 
-/** Open the header menu's New column submenu. */
-const openNewColumn = async (page: Page, column: string): Promise<Locator> => {
-  await header(page, column).click({ button: "right" });
-  const trigger = page.getByRole("menuitem", { name: "New column" });
-  const sub = page.locator(".tui-newcol");
-  await expect(async () => {
-    if (!(await sub.isVisible())) {
-      await trigger.hover();
-      await page.waitForTimeout(200);
-      if (!(await sub.isVisible())) {
-        await trigger.press("ArrowRight");
-      }
-    }
-    await expect(sub).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  return sub;
-};
 
 const num = (s: string | null) => Number((s ?? "").replace(/,/g, ""));
 

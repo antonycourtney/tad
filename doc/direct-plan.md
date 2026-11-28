@@ -493,3 +493,10 @@ Implementation started 2026-11-28, working autonomously. Choices made along the 
 - **Decided:** the Format panel (header menu, and the defaults) shows it as a Percent switch under Custom, like Scientific notation; the two are exclusive.
 - Saved views keep it; views saved before it load without it.
 - e2e: journey 2's survival rate shows as a percentage (col-pivots.e2e.ts).
+
+### Phase 6, ordering a pivot's values: done for numbers and dates (2026-11-28)
+
+- Weekdays, months and quarters from phase 3's templates are numbers with names, so they're in calendar order, down the side and across the top.
+- **Fixed:** row pivots sorted numbers as text (hours as 0, 10, 2, 23, 9), since the tree sorts on its text `_path` columns. aggtree now sorts a number pivot's level by its value, cast back (`_pathOrd` columns). This was in the old UI too.
+- e2e: journey 5 (col-pivots.e2e.ts): hours down the side and weekdays across the top, from the templates.
+- **Not done:** an order of your own for text values (Low, Medium, High). It needs a design: perhaps dragging a pivot's values into order, or sorting the pivot by another column. Please say if it's wanted.

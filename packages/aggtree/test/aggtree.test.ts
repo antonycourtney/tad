@@ -313,3 +313,17 @@ describe("level stats", () => {
     expect(Object.keys(await tree.getLevelStats(2, ["TCOE", "Base"]))).toEqual(["TCOE", "Base"]);
   });
 });
+
+test("a number pivot's rows are in numeric order, not text order", async () => {
+  const db = ((testCtx as DbDataSource).db as reltabSqlite.SqliteDriver).db;
+  const ns = [2, 10, 9, -1, 100, 23];
+  const sql = `CREATE TABLE nums (n INTEGER, x INTEGER); INSERT INTO nums VALUES ${ns.map((n) => `(${n}, 1)`).join(", ")};`;
+  await new Promise<void>((resolve, reject) => db.exec(sql, (err) => (err ? reject(err) : resolve())));
+  const q = reltab.tableQuery("nums");
+  const schema = await aggtree.getBaseSchema(testCtx, q);
+  expect(schema.columnType("n").kind).toBe("integer");
+  const tree = aggtree.vpivot(testCtx, q, schema, ["n"], null, false, []);
+  const res = await testCtx.evalQuery(tree.getSortedTreeQuery(new PathTree({})));
+  const keys = res.rowData.filter((r: any) => r._depth === 1).map((r: any) => Number(r._pivot));
+  expect(keys).toEqual([-1, 2, 9, 10, 23, 100]);
+});

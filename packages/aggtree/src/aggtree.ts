@@ -7,6 +7,7 @@ import {
   Schema,
   AggColSpec,
   asString,
+  cast,
   ValExp,
   ColumnMapInfo,
 } from "reltab"; // eslint-disable-line
@@ -380,6 +381,19 @@ export class VPivotTree {
       jtq = jtq.join(sq, joinKey);
     }
 
+    // Each level is in its pivot column's order: the _path columns are text,
+    // so a number pivot's are cast back, to sort 2 before 10.
+    const pathOrder: string[] = [];
+    for (let i = 0; i < this.pivotColumns.length; i++) {
+      const ct = this.baseSchema.columnType(this.pivotColumns[i]);
+      if (ct.kind === "integer" || ct.kind === "real") {
+        jtq = jtq.extend("_pathOrd" + i, cast(col("_path" + i), ct));
+        pathOrder.push("_pathOrd" + i);
+      } else {
+        pathOrder.push("_path" + i);
+      }
+    }
+
     // Now let's work out the sort key:
     // potential opt: Eliminate if root not shown
 
@@ -401,7 +415,7 @@ export class VPivotTree {
 
         tsortKey = tsortKey.concat(dsortKey); // splice in path at this depth:
 
-        tsortKey.push(["_path" + i, true]);
+        tsortKey.push([pathOrder[i], true]);
       }
 
       // Add the final _sortVal_i:
