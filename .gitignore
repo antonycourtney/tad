@@ -10,6 +10,5 @@ npm-debug.log
 .vscode
 lerna-debug.log
 .idea
-e2e-results
-e2e-results-blueprint
+e2e-results*
 e2e-screenshots
