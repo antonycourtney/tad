@@ -297,7 +297,7 @@ Colours aren't in B yet. Here B uses the proposal's header menu for them: ▾, t
 | 2 | Untick Show on island and year | 2 | Column list |
 | 3 | Click bill_length_mm, Shift-click body_mass_g; Aggregate: Avg in the card | 4 | Column list, and the card under the row |
 | 4 | Click bill_length_mm, Shift-click bill_depth_mm; Format: Custom; − (from 2 decimals to 1) | 4 | Column list, card |
-| 5 | Click body_mass_g; Colors: On | 2 | Column list, card |
+| 5 | Click body_mass_g; a palette under Colors | 2 | Column list, card |
 | | **Total** | **14** | **no moves, no mode changes** |
 
 The card opens under the row that was clicked, so attention never leaves the list.
@@ -326,7 +326,7 @@ The card opens under the row that was clicked, so attention never leaves the lis
 | The aggregation of k adjacent columns | 1 + 2k | 4: click, Shift-click, menu |
 | One column's decimal places | 5: switch to Format, open, Custom, −, close | 3: name, Custom, − |
 | A percentage *(proposed)* | 4: switch, open, Percent, close | 2: name, Percent |
-| Colour a column | 2: header ▾, then a palette | 2: the same, or name, Colors On |
+| Colour a column | 2: header ▾, then a palette | 2: the same, or name, then a palette |
 | A new column from a template | 4 or 5: header ▾, New column, the template, (another column), Add | The same |
 | A filter condition | 3 or 4 | The same |
 
@@ -349,8 +349,8 @@ The card opens under the row that was clicked, so attention never leaves the lis
 | New columns: the year of Order Date; Margin | 9 | 9 |
 | Hide all; show Sales, Profit, Margin; pivot rows by Region, Category, Sub-Category; drag the year to Columns | 8 | 8 |
 | Sales and Profit with no decimals; Margin as a percentage | 9: Format; the Real default (open, Custom, −, −, close); Margin (open, Percent, close) | 7: click Sales, ⌘-click Profit, Custom, −, −; click Margin, Percent |
-| Profit and Margin in a diverging palette | 4: header ▾ and a palette, twice | 3: ⌘-click Profit into Margin's card, Colors On, a diverging palette |
-| **Total** | **30**, ~7 moves, 1 mode change | **27**, ~3 moves |
+| Profit and Margin in a diverging palette | 4: header ▾ and a palette, twice | 2: ⌘-click Profit into Margin's card, a diverging palette |
+| **Total** | **30**, ~7 moves, 1 mode change | **26**, ~3 moves |
 
 **Journey 5, NYC taxis**
 
@@ -359,7 +359,7 @@ The card opens under the row that was clicked, so attention never leaves the lis
 | Two filter conditions | 7 | 7 |
 | New columns: hour, day of the week, tip_pct | 13 | 13 |
 | Hide all; show tip_pct; pivot rows by hour and columns by day | 4 | 4 |
-| tip_pct by Avg, as a percentage, coloured | 9: Aggregation, menu; Format, open, Percent, close; header ▾, palette | 5: name, menu, Percent, Colors On |
+| tip_pct by Avg, as a percentage, coloured | 9: Aggregation, menu; Format, open, Percent, close; header ▾, palette | 5: name, menu, Percent, a palette |
 | **Total** | **33**, ~6 moves, 2 mode changes | **29**, ~4 moves |
 
 **Journey 6, CO₂**
@@ -369,7 +369,7 @@ The card opens under the row that was clicked, so attention never leaves the lis
 | Filter: iso_code is not NULL | 3 | 3 |
 | New column: decade | 5 | 5 |
 | Hide all; search for co2_per_capita and show it; pivot rows by country and columns by decade | 5 | 5 |
-| co2_per_capita by Avg, with 1 decimal, coloured | 10: Aggregation, menu; Format, open, Custom, −, close; header ▾, palette | 6: name, menu, Custom, −, Colors On |
+| co2_per_capita by Avg, with 1 decimal, coloured | 10: Aggregation, menu; Format, open, Custom, −, close; header ▾, palette | 6: name, menu, Custom, −, a palette |
 | Sort by the 2020s column, descending | 2 | 2 |
 | **Total** | **25**, ~5 moves, 2 mode changes | **21**, ~4 moves |
 
@@ -395,7 +395,7 @@ Each cell gives actions · moves · mode changes.
 | 1b, with filters | | 23 · 3 · 0 | | | 23 · 3 · 0 |
 | 2, Titanic | | 14 · 3 · 2 | | | **12 · 2 · 0** |
 | 3, penguins | | 23 · 3 · 2 | 19 · 3 · 2 | 16 · ~11 · 4 | **14 · 0 · 0** |
-| 4, Superstore | | 30 · ~7 · 1 | | | **27 · ~3 · 0** |
+| 4, Superstore | | 30 · ~7 · 1 | | | **26 · ~3 · 0** |
 | 5, NYC taxis | | 33 · ~6 · 2 | | | **29 · ~4 · 0** |
 | 6, CO₂ | | 25 · ~5 · 2 | | | **21 · ~4 · 0** |
 | 7, reading a view | | 2 mode changes | 2 | **0** | **0** |
@@ -479,7 +479,8 @@ This design follows the hypotheses above. It's in the mock-up as the "Direct" bo
   - A toast says so, with "Show it too".
   - Taking the column out of the pivot shows it again. A column that was hidden before it was pivoted stays hidden.
 - **A column's settings open as a card under its row,** from a click on its name or its chevron.
-  - The card has the redesign's rows (Aggregate, Format, Colors, Palette, Low → high), with Mixed, blue for the column's own settings, and ↺.
+  - The card has the redesign's rows (Aggregate, Format, Colors, Low → high), with Mixed, blue for the column's own settings, and ↺.
+  - Colors is one row of palette swatches, the first one empty (no colors), the same control as in the header menu. A dot marks what the type default gives. (An earlier version had an Off / On switch and a separate Palette row.)
   - ⌘-click and Shift-click add columns, and the card then sets them all.
   - The card's footer says where the other settings come from, and links to that type default. From there a link leads back to the column.
   - The header menu's "Format…" and a click on a shelf chip open the same card.
