@@ -122,6 +122,24 @@ test.skip("table and schema deserialization", async () => {
   expect(typeof jfct.stringRender).toBe("function");
 });
 
+test("an extend over an aggregated column sees the aggregate", async () => {
+  // Over the sums by Job Family (as the colour ranges of a pivot level are):
+  const q = bartTableQuery
+    .groupBy(["Job Family"], ["TCOE"])
+    .extend("lo", col("TCOE"))
+    .extend("hi", col("TCOE"))
+    .groupBy([], [["min", "lo"], ["max", "hi"]]);
+  const qres = await testCtx.evalQuery(q);
+  const sums = await testCtx.evalQuery(bartTableQuery.groupBy(["Job Family"], ["TCOE"]));
+  const vals = sums.rowData.map((r: any) => Number(r["TCOE"]));
+  expect(Number(qres.rowData[0]["lo"])).toBe(Math.min(...vals));
+  expect(Number(qres.rowData[0]["hi"])).toBe(Math.max(...vals));
+  // A group-by column can still be extended in place:
+  const g = bartTableQuery.groupBy(["Job Family"], ["TCOE"]).extend("family", col("Job Family"));
+  const gres = await testCtx.evalQuery(g);
+  expect(gres.rowData.every((r: any) => r["family"] === r["Job Family"])).toBe(true);
+});
+
 test("basic groupBy", async () => {
   // note: [ 'TCOE' ] equivalent to [ [ 'sum', 'TCOE' ] ]
   // sort so that snapshot doesn't depend on DuckDb's (unspecified) group order:

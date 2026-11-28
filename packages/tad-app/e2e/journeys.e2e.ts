@@ -2,13 +2,14 @@
  * The critical user journeys of doc/cujs.md, as the Direct design does them
  * (doc/direct-plan.md, phase 1): each test takes the journey's steps in the
  * new UI's sidebar, one action per step as doc/cujs.md counts them, and
- * checks the view they make. Colours (journey 3's last step) come in phase 2.
+ * checks the view they make.
  */
 import * as fs from "fs";
 import * as path from "path";
 import { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import type { GridDriver } from "./grid-driver";
+import { DomGrid } from "./dom-grid";
 import { NewUIControls } from "./new-ui-controls";
 import { PARQUET_FILE, queryOrders, REGIONS, tadFile, testFile } from "./test-data";
 import { UI_IMPL } from "./view-controls";
@@ -145,6 +146,56 @@ test("journey 3: compare groups, several columns changed at once", async ({ open
   // quantity keeps its type default:
   await expect(row(page, "quantity").locator(".tui-tag")).toHaveCount(1);
   await expect(row(page, "unit_price").locator(".tui-tag")).toHaveCount(2);
+
+  // 5. Click revenue; a palette under Colors:
+  await row(page, "revenue").locator(".tui-mname").click();
+  await expect(card).toHaveAttribute("aria-label", "Settings for revenue");
+  await card.getByRole("group", { name: "Colors" }).getByRole("button", { name: "Greens" }).click();
+  await expect(card.getByRole("button", { name: "Greens" })).toHaveAttribute("aria-pressed", "true");
+  await expect(row(page, "revenue").locator('.tui-tag[title="Colored: Greens, its own"]')).toHaveCount(1);
+  // Each region (the top level) is coloured from the regions' range, the highest darkest;
+  // the totals row isn't coloured:
+  const dom = grid as DomGrid;
+  const revCol = await grid.columnIndex("revenue");
+  const avgs = await Promise.all(
+    REGIONS.map((r) => queryOrders("avg(revenue)", `region = '${r}'`))
+  );
+  const top = REGIONS[avgs.indexOf(Math.max(...avgs))];
+  const topRow = await findRow(grid, top);
+  await expect(dom.cell(revCol, topRow)).toHaveClass(/tad-grid-colored/);
+  await expect(dom.cell(revCol, topRow)).toHaveCSS("background-color", "rgb(0, 109, 44)");
+  await expect(dom.cell(revCol, topRow)).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(dom.cell(revCol, topRow)).toHaveAttribute("title", /^revenue: /);
+  await expect(dom.cell(revCol, 0)).not.toHaveClass(/tad-grid-colored/);
+  // The legend under the header says the range:
+  await expect(
+    page.locator('.tad-grid-header-cell[data-col-id="revenue"] .tad-grid-legend')
+  ).toHaveAttribute("title", /^Colored by value, .* to .* in the top level\. Each level has its own range\.$/);
+  // Low → high flips it, and ↺ goes back to the type default (no colours):
+  await card.getByRole("button", { name: "Darker for lower values" }).click();
+  await expect(dom.cell(revCol, topRow)).toHaveCSS("background-color", "rgb(229, 245, 224)");
+  await card.getByRole("button", { name: "Use the Real default (no colors)" }).click();
+  await expect(dom.cell(revCol, topRow)).not.toHaveClass(/tad-grid-colored/);
+});
+
+test("colours: a type default colours every column of its type, unless one is set not to be", async ({
+  openInTad,
+}) => {
+  const { page, grid, controls } = await openInTad(testFile(PARQUET_FILE));
+  const dom = grid as DomGrid;
+  await (controls as NewUIControls).openViewSettings();
+  await sidebar(page).locator('.tui-defchip[data-kind="integer"]').click();
+  const card = sidebar(page).getByRole("group", { name: "Settings for Integer columns" });
+  await card.getByRole("group", { name: "Colors" }).getByRole("button", { name: "Greens" }).click();
+  await expect(card).toContainText("Every integer column is colored, unless it’s set not to be");
+  const qtyCol = await grid.columnIndex("quantity");
+  await expect(dom.cell(qtyCol, 1)).toHaveClass(/tad-grid-colored/);
+  // quantity's header menu: no colours, its own setting:
+  await page.locator('.tad-grid-header-cell[data-col-id="quantity"]').click({ button: "right" });
+  await page.getByRole("menuitemradio", { name: "No colors" }).click();
+  await page.keyboard.press("Escape");
+  await expect(dom.cell(qtyCol, 1)).not.toHaveClass(/tad-grid-colored/);
+  await expect(row(page, "quantity").locator('.tui-tag[title="Not colored, its own setting"]')).toHaveCount(1);
 });
 
 test("keys act on the selected columns: H hides, R pivots, S sorts", async ({ openInTad }) => {

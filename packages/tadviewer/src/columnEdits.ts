@@ -17,7 +17,8 @@ import { AggFn, Schema } from "reltab";
 import { FormatOptions } from "./FormatOptions";
 import { NumFormatOptions } from "./NumFormatOptions";
 import { TextFormatOptions } from "./TextFormatOptions";
-import { builtinDefaultFormat, ViewParams } from "./ViewParams";
+import { builtinDefaultFormat, ColorSettings, ViewParams } from "./ViewParams";
+import { colorable, KIND_PALETTES } from "./colorScales";
 
 /** The ViewParams with columnOrder set (from the current order) if it wasn't. */
 export const withColumnOrder = (vp: ViewParams, columns: string[]): ViewParams =>
@@ -261,6 +262,107 @@ export function setDefaultFormat(
   return vp.setIn(["defaultFormats", kind], next) as ViewParams;
 }
 
+// --- Colours by value ---
+
+export interface ColorChange {
+  vp: ViewParams;
+  /** The columns it applied to: the number columns. */
+  applied: string[];
+}
+
+/** A column's colour settings without `keys` (none left: no entry). */
+const withoutColorKeys = (
+  colors: { [cid: string]: ColorSettings },
+  c: string,
+  keys: (keyof ColorSettings)[]
+) => {
+  const own: ColorSettings = { ...colors[c] };
+  keys.forEach((k) => delete own[k]);
+  if (Object.keys(own).length > 0) {
+    colors[c] = own;
+  } else {
+    delete colors[c];
+  }
+};
+
+/**
+ * Colour each number column of `cs` with `palette`, or (null) take its
+ * colours off. Off, for a column whose type default colours it, is a
+ * setting of its own (as in the mock-up's setHeat).
+ */
+export function setColorPalette(vp: ViewParams, schema: Schema, cs: string[], palette: string | null): ColorChange {
+  const applied = cs.filter((c) => colorable(schema.columnType(c).kind));
+  const colors = { ...vp.columnColors };
+  for (const c of applied) {
+    if (palette !== null) {
+      colors[c] = { ...colors[c], on: true, palette };
+    } else if (vp.defaultColors[schema.columnType(c).kind]?.on) {
+      colors[c] = { on: false };
+    } else {
+      delete colors[c];
+    }
+  }
+  return { vp: vp.set("columnColors", colors) as ViewParams, applied };
+}
+
+/** Set one colour setting of `cs` (undefined: back to the type default's). */
+export function setColorField<K extends keyof ColorSettings>(
+  vp: ViewParams,
+  cs: string[],
+  key: K,
+  value: ColorSettings[K] | undefined
+): ViewParams {
+  const colors = { ...vp.columnColors };
+  for (const c of cs) {
+    if (value === undefined) {
+      withoutColorKeys(colors, c, [key]);
+    } else {
+      colors[c] = { ...colors[c], [key]: value };
+    }
+  }
+  return vp.set("columnColors", colors) as ViewParams;
+}
+
+/** `cs` go back to their type default's colours (whether, and which palette), keeping the rest. */
+export function clearColors(vp: ViewParams, cs: string[]): ViewParams {
+  const colors = { ...vp.columnColors };
+  cs.forEach((c) => withoutColorKeys(colors, c, ["on", "palette"]));
+  return vp.set("columnColors", colors) as ViewParams;
+}
+
+/** Tad's own colours for a kind: none, in the kind's palette. */
+export const builtinColors = (kind: reltab.ColumnKind): Required<Omit<ColorSettings, "by">> => ({
+  on: false,
+  palette: KIND_PALETTES[kind] ?? "blues",
+  reversed: false,
+  center: "zero",
+});
+
+/**
+ * Change a type default's colours. A setting that's Tad's own is dropped, so
+ * that what's left is what differs (blue, on the default's card).
+ */
+export function setDefaultColors(
+  vp: ViewParams,
+  kind: reltab.ColumnKind,
+  patch: Partial<ColorSettings>
+): ViewParams {
+  const b: ColorSettings = builtinColors(kind);
+  const next: ColorSettings = { ...vp.defaultColors[kind], ...patch };
+  (Object.keys(next) as (keyof ColorSettings)[]).forEach((k) => {
+    if (next[k] === undefined || next[k] === b[k]) {
+      delete next[k];
+    }
+  });
+  const defaults = { ...vp.defaultColors };
+  if (Object.keys(next).length > 0) {
+    defaults[kind] = next;
+  } else {
+    delete defaults[kind];
+  }
+  return vp.set("defaultColors", defaults) as ViewParams;
+}
+
 /** Whether a column has settings of its own for how it shows (not the type default's). */
 export const hasOwnDisplay = (vp: ViewParams, c: string): boolean =>
   c in vp.aggMap || vp.columnFormats.has(c) || c in vp.columnColors;
@@ -272,7 +374,7 @@ export function resetDisplay(vp: ViewParams, cs: string[]): ViewParams {
   return clearFormats(clearAggs(vp, cs), cs).set("columnColors", colors) as ViewParams;
 }
 
-/** A type default back to Tad's own: aggregation and format (and later, colours). */
+/** A type default back to Tad's own: aggregation, format and colours. */
 export function resetTypeDefault(vp: ViewParams, kind: reltab.ColumnKind): ViewParams {
   const colors = { ...vp.defaultColors };
   delete colors[kind];

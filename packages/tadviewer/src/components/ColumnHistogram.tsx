@@ -31,6 +31,8 @@ export interface NumericColumnHistogramProps {
    */
   width?: number;
   height?: number;
+  /** A bar's colour, for the value at its middle (colours by value), or null for the usual one. */
+  barColor?: (value: number) => string | null;
 }
 
 // gross hack to round to two decimal places:
@@ -48,6 +50,7 @@ export const NumericColumnHistogram = React.memo(function NumericColumnHistogram
   onHistogramBrushFilter,
   width,
   height,
+  barColor,
 }: NumericColumnHistogramProps) {
   const {
     colId,
@@ -134,7 +137,13 @@ export const NumericColumnHistogram = React.memo(function NumericColumnHistogram
           }}
         />
         <VictoryBar
-          style={{ data: { fill: "var(--tad-grid-histogram-bar)" } }}
+          style={{
+            data: {
+              fill: barColor
+                ? ({ datum }: any) => barColor(datum.binMid) ?? "var(--tad-grid-histogram-bar)"
+                : "var(--tad-grid-histogram-bar)",
+            },
+          }}
           data={chartData}
           x="binMid"
           y="count"

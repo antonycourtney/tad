@@ -1959,6 +1959,11 @@ body.tui-col-resize * {
   --tui-part-bg: rgba(41, 101, 204, 0.11);
   --tui-selbox-border: #a8a29e;
   --tui-list-focus: #9cc3ff;
+  --tui-swatch-border: rgba(0, 0, 0, 0.14);
+  --tui-swatch-hover: rgba(0, 0, 0, 0.4);
+  --tui-swatch-on: #57534e;
+  --tui-swatch-part: #a9c4ec;
+  --tui-swatch-def: #78716c;
 }
 
 .bp4-dark .tad-ui,
@@ -1978,6 +1983,123 @@ body.tui-col-resize * {
   --tui-part-bg: rgba(108, 180, 255, 0.16);
   --tui-selbox-border: #857e77;
   --tui-list-focus: #3f6a96;
+  --tui-swatch-border: rgba(255, 255, 255, 0.2);
+  --tui-swatch-hover: rgba(255, 255, 255, 0.5);
+  --tui-swatch-on: #cfc5bc;
+  --tui-swatch-part: #3f6a96;
+  --tui-swatch-def: #a8a29e;
+}
+
+/*
+ * Colours by value: the palettes' swatches (the first is no colours, with a
+ * stroke through it; a dot marks the type default's), and the bars of the
+ * low → high choice. A ring marks the one that's on: blue in a menu; in the
+ * card, dark for an inherited choice and blue for a column's own.
+ */
+
+.tui-swrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tui-swb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 16px;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--tui-swatch-border);
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.tui-swb:hover {
+  border-color: var(--tui-swatch-hover);
+}
+
+.tui-swb:focus-visible {
+  outline: 2px solid var(--tui-accent);
+  outline-offset: 3px;
+}
+
+.tui-swb.tui-def::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--tui-swatch-def);
+}
+
+.tui-swb.tui-on {
+  box-shadow: 0 0 0 2px var(--tui-surface), 0 0 0 3.5px var(--tui-accent);
+}
+
+.tui-swb.tui-part {
+  box-shadow: 0 0 0 2px var(--tui-surface), 0 0 0 3.5px var(--tui-swatch-part);
+}
+
+.tui-dcard .tui-swb.tui-on {
+  box-shadow: 0 0 0 2px var(--tui-card-bg), 0 0 0 3.5px var(--tui-swatch-on);
+}
+
+.tui-dcard .tui-swb.tui-on.tui-own {
+  box-shadow: 0 0 0 2px var(--tui-card-bg), 0 0 0 3.5px var(--tui-accent);
+}
+
+.tui-dcard .tui-swb.tui-part {
+  box-shadow: 0 0 0 2px var(--tui-card-bg), 0 0 0 3.5px var(--tui-swatch-part);
+}
+
+.tui-menu .tui-swb {
+  outline: none;
+}
+
+.tui-menu .tui-swb[data-highlighted] {
+  outline: 2px solid var(--tui-accent);
+  outline-offset: 3px;
+}
+
+.tui-dirrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* A tag's colour swatch (in the column list and the select menu), and a Defaults chip's */
+.tui-tag.tui-tag-sw {
+  background: transparent;
+  padding: 0 1px;
+}
+
+.tui-tsw {
+  display: block;
+  width: 16px;
+  height: 9px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+.tui-tsw.tui-tsw-chip {
+  width: 12px;
+  height: 8px;
+}
+
+.tui-dirbar {
+  display: block;
+  width: 40px;
+  height: 10px;
+  border-radius: 2px;
 }
 
 /* The shelves: a label with an icon, then the shelf */

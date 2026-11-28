@@ -19,6 +19,7 @@
  * Not yet implemented: auto-scrolling while drag-selecting past the edge of
  * the grid, column histograms for the pivot column, a row number column.
  */
+import { ColumnColoring, textOn } from "../colorScales";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import {
@@ -77,6 +78,8 @@ interface ColumnMeta {
   formatter: (val: any) => string | null | undefined;
   /** CSS class names for cells, from getColumnCssClassName */
   cellClass: string;
+  /** Colours by value, if the column has them. */
+  coloring?: ColumnColoring | null;
 }
 
 const DATE_KINDS = new Set(["date", "time", "datetime", "timestamp"]);
@@ -384,6 +387,10 @@ const GridRow = React.memo(function GridRow({
       );
     }
     const [html, extraClass] = cellContent(meta, item[meta.cid], isLeafRow);
+    // Colours by value: from the range of the row's level (none for totals):
+    const color = meta.coloring?.cell(item[meta.cid], item._depth ?? 1) ?? null;
+    const cellStyle = color ? { ...style, background: color.bg, color: textOn(color) } : style;
+    const colorClass = color ? " tad-grid-colored" : "";
     // Most cells are plain text: set it as text rather than parsing HTML.
     const isPlain = html.indexOf("<") < 0 && html.indexOf("&") < 0;
     return isPlain ? (
@@ -392,8 +399,9 @@ const GridRow = React.memo(function GridRow({
         role="gridcell"
         aria-colindex={ci.index + 1}
         data-col={ci.index}
-        className={className + extraClass}
-        style={style}
+        className={className + extraClass + colorClass}
+        style={cellStyle}
+        title={color && html !== "" ? `${meta.title}: ${html}` : undefined}
       >
         {html}
       </div>
@@ -403,8 +411,8 @@ const GridRow = React.memo(function GridRow({
         role="gridcell"
         aria-colindex={ci.index + 1}
         data-col={ci.index}
-        className={className + extraClass}
-        style={style}
+        className={className + extraClass + colorClass}
+        style={cellStyle}
         dangerouslySetInnerHTML={{ __html: html }}
       />
     );
@@ -462,6 +470,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     renderHeaderPanel,
     selectedColumns,
     onSelectColumn,
+    columnColoring,
     clipboard,
     embedded,
   } = props;
@@ -512,11 +521,13 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
         kind: displayKind(schema.columnType(cid)),
         formatter: getColumnFormatter(schema, cid),
         cellClass: cellClass && picked ? cellClass + " " + picked : cellClass || picked,
+        coloring: columnColoring?.(cid) ?? null,
       };
     });
   }, [
     schema,
     selectedColumns,
+    columnColoring,
     gridColIds,
     pivotColumnDisplayName,
     getColumnFormatter,
@@ -1468,6 +1479,13 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
             <TypeIcon kind={meta.kind} />
           </span>
           <span className="tad-grid-header-title">{meta.title}</span>
+          {meta.coloring ? (
+            <span
+              className="tad-grid-legend"
+              style={{ background: meta.coloring.gradient }}
+              title={meta.coloring.legendTitle}
+            />
+          ) : null}
           {filteredColumns?.includes(meta.cid) ? (
             <span className="tad-grid-filtered" title="Filtered">
               <FilledFilterGlyph />
@@ -1524,6 +1542,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
                     onHistogramBrushFilter={onHistogramBrushFilter}
                     width={ci.size - 1}
                     height={HISTOGRAM_HEIGHT - 1}
+                    barColor={meta.coloring?.bar}
                   />
                 ) : null}
               </div>

@@ -43,6 +43,7 @@ import * as sel from "../../columnSelection";
 import { ColumnSelection } from "../../columnSelection";
 import { AppState } from "../../AppState";
 import { ViewParams } from "../../ViewParams";
+import { colorable, columnColors, defaultColorSettings, gradientCss, paletteById } from "../../colorScales";
 import { ViewState } from "../../ViewState";
 import { aggLabel } from "./aggs";
 import { ColumnCard, DEFAULT_KINDS, isNumKind } from "./ColumnCard";
@@ -246,6 +247,44 @@ export const ViewSidebar: React.FC<ViewSidebarProps> = ({ expanded, viewState, s
 
 // --- The type defaults: a chip each, which opens its card under the row ---
 
+/** The swatch for "not colored" (a white swatch, struck through). */
+const OFF_SWATCH = "linear-gradient(135deg, #ffffff 42%, #a8a29e 42%, #a8a29e 58%, #ffffff 58%)";
+
+/** A row's tag for its own colours (on, with its palette, or off), if it has any. */
+const ownColorTag = (vp: ViewParams, schema: Schema, c: string): React.ReactNode => {
+  if (!(c in vp.columnColors) || !colorable(schema.columnType(c).kind)) {
+    return null;
+  }
+  const spec = columnColors(vp, schema, c);
+  return (
+    <span
+      key="colors"
+      className="tui-tag tui-tag-sw"
+      title={spec ? `Colored: ${spec.palette.name}, its own` : "Not colored, its own setting"}
+    >
+      <span
+        className="tui-tsw"
+        style={{ background: spec ? gradientCss(spec.palette, spec.reversed) : OFF_SWATCH }}
+      />
+    </span>
+  );
+};
+
+/** The select menu's "Colored": the columns coloured by value. */
+const coloredItem = (vp: ViewParams, schema: Schema, listed: string[]): SelectItem => {
+  const columns = listed.filter((c) => columnColors(vp, schema, c) !== null);
+  const first = columns.length > 0 ? columnColors(vp, schema, columns[0]) : null;
+  return {
+    label: "Colored",
+    columns,
+    tag: first ? (
+      <span className="tui-tag tui-tag-sw">
+        <span className="tui-tsw" style={{ background: gradientCss(first.palette, first.reversed) }} />
+      </span>
+    ) : undefined,
+  };
+};
+
 const DefaultsRow: React.FC<{ viewState: ViewState; stateRef: StateRef<AppState> }> = ({
   viewState,
   stateRef,
@@ -286,9 +325,12 @@ const DefaultsRow: React.FC<{ viewState: ViewState; stateRef: StateRef<AppState>
           const kl = kindName(k).toLowerCase();
           const ct = schema.dialect.coreColumnTypes[k as "integer" | "real" | "string"];
           const f = vp.defaultFormats.get(k);
+          const hd = colorable(k) ? defaultColorSettings(vp, k) : null;
+          const hp = hd?.on ? paletteById(hd.palette) : undefined;
           const parts = [
             aggLabel(vp.getDefaultAggFn(ct)),
             f instanceof NumFormatOptions || f instanceof TextFormatOptions ? formatSummary(f) : "",
+            hp ? "colored " + hp.name : "",
           ].filter(Boolean);
           return (
             <button
@@ -308,6 +350,13 @@ const DefaultsRow: React.FC<{ viewState: ViewState; stateRef: StateRef<AppState>
               <span className="tui-ticon">{typeIcon(k)}</span>
               {kindName(k)}
               <span className="tui-dn">{n}</span>
+              {hp ? (
+                <span
+                  className="tui-tsw tui-tsw-chip"
+                  style={{ background: gradientCss(hp, hd!.reversed) }}
+                  aria-hidden="true"
+                />
+              ) : null}
             </button>
           );
         })}
@@ -396,6 +445,7 @@ const AllRow: React.FC<{
             </span>
           ),
         },
+        coloredItem(vp, schema, listed),
       ],
     ],
   ];
@@ -644,6 +694,10 @@ const ColumnRow: React.FC<{
         <FormatGlyph size={11} stroke={1.6} />
       </span>
     );
+  }
+  const colorTag = ownColorTag(vp, schema, c);
+  if (colorTag) {
+    tags.push(colorTag);
   }
   const nameTitle = carded
     ? "Click to close its settings"

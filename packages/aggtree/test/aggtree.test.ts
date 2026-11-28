@@ -262,3 +262,54 @@ test("basic initial view test", async () => {
   // util.logTable(sres, { maxRows: 50 });
   expect(sres).toMatchSnapshot();
 });
+
+// The ranges for colours by value: each level's, from the same aggregation
+// as the tree, checked against groups made here in JS.
+describe("level stats", () => {
+  const expectRange = (stats: aggtree.LevelStats, values: number[]) => {
+    expect(stats.count).toBe(values.length);
+    expect(stats.lo).toBe(Math.min(...values));
+    expect(stats.hi).toBe(Math.max(...values));
+    expect(stats.mean).toBeCloseTo(values.reduce((a, b) => a + b, 0) / values.length, 6);
+  };
+
+  /** Sum (or average) `col` over the rows grouped by `by`. */
+  const groupValues = (rows: any[], by: string[], col: string, agg: "sum" | "avg") => {
+    const groups = new Map<string, number[]>();
+    for (const r of rows) {
+      if (r[col] == null) continue;
+      const k = JSON.stringify(by.map((b) => r[b]));
+      groups.set(k, [...(groups.get(k) ?? []), r[col]]);
+    }
+    return [...groups.values()].map((vs) =>
+      agg === "sum" ? vs.reduce((a, b) => a + b, 0) : vs.reduce((a, b) => a + b, 0) / vs.length
+    );
+  };
+
+  test("each level's range, aggregated as the tree is", async () => {
+    const rows = (await testCtx.evalQuery(q0)).rowData;
+    const schema = await aggtree.getBaseSchema(testCtx, q0);
+    const tree = aggtree.vpivot(testCtx, q0, schema, ["JobFamily", "Title"], "Name", true, [], {
+      Base: "avg",
+      TCOE: "sum",
+    });
+    // Depth 1: the job families; 2: their titles; 3: the leaf rows.
+    const d1 = await tree.getLevelStats(1, ["Base", "TCOE"]);
+    expectRange(d1.TCOE, groupValues(rows, ["JobFamily"], "TCOE", "sum"));
+    expectRange(d1.Base, groupValues(rows, ["JobFamily"], "Base", "avg"));
+    const d2 = await tree.getLevelStats(2, ["TCOE"]);
+    expectRange(d2.TCOE, groupValues(rows, ["JobFamily", "Title"], "TCOE", "sum"));
+    const d3 = await tree.getLevelStats(3, ["TCOE"]);
+    expectRange(
+      d3.TCOE,
+      rows.map((r: any) => r.TCOE).filter((v: any) => v != null)
+    );
+  });
+
+  test("a column the level is grouped by has no range there", async () => {
+    const schema = await aggtree.getBaseSchema(testCtx, q0);
+    const tree = aggtree.vpivot(testCtx, q0, schema, ["TCOE"], null, false, []);
+    expect(Object.keys(await tree.getLevelStats(1, ["TCOE", "Base"]))).toEqual(["Base"]);
+    expect(Object.keys(await tree.getLevelStats(2, ["TCOE", "Base"]))).toEqual(["TCOE", "Base"]);
+  });
+});

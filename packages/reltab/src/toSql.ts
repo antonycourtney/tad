@@ -371,6 +371,7 @@ const isConstExtendExp = (colExp: ColumnExtendExp): boolean => {
     case "AsString":
       return isConstExtendExp(colExp.valExp);
     case "ColRef":
+    case "WindowExp":
       return false;
     case "BinValExp":
       return isConstExtendExp(colExp.lhs) && isConstExtendExp(colExp.rhs);
@@ -383,6 +384,49 @@ const isConstExtendExp = (colExp: ColumnExtendExp): boolean => {
         "isConstExtendExp: unknown expType in " + JSON.stringify(colExp)
       );
   }
+};
+
+/** The columns an extend expression refers to. */
+const extendExpColumns = (colExp: ColumnExtendExp, acc: string[] = []): string[] => {
+  switch (colExp.expType) {
+    case "ColRef":
+      acc.push(colExp.colName);
+      break;
+    case "AsString":
+      extendExpColumns(colExp.valExp, acc);
+      break;
+    case "BinValExp":
+      extendExpColumns(colExp.lhs, acc);
+      extendExpColumns(colExp.rhs, acc);
+      break;
+    case "UnaryValExp":
+      extendExpColumns(colExp.arg, acc);
+      break;
+    case "CastExp":
+      extendExpColumns(colExp.subExp, acc);
+      break;
+    default:
+      break;
+  }
+  return acc;
+};
+
+/**
+ * Whether an extend can go in its sub-select's select list (rather than
+ * selecting from it). Not when that select aggregates and the expression uses
+ * an aggregated column: in the same select list, the column's name means the
+ * input's column, not the aggregate.
+ */
+const canExtendInPlace = (dialect: SQLDialect, subSel: SQLSelectAST, colExp: ColumnExtendExp): boolean => {
+  if (isConstExtendExp(colExp)) {
+    return true;
+  }
+  if (!dialect.allowNonConstExtend) {
+    return false;
+  }
+  const aggregates =
+    subSel.groupBy.length > 0 || subSel.selectCols.some((c) => c.colExp.expType === "agg");
+  return !aggregates || extendExpColumns(colExp).every((c) => subSel.groupBy.includes(c));
 };
 
 const extendQueryToSql = (
@@ -400,10 +444,7 @@ const extendQueryToSql = (
 
   let retSel: SQLSelectAST;
 
-  if (
-    (dialect.allowNonConstExtend || isConstExtendExp(colExp)) &&
-    sqsql.selectStmts.length === 1
-  ) {
+  if (canExtendInPlace(dialect, subSel, colExp) && sqsql.selectStmts.length === 1) {
     // just append our column to existing selectCols list:
     const outSel = subSel.selectCols.slice();
     outSel.push({

@@ -7,6 +7,7 @@
  */
 // for debugging resize handler:
 // import $ from 'jquery'
+import type { ColumnColoring } from "../colorScales";
 import _ from "lodash";
 import * as React from "react";
 
@@ -594,6 +595,8 @@ export interface DataGridProps {
    * ("run", in the headers' order). Without it, Shift-click adds a sort key.
    */
   onSelectColumn?: (column: string, how: "toggle" | "run", order: string[]) => void;
+  /** Colours by value (new UI, DomDataGrid only): how a column is coloured, or null. */
+  columnColoring?: (column: string) => ColumnColoring | null;
   openURL: OpenURLFn;
   embedded: boolean;
 }

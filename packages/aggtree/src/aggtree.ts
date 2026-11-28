@@ -14,6 +14,21 @@ import { convertTypeAcquisitionFromJson } from "typescript";
 
 export * from "./PathTree";
 
+/**
+ * The range of a column's values at one level of a pivot tree (for colours
+ * by value): the lowest, the highest and the mean of the non-null values,
+ * and how many there are. lo, hi and mean are null if there are none.
+ */
+export interface LevelStats {
+  lo: number | null;
+  hi: number | null;
+  mean: number | null;
+  count: number;
+}
+
+const toNumber = (v: any): number | null =>
+  v == null ? null : typeof v === "number" ? v : Number(v);
+
 const { col, constVal } = reltab;
 const PATHSEP = "#";
 const ENCPATHSEP = "%23";
@@ -208,6 +223,66 @@ export class VPivotTree {
 
     return pathQuery;
   }
+  /**
+   * A query for the range of each of `columns`' values at one depth of the
+   * tree, as the tree shows them (doc/direct-plan.md, query layer §4):
+   * at depth d, from 1 to the number of pivot columns, the groups of the
+   * first d pivot columns, aggregated as the tree aggregates them; at one
+   * more than that, the leaf rows. (Depth 0 is the totals row.)
+   *
+   * One row: for the column at index i, _lo_i, _hi_i, _mean_i and _n_i.
+   * A column that the level is grouped by has no range there (its values
+   * are the groups' keys), so it's left out: see levelStatsColumns.
+   */
+  getLevelStatsQuery(depth: number, columns: string[]): QueryExp {
+    const cols = this.levelStatsColumns(depth, columns);
+    let query = this.baseQuery;
+    if (depth <= this.pivotColumns.length) {
+      const aggMap = this.aggMap;
+      const aggs: AggColSpec[] = cols.map((cid) =>
+        aggMap != null && aggMap[cid] != null ? [aggMap[cid], cid] : cid
+      );
+      query = query.groupBy(this.pivotColumns.slice(0, depth), aggs);
+    }
+    const stats: AggColSpec[] = [];
+    cols.forEach((cid, i) => {
+      query = query
+        .extend(`_lo_${i}`, col(cid))
+        .extend(`_hi_${i}`, col(cid))
+        .extend(`_mean_${i}`, col(cid))
+        .extend(`_n_${i}`, col(cid));
+      stats.push(["min", `_lo_${i}`], ["max", `_hi_${i}`], ["avg", `_mean_${i}`], ["count", `_n_${i}`]);
+    });
+    return query.groupBy([], stats);
+  }
+
+  /** The columns of `columns` that have a range at `depth` (see getLevelStatsQuery). */
+  levelStatsColumns(depth: number, columns: string[]): string[] {
+    // (Leaf rows aren't grouped: each has its own value.)
+    const keys = depth <= this.pivotColumns.length ? this.pivotColumns.slice(0, depth) : [];
+    return columns.filter((cid) => !keys.includes(cid));
+  }
+
+  /** The range of each of `columns`' values at `depth` (see getLevelStatsQuery). */
+  async getLevelStats(depth: number, columns: string[]): Promise<{ [cid: string]: LevelStats }> {
+    const cols = this.levelStatsColumns(depth, columns);
+    const ret: { [cid: string]: LevelStats } = {};
+    if (cols.length === 0) {
+      return ret;
+    }
+    const res = await this.rt.evalQuery(this.getLevelStatsQuery(depth, columns));
+    const row: any = res.rowData[0] ?? {};
+    cols.forEach((cid, i) => {
+      ret[cid] = {
+        lo: toNumber(row[`_lo_${i}`]),
+        hi: toNumber(row[`_hi_${i}`]),
+        mean: toNumber(row[`_mean_${i}`]),
+        count: toNumber(row[`_n_${i}`]) ?? 0,
+      };
+    });
+    return ret;
+  }
+
   /*
    * get query for joining with pathQuery to sort to specified depth
    */

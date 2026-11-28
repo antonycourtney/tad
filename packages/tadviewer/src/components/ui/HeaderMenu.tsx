@@ -40,7 +40,45 @@ import {
 import { kindsOf } from "./ColumnCard";
 import { typeIcon } from "./typeIcon";
 import { aggChoices, aggLabel, aggTitle, inAggOrder } from "./aggs";
+import { colorable, columnColors, colorWords, defaultColorSettings } from "../../colorScales";
+import { directionOptions, NoneGlyph, swatchOptions } from "./ColorControls";
 import "./ui.css";
+
+/**
+ * "Color by value": the swatches, as radio items (picking one keeps the menu
+ * open, as with the aggregations). `value` is the palette that's on, null
+ * for none, or undefined when the columns differ. `defState` marks the type
+ * default's choice.
+ */
+const MenuSwatches: React.FC<{
+  value: string | null | undefined;
+  defState?: string | null;
+  apply: (palette: string | null) => void;
+}> = ({ value, defState, apply }) => (
+  <DropdownMenu.RadioGroup
+    className="tui-swrow"
+    aria-label="Color by value"
+    value={value === undefined ? "" : String(value)}
+    onValueChange={(v) => apply(v === "null" ? null : v)}
+  >
+    {swatchOptions(defState, "").map((o) => {
+      const title = o.title + (o.def ? ", the type’s default" : "");
+      return (
+        <DropdownMenu.RadioItem
+          key={String(o.v)}
+          value={String(o.v)}
+          className={"tui-swb" + (value === o.v ? " tui-on" : "") + (o.def ? " tui-def" : "")}
+          style={{ background: o.bg }}
+          title={title}
+          aria-label={title}
+          onSelect={(e) => e.preventDefault()}
+        >
+          {o.v === null ? <NoneGlyph /> : null}
+        </DropdownMenu.RadioItem>
+      );
+    })}
+  </DropdownMenu.RadioGroup>
+);
 
 export interface HeaderMenuProps {
   column: string;
@@ -89,6 +127,8 @@ const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) 
   const ct = schema.columnType(column);
   const name = schema.displayName(column);
   const agg = viewParams.getAggFn(schema, column);
+  const colors = columnColors(viewParams, schema, column);
+  const typeColors = defaultColorSettings(viewParams, ct.kind);
   const format = editableFormat({ column }, viewParams, schema);
   const ownFormat = viewParams.columnFormats.has(column);
   // Whether the chosen item opens something that takes the focus (so the
@@ -192,6 +232,45 @@ const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) 
             ))}
           </DropdownMenu.RadioGroup>
         </DropdownMenu.Group>
+        {colorable(ct.kind) ? (
+          <DropdownMenu.Group className="tui-mgroup">
+            <DropdownMenu.Label className="tui-mgroup-label">Color by value</DropdownMenu.Label>
+            <MenuSwatches
+              value={colors?.palette.id ?? null}
+              defState={typeColors.on ? typeColors.palette : null}
+              apply={(v) => columnActions.setColorPalette([column], v, stateRef)}
+            />
+            {colors ? (
+              <>
+                <div className="tui-dirrow">
+                  <span className="tui-mgroup-note">Low → high</span>
+                  <DropdownMenu.RadioGroup
+                    className="tui-seg"
+                    aria-label="Low → high"
+                    value={String(colors.reversed)}
+                    onValueChange={(v) =>
+                      columnActions.setColorField([column], "reversed", v === "true", "Flipped the colors", stateRef)
+                    }
+                  >
+                    {directionOptions(colors.palette).map((o) => (
+                      <DropdownMenu.RadioItem
+                        key={String(o.v)}
+                        value={String(o.v)}
+                        className="tui-segb"
+                        title={o.title}
+                        aria-label={o.title}
+                        onSelect={(e) => e.preventDefault()}
+                      >
+                        {o.label}
+                      </DropdownMenu.RadioItem>
+                    ))}
+                  </DropdownMenu.RadioGroup>
+                </div>
+                <span className="tui-mgroup-note">{colorWords(colors)}</span>
+              </>
+            ) : null}
+          </DropdownMenu.Group>
+        ) : null}
       </DropdownMenu.Content>
     </DropdownMenu.Portal>
   );
@@ -212,6 +291,10 @@ const SelectionMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef 
   const fmt0 = fmts[0] ? formatSummary(fmts[0]) : "";
   const fmtAside = fmts.every((f) => f !== null && formatSummary(f) === fmt0) ? fmt0 : "Mixed";
   const textAggs = texts.length > 0 ? aggChoices(schema.columnType(texts[0])).map(aggLabel) : [];
+  // Colours: the palette the number columns share (null: none), or undefined if they differ.
+  const nums = cs.filter((c) => colorable(schema.columnType(c).kind));
+  const pals = nums.map((c) => columnColors(vp, schema, c)?.palette.id ?? null);
+  const palC = pals.every((p) => p === pals[0]) ? pals[0] : undefined;
   return (
     <DropdownMenu.Portal>
       <DropdownMenu.Content
@@ -278,6 +361,17 @@ const SelectionMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef 
             </span>
           ) : null}
         </DropdownMenu.Group>
+        {nums.length > 0 ? (
+          <DropdownMenu.Group className="tui-mgroup">
+            <DropdownMenu.Label className="tui-mgroup-label">Color by value</DropdownMenu.Label>
+            <MenuSwatches value={palC} apply={(v) => columnActions.setColorPalette(cs, v, stateRef)} />
+            <span className="tui-mgroup-note">
+              {(palC === undefined ? "Mixed. " : "") +
+                (nums.length < cs.length ? `For the ${nCols(nums.length, "number column")}. ` : "") +
+                "Each column keeps its own range."}
+            </span>
+          </DropdownMenu.Group>
+        ) : null}
         <DropdownMenu.Separator className="tui-sep" />
         <Item
           onSelect={() =>

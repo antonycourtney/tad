@@ -353,3 +353,19 @@ Implementation started 2026-11-28, working autonomously. Choices made along the 
   - The header menu's Format… opens the column's card in the sidebar (opening the sidebar if it's closed).
   - Esc on a Defaults chip closes its card, as Esc in the card does.
   - The "New column" + button waits for phase 3, and the Columns shelf for phase 4.
+
+### Phase 2: done (2026-11-28)
+
+- `colorScales.ts`: the mock-up's seven palettes, the ramp, the text colour on a cell, the gradients and the words (`test/colorScales.test.ts`).
+- aggtree's `getLevelStats(depth, columns)`: each level's range of a column's (aggregated) values, with an SQLite test. PivotRequester asks for the levels on screen (and the leaves, when histograms are on), and reuses them while the filter, the pivots and the coloured columns' aggregations are the same.
+- The grid: cell colours from the range of the row's level (the totals row, NULLs and a level of one value stay plain), a `column: value` tooltip on coloured cells, the legend bar under the header with the top level's range, and coloured histogram bars.
+- The card's Colors (swatches; a dot for the type default's, a dark ring for an inherited choice, blue for the column's own), Low → high, and Center for diverging palettes. The type default's card has Colors and Low → high. The header menus have Color by value: for one column with Low → high and the colours' words, for a selection with "Mixed" and "Each column keeps its own range."
+- The column list's colour tag (on, or off as its own setting), the select menu's "Colored", and a swatch on a Defaults chip whose type is coloured.
+- Colour edits are in `columnEdits.ts` (`setColorPalette`, `setColorField`, `clearColors`, `setDefaultColors`) with unit tests; `journeys.e2e.ts` does journey 3's colour step and a type default that colours, with one column set not to.
+- Fixed in reltab: on DuckDB, an extend after a groupBy that used an aggregated column went into the same SELECT, where the name means the input's column. It now selects from the grouped query (`reltab-duckdb` test).
+- Screenshots of the app in the same view as phase 1, with North open and revenue coloured, checked against the mock-up's code for the boards: Direct, Direct-One, Direct-Many, Direct-Default (with the Integer default on) and the header menus match. The column menu's eighth swatch wraps to a second line, as it does on the mock-up (the menu is 236px wide there too).
+- **Decided:**
+  - A grid selection over coloured cells keeps their colours under a blue tint. The mock-up doesn't show this.
+  - In dark mode the palettes are the same, with dark text on the light colours. The mock-up has no dark board.
+  - Histogram bars take the leaf rows' range, so turning histograms on adds the leaf level's query when the leaves aren't open.
+  - The By row (colour by another column) waits for phase 5, as planned.

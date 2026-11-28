@@ -1,0 +1,128 @@
+import {
+  colorFor,
+  columnColoring,
+  colorWords,
+  gradientCss,
+  paletteById,
+  PALETTES,
+  rampColor,
+  rampPosition,
+  resolveColors,
+} from "../src/colorScales";
+
+const blues = paletteById("blues")!;
+const rdbu = paletteById("rdbu")!;
+
+describe("palettes", () => {
+  test("seven, as in the mock-up: five sequential, two diverging with a grey middle", () => {
+    expect(PALETTES.map((p) => p.id)).toEqual(["blues", "greens", "oranges", "purples", "ylgnbu", "rdbu", "puor"]);
+    for (const p of PALETTES.filter((p) => p.kind === "div")) {
+      expect(p.stops[(p.stops.length - 1) / 2]).toBe("f7f7f7");
+    }
+  });
+});
+
+describe("rampColor", () => {
+  test("the ends are the first and last stops; between, a blend", () => {
+    expect(rampColor(blues.stops, 0).bg).toBe("#deebf7");
+    expect(rampColor(blues.stops, 1).bg).toBe("#08519c");
+    // Halfway along 7 stops is the 4th:
+    expect(rampColor(blues.stops, 0.5).bg).toBe("#6baed6");
+    // Out of range is clamped:
+    expect(rampColor(blues.stops, 2).bg).toBe("#08519c");
+  });
+
+  test("dark colours take white text", () => {
+    expect(rampColor(blues.stops, 0).dark).toBe(false);
+    expect(rampColor(blues.stops, 1).dark).toBe(true);
+  });
+});
+
+describe("rampPosition", () => {
+  const seq = { palette: blues, reversed: false, center: "zero" as const };
+  const range = { lo: 10, hi: 30, mean: 15 };
+
+  test("sequential: from the level's lowest to its highest", () => {
+    expect(rampPosition(seq, 10, range)).toBe(0);
+    expect(rampPosition(seq, 20, range)).toBe(0.5);
+    expect(rampPosition(seq, 30, range)).toBe(1);
+    expect(rampPosition({ ...seq, reversed: true }, 30, range)).toBe(0);
+  });
+
+  test("diverging: the middle is zero, or the average", () => {
+    const div = { palette: rdbu, reversed: false, center: "zero" as const };
+    const r = { lo: -10, hi: 40, mean: 15 };
+    expect(rampPosition(div, 0, r)).toBe(0.5);
+    expect(rampPosition(div, 40, r)).toBe(1);
+    expect(rampPosition(div, -10, r)).toBeCloseTo(0.375);
+    expect(rampPosition({ ...div, center: "mean" }, 15, r)).toBe(0.5);
+  });
+
+  test("no colour for no value, a non-number, or a range of one value", () => {
+    expect(rampPosition(seq, null, range)).toBeNull();
+    expect(rampPosition(seq, "12", range)).toBeNull();
+    expect(rampPosition(seq, 5, { lo: 5, hi: 5, mean: 5 })).toBeNull();
+    expect(rampPosition(seq, 5, null)).toBeNull();
+    expect(colorFor(seq, 5, { lo: null, hi: null, mean: null })).toBeNull();
+  });
+
+  test("big integers (sums of BIGINT columns) are numbers", () => {
+    expect(rampPosition(seq, BigInt(20), range)).toBe(0.5);
+  });
+});
+
+describe("resolveColors", () => {
+  test("a column's own settings win, field by field, over its type default", () => {
+    expect(resolveColors("integer", undefined, undefined)).toBeNull();
+    const def = { on: true, palette: "greens" };
+    expect(resolveColors("integer", undefined, def)?.palette.id).toBe("greens");
+    expect(resolveColors("integer", { palette: "oranges" }, def)?.palette.id).toBe("oranges");
+    expect(resolveColors("integer", { on: false }, def)).toBeNull();
+    // On, with the kind's palette:
+    expect(resolveColors("real", { on: true }, undefined)?.palette.id).toBe("blues");
+    expect(resolveColors("integer", { on: true }, undefined)?.palette.id).toBe("greens");
+  });
+
+  test("only numbers are coloured", () => {
+    expect(resolveColors("string", { on: true }, undefined)).toBeNull();
+  });
+});
+
+describe("words and gradients", () => {
+  test("what the colours mean", () => {
+    expect(colorWords({ palette: blues, reversed: false, center: "zero" })).toBe("Darker is higher");
+    expect(colorWords({ palette: rdbu, reversed: false, center: "mean" })).toBe("Red below the average, blue above");
+    expect(colorWords({ palette: rdbu, reversed: true, center: "zero" })).toBe("Blue below zero, red above");
+  });
+
+  test("a gradient, either way", () => {
+    expect(gradientCss(blues)).toMatch(/^linear-gradient\(90deg, #deebf7, .*#08519c\)$/);
+    expect(gradientCss(blues, true)).toMatch(/^linear-gradient\(90deg, #08519c, .*#deebf7\)$/);
+  });
+});
+
+describe("columnColoring", () => {
+  const spec = { palette: blues, reversed: false, center: "zero" as const };
+  const stats = {
+    1: { x: { lo: 10, hi: 30, mean: 20 } },
+    2: { x: { lo: 1, hi: 3, mean: 2 } },
+  };
+  const fmt = (v: any) => String(v);
+
+  test("each level has its own range; the totals row isn't coloured", () => {
+    const cc = columnColoring(spec, "x", stats, 1, fmt)!;
+    expect(cc.cell(30, 1)?.bg).toBe("#08519c");
+    expect(cc.cell(3, 2)?.bg).toBe("#08519c");
+    expect(cc.cell(30, 0)).toBeNull();
+    // Histogram bars, as the leaf rows:
+    expect(cc.bar(1)).toBe("#deebf7");
+  });
+
+  test("the legend says the top level's range", () => {
+    expect(columnColoring(spec, "x", stats, 1, fmt)!.legendTitle).toBe(
+      "Colored by value, 10 to 30 in the top level. Each level has its own range."
+    );
+    expect(columnColoring(spec, "x", { 1: stats[1] }, 0, fmt)!.legendTitle).toBe("Colored by value, 10 to 30.");
+    expect(columnColoring(null, "x", stats, 1, fmt)).toBeNull();
+  });
+});

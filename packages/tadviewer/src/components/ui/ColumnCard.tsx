@@ -4,8 +4,9 @@
  * the selection, or under the Defaults row for a type default. As on the
  * mock-up's Direct-One, Direct-Many and Direct-Default boards.
  *
- * Each row is a setting: Aggregate, Format (Auto, Full or Custom, then the
- * decimals and the 1,000s separator) and Text (Plain or Links). For several
+ * Each row is a setting: Aggregate, Format (Auto, Full, Custom or Sci, then
+ * the decimals and the 1,000s separator), Text (Plain or Links) and, for
+ * numbers, Colors (a palette, or none), Low → high and Center. For several
  * columns a choice is on when every column has it, and part-on when some do;
  * a select shows Mixed. Blue marks a column's own setting (for a type
  * default: one that differs from Tad's), and ↺ goes back to the default.
@@ -21,7 +22,9 @@ import { AggFn, aggFns, ColumnKind, defaultAggFn, Schema } from "reltab";
 import * as columnActions from "../../columnActions";
 import { nCols } from "../../columnActions";
 import * as sel from "../../columnSelection";
-import { hasOwnDisplay } from "../../columnEdits";
+import { builtinColors, hasOwnDisplay } from "../../columnEdits";
+import { columnColors, ColorSpec, defaultColorSettings, paletteById } from "../../colorScales";
+import { directionOptions, Swatches, swatchOptions } from "./ColorControls";
 import { AppState } from "../../AppState";
 import { FormatOptions } from "../../FormatOptions";
 import { NumFormatOptions, FormatMethod } from "../../NumFormatOptions";
@@ -98,6 +101,7 @@ function Seg<V>(props: {
             type="button"
             className={"tui-segb" + (part ? " tui-part" : "") + (on && allOwn ? " tui-own" : "")}
             aria-pressed={on ? true : part ? "mixed" : false}
+            aria-label={typeof o.label === "string" ? undefined : o.title}
             title={o.title}
             onClick={() => apply(o.v)}
           >
@@ -569,6 +573,11 @@ const ColumnsCard: React.FC<ColumnCardProps & { columns: string[] }> = ({
     );
   }
 
+  // Colours by value
+  if (nums.length > 0) {
+    rows.push(...colorRows(nums, SC.length, one, vp, schema, stateRef));
+  }
+
   // The footer: where the rest comes from.
   const ks = DEFAULT_KINDS.filter((k) => SC.some((c) => kindOf(c) === k));
   const own = SC.some((c) => hasOwnDisplay(vp, c));
@@ -623,6 +632,190 @@ const ColumnsCard: React.FC<ColumnCardProps & { columns: string[] }> = ({
       {rows}
     </CardShell>
   );
+};
+
+// --- Colours by value (the mock-up's Colors, Low → high and Center rows) ---
+
+const CENTERS: SegOption<"zero" | "mean">[] = [
+  { v: "zero", label: "Zero" },
+  { v: "mean", label: "Average" },
+];
+
+/** The number columns' colour rows. */
+const colorRows = (
+  nums: string[],
+  nSelected: number,
+  one: string | null,
+  vp: ViewParams,
+  schema: Schema,
+  stateRef: StateRef<AppState>
+): React.ReactNode[] => {
+  const rows: React.ReactNode[] = [];
+  const kindOf = (c: string) => schema.columnType(c).kind as ColumnKind;
+  const specs = new Map<string, ColorSpec | null>(nums.map((c) => [c, columnColors(vp, schema, c)]));
+  const colV = nums.map((c) => specs.get(c)?.palette.id ?? null);
+  const nk1 = nums.every((c) => kindOf(c) === kindOf(nums[0])) ? kindOf(nums[0]) : null;
+  const def1 = nk1 ? defaultColorSettings(vp, nk1) : null;
+  const colOwn = (c: string) => {
+    const o = vp.columnColors[c];
+    return o != null && (o.on !== undefined || o.palette !== undefined);
+  };
+  const mix = tally(colV, (v) => (v ? paletteById(v)?.name ?? v : "no colors"));
+  const inh = one ? defaultColorSettings(vp, kindOf(one)) : null;
+  const note = nums.length < nSelected ? `For the ${nCols(nums.length, "number column")}` : undefined;
+  rows.push(
+    <CardRow
+      key="colors"
+      label="Colors"
+      tip={
+        "Color the cells by value: one color light to dark, or two either side of a center" +
+        (mix ? ". Now " + mix : "")
+      }
+      reset={
+        nums.some(colOwn)
+          ? {
+              title: inh
+                ? `Use the ${kindName(kindOf(one!))} default (${inh.on ? paletteById(inh.palette)?.name : "no colors"})`
+                : "Use each column’s type default",
+              onReset: () => columnActions.clearColors(nums, stateRef),
+            }
+          : null
+      }
+      note={note}
+    >
+      <Swatches
+        label="Colors"
+        vals={colV}
+        options={swatchOptions(def1 ? (def1.on ? def1.palette : null) : undefined, nk1 ? kindName(nk1) : "")}
+        allOwn={nums.every(colOwn)}
+        apply={(v) => columnActions.setColorPalette(nums, v, stateRef)}
+      />
+    </CardRow>
+  );
+  const colored = nums.filter((c) => specs.get(c) != null);
+  if (colored.length > 0) {
+    const cspecs = colored.map((c) => specs.get(c)!);
+    const ownOf = (key: "reversed" | "center") => (c: string) => vp.columnColors[c]?.[key] !== undefined;
+    rows.push(
+      <CardRow
+        key="direction"
+        label="Low → high"
+        tip="Which end of the palette the high values get"
+        reset={
+          colored.some(ownOf("reversed"))
+            ? {
+                title: "Use the default direction",
+                onReset: () =>
+                  columnActions.setColorField(colored, "reversed", undefined, "The default direction", stateRef),
+              }
+            : null
+        }
+      >
+        <Seg
+          label="Low → high"
+          vals={cspecs.map((sp) => sp.reversed)}
+          options={directionOptions(cspecs[0].palette)}
+          allOwn={colored.every(ownOf("reversed"))}
+          apply={(v) => columnActions.setColorField(colored, "reversed", v, "Flipped the colors", stateRef)}
+        />
+      </CardRow>
+    );
+    if (cspecs.every((sp) => sp.palette.kind === "div")) {
+      rows.push(
+        <CardRow
+          key="center"
+          label="Center"
+          tip="The value that gets the neutral color"
+          reset={
+            colored.some(ownOf("center"))
+              ? {
+                  title: "Use the default center",
+                  onReset: () =>
+                    columnActions.setColorField(colored, "center", undefined, "The default center", stateRef),
+                }
+              : null
+          }
+        >
+          <Seg
+            label="Center"
+            vals={cspecs.map((sp) => sp.center)}
+            options={CENTERS}
+            allOwn={colored.every(ownOf("center"))}
+            apply={(v) =>
+              columnActions.setColorField(
+                colored,
+                "center",
+                v,
+                v === "mean" ? "Centered on the average" : "Centered on zero",
+                stateRef
+              )
+            }
+          />
+        </CardRow>
+      );
+    }
+  }
+  return rows;
+};
+
+/** A number type default's colour rows. */
+const defaultColorRows = (k: ColumnKind, vp: ViewParams, stateRef: StateRef<AppState>): React.ReactNode[] => {
+  const rows: React.ReactNode[] = [];
+  const kl = kindName(k).toLowerCase();
+  const hd = defaultColorSettings(vp, k);
+  const b = builtinColors(k);
+  const own = hd.on !== b.on || (hd.on && hd.palette !== b.palette);
+  rows.push(
+    <CardRow
+      key="colors"
+      label="Colors"
+      tip={`Color every ${kl} column by value, or none of them`}
+      reset={
+        own
+          ? {
+              title: `Use Tad’s default (${b.on ? paletteById(b.palette)?.name : "no colors"})`,
+              onReset: () => columnActions.setDefaultColors(k, { on: b.on, palette: b.palette }, stateRef),
+            }
+          : null
+      }
+      note={hd.on ? `Every ${kl} column is colored, unless it’s set not to be` : `Only the ${kl} columns you color`}
+    >
+      <Swatches
+        label="Colors"
+        vals={[hd.on ? hd.palette : null]}
+        options={swatchOptions(undefined, "")}
+        allOwn={own}
+        apply={(v) =>
+          columnActions.setDefaultColors(k, v !== null ? { on: true, palette: v } : { on: false }, stateRef)
+        }
+      />
+    </CardRow>
+  );
+  const palette = paletteById(hd.palette);
+  if (hd.on && palette) {
+    const revOwn = hd.reversed !== b.reversed;
+    rows.push(
+      <CardRow
+        key="direction"
+        label="Low → high"
+        tip="Which end of the palette the high values get"
+        reset={
+          revOwn
+            ? { title: "Use Tad’s default", onReset: () => columnActions.setDefaultColors(k, { reversed: b.reversed }, stateRef) }
+            : null
+        }
+      >
+        <Seg
+          label="Low → high"
+          vals={[hd.reversed]}
+          options={directionOptions(palette)}
+          allOwn={revOwn}
+          apply={(v) => columnActions.setDefaultColors(k, { reversed: v }, stateRef)}
+        />
+      </CardRow>
+    );
+  }
+  return rows;
 };
 
 const DefaultCard: React.FC<ColumnCardProps & { kind: ColumnKind }> = ({
@@ -711,6 +904,7 @@ const DefaultCard: React.FC<ColumnCardProps & { kind: ColumnKind }> = ({
         />
       );
     }
+    rows.push(...defaultColorRows(k, vp, stateRef));
   } else if (fd instanceof TextFormatOptions) {
     rows.push(
       <CardRow

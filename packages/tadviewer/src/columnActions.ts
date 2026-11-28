@@ -18,7 +18,7 @@ import { ColumnSelection } from "./columnSelection";
 import { pivotHideToasts, PIVOT_HIDE_TOASTS } from "./components/ui/prefs";
 import { aggLabel } from "./components/ui/aggs";
 import { ChangeOptions } from "./undo";
-import { ViewParams } from "./ViewParams";
+import { ColorSettings, ViewParams } from "./ViewParams";
 import { ViewState } from "./ViewState";
 
 /** "1 column", "3 columns". */
@@ -224,6 +224,35 @@ export const clearFormats = (cs: string[], stateRef: StateRef<AppState>): void =
   });
 };
 
+// --- Colours by value ---
+
+/** Colour the number columns of `cs` with a palette, or (null) take their colours off. */
+export const setColorPalette = (cs: string[], palette: string | null, stateRef: StateRef<AppState>): void => {
+  const { vp, schema } = current(stateRef);
+  const { vp: next, applied } = edits.setColorPalette(vp, schema, cs, palette);
+  commit(stateRef, next, {
+    text: (palette !== null ? "Colored " : "Took the colors off ") + nCols(applied.length),
+    n: applied.length,
+  });
+};
+
+/** Set one colour setting of `cs` (undefined: back to the default). `what` is for the toast. */
+export const setColorField = <K extends keyof ColorSettings>(
+  cs: string[],
+  key: K,
+  value: ColorSettings[K] | undefined,
+  what: string,
+  stateRef: StateRef<AppState>
+): void => {
+  const { vp } = current(stateRef);
+  commit(stateRef, edits.setColorField(vp, cs, key, value), { text: forN(cs, what), n: cs.length });
+};
+
+export const clearColors = (cs: string[], stateRef: StateRef<AppState>): void => {
+  const { vp } = current(stateRef);
+  commit(stateRef, edits.clearColors(vp, cs), { text: forN(cs, "The default colors"), n: cs.length });
+};
+
 /** The ⋯ menu's "Reset the display to the defaults". */
 export const resetDisplay = (cs: string[], stateRef: StateRef<AppState>): void => {
   const { vp } = current(stateRef);
@@ -250,6 +279,15 @@ export const setDefaultFormat = (
   commit(stateRef, edits.setDefaultFormat(vp, kind, patch), null, {
     mergeKey: "format-default:" + kind,
   });
+};
+
+export const setDefaultColors = (
+  kind: ColumnKind,
+  patch: Partial<ColorSettings>,
+  stateRef: StateRef<AppState>
+): void => {
+  const { vp } = current(stateRef);
+  commit(stateRef, edits.setDefaultColors(vp, kind, patch));
 };
 
 export const resetTypeDefault = (kind: ColumnKind, stateRef: StateRef<AppState>): void => {

@@ -172,3 +172,42 @@ describe("formats", () => {
     expect(edits.hasOwnDisplay(reset, "quantity")).toBe(false);
   });
 });
+
+describe("colours by value", () => {
+  test("a palette colours the number columns; text columns are skipped", () => {
+    const { vp, applied } = edits.setColorPalette(vp0, schema, ["quantity", "note", "unit_price"], "oranges");
+    expect(applied).toEqual(["quantity", "unit_price"]);
+    expect(vp.columnColors).toEqual({
+      quantity: { on: true, palette: "oranges" },
+      unit_price: { on: true, palette: "oranges" },
+    });
+  });
+
+  test("no colors: nothing of its own, or off when its type default colours it", () => {
+    const colored = edits.setColorPalette(vp0, schema, ["quantity"], "greens").vp;
+    expect(edits.setColorPalette(colored, schema, ["quantity"], null).vp.columnColors).toEqual({});
+    const byDefault = edits.setDefaultColors(vp0, "integer", { on: true });
+    expect(edits.setColorPalette(byDefault, schema, ["quantity"], null).vp.columnColors).toEqual({
+      quantity: { on: false },
+    });
+  });
+
+  test("one setting at a time, and back to the default's", () => {
+    const vp1 = edits.setColorPalette(vp0, schema, ["quantity"], "rdbu").vp;
+    const vp2 = edits.setColorField(vp1, ["quantity"], "center", "mean");
+    expect(vp2.columnColors.quantity).toEqual({ on: true, palette: "rdbu", center: "mean" });
+    const vp3 = edits.clearColors(vp2, ["quantity"]);
+    expect(vp3.columnColors.quantity).toEqual({ center: "mean" });
+    expect(edits.setColorField(vp3, ["quantity"], "center", undefined).columnColors).toEqual({});
+  });
+
+  test("a type default keeps only what differs from Tad's", () => {
+    const on = edits.setDefaultColors(vp0, "real", { on: true, palette: "blues" });
+    expect(on.defaultColors).toEqual({ real: { on: true } });
+    const off = edits.setDefaultColors(on, "real", { on: false });
+    expect(off.defaultColors).toEqual({});
+    const flipped = edits.setDefaultColors(on, "real", { reversed: true });
+    expect(flipped.defaultColors).toEqual({ real: { on: true, reversed: true } });
+    expect(edits.resetTypeDefault(flipped, "real").defaultColors).toEqual({});
+  });
+});

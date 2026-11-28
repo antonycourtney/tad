@@ -3,7 +3,8 @@ import * as aggtree from "aggtree";
 import { PagedDataView, DataRow } from "./PagedDataView";
 import { ViewParams } from "./ViewParams";
 import { AppState } from "./AppState";
-import { QueryView } from "./QueryView";
+import { LevelStatsMap, QueryView } from "./QueryView";
+import { columnColors } from "./colorScales";
 import {
   DataSourceConnection,
   getColumnHistogramMap,
@@ -226,6 +227,16 @@ const requestQueryView = async (
     }
   }
 
+  const { levelStats, levelStatsKey } = await requestLevelStats(
+    ptree,
+    filterQuery,
+    baseQuery,
+    baseSchema,
+    viewParams,
+    aggMap,
+    prevQueryView
+  );
+
   const ret = new QueryView({
     baseQuery,
     query: treeQuery,
@@ -233,8 +244,61 @@ const requestQueryView = async (
     baseRowCount,
     filterRowCount,
     rowCount,
+    levelStats,
+    levelStatsKey,
   });
   return ret;
+};
+
+/**
+ * The ranges of the shown coloured columns' values at the depths of the tree
+ * on screen (colours by value: doc/direct-plan.md, query layer §4). The
+ * depths already known for the same filter, pivot and aggregations (when
+ * only the sort or the open rows changed) aren't queried again.
+ */
+const requestLevelStats = async (
+  ptree: aggtree.VPivotTree,
+  filterQuery: reltab.QueryExp,
+  baseQuery: reltab.QueryExp,
+  baseSchema: reltab.Schema,
+  viewParams: ViewParams,
+  aggMap: { [cid: string]: reltab.AggFn },
+  prevQueryView: QueryView | null | undefined
+): Promise<{ levelStats: LevelStatsMap | null; levelStatsKey: string | null }> => {
+  const colored = viewParams.displayColumns.filter(
+    (cid) => columnColors(viewParams, baseSchema, cid) !== null
+  );
+  if (colored.length === 0) {
+    return { levelStats: null, levelStatsKey: null };
+  }
+  const nPivots = viewParams.vpivots.length;
+  // The top groups (or, unpivoted, the rows), and the children of open rows:
+  let maxOpen = 0;
+  for (const path of viewParams.openPaths.iter()) {
+    maxOpen = Math.max(maxOpen, path.length);
+  }
+  const depths = _.range(1, Math.min(nPivots + 1, maxOpen + 1) + 1);
+  // The histograms' bars are coloured as the leaf rows are:
+  if (viewParams.showColumnHistograms && !depths.includes(nPivots + 1)) {
+    depths.push(nPivots + 1);
+  }
+  const key = JSON.stringify([
+    filterQuery.toJS(),
+    viewParams.vpivots,
+    colored.map((cid) => [cid, aggMap[cid]]),
+  ]);
+  const prev =
+    prevQueryView != null &&
+    prevQueryView.baseQuery === baseQuery &&
+    prevQueryView.levelStatsKey === key
+      ? prevQueryView.levelStats
+      : null;
+  const stats = await Promise.all(
+    depths.map((depth) => prev?.[depth] ?? ptree.getLevelStats(depth, colored))
+  );
+  const levelStats: LevelStatsMap = {};
+  depths.forEach((depth, i) => (levelStats[depth] = stats[i]));
+  return { levelStats, levelStatsKey: key };
 };
 
 const requestDataView = async (

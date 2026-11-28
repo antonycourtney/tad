@@ -9,6 +9,7 @@ import { ViewState } from "../ViewState";
 import * as actions from "../actions";
 import * as columnActions from "../columnActions";
 import * as colSel from "../columnSelection";
+import { ColumnColoring, columnColoring, columnColors } from "../colorScales";
 import * as util from "../util";
 import { DataGrid, DataGridProps, HeaderPanel } from "./DataGrid";
 import { HeaderMenu, HeaderPanelContent } from "./ui/HeaderMenu";
@@ -278,6 +279,32 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     [stateRef]
   );
 
+  // Colours by value (new UI), from each level's range of values:
+  const levelStats = viewState.queryView?.levelStats;
+  const columnColoringFor = React.useMemo(() => {
+    if (!newUI) {
+      return undefined;
+    }
+    const schema = viewState.baseSchema;
+    const nPivots = viewParams.vpivots.length;
+    const cache = new Map<string, ColumnColoring | null>();
+    return (cid: string): ColumnColoring | null => {
+      if (!cache.has(cid)) {
+        cache.set(
+          cid,
+          columnColoring(
+            columnColors(viewParams, schema, cid),
+            cid,
+            levelStats,
+            nPivots,
+            viewParams.getColumnFormatter(schema, cid)
+          )
+        );
+      }
+      return cache.get(cid)!;
+    };
+  }, [viewParams, viewState.baseSchema, levelStats]);
+
   const dataGridProps: DataGridProps = {
     dataView,
     showColumnHistograms,
@@ -299,6 +326,7 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     renderHeaderPanel,
     selectedColumns,
     onSelectColumn: newUI ? onSelectColumn : undefined,
+    columnColoring: columnColoringFor,
     sortKey,
     filteredColumns: filtered,
     pivotCountColumn,

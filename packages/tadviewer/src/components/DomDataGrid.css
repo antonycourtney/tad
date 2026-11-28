@@ -478,6 +478,28 @@
   background: var(--tad-grid-selection-bg);
 }
 
+/*
+ * Colours by value (the cell's own background and text colour, inline):
+ * selected cells keep their colour, under the selection's tint.
+ */
+.tad-grid .tad-grid-cell.tad-grid-colored.tad-grid-selected {
+  box-shadow: inset 0 0 0 999px rgba(41, 101, 204, 0.28);
+}
+
+.tad-grid .tad-grid-cell.tad-grid-colored.tad-grid-selected.tad-grid-focus {
+  box-shadow: inset 0 0 0 2px var(--tad-grid-selection-ring), inset 0 0 0 999px rgba(41, 101, 204, 0.28);
+}
+
+/* The legend under a coloured column's header (as in the mock-up) */
+.tad-grid .tad-grid-legend {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 1px;
+  height: 3px;
+  border-radius: 2px;
+}
+
 .tad-grid .tad-grid-cell.tad-grid-focus {
   box-shadow: inset 0 0 0 2px var(--tad-grid-selection-ring);
 }
