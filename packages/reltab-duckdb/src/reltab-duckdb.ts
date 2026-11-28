@@ -107,6 +107,19 @@ class ConnectionPool {
   giveBack(conn: DuckDBConnection) {
     this.pool.push(conn);
   }
+
+  /**
+   * Close a connection instead of giving it back: one that was interrupted
+   * (DuckDB may keep the interrupt for its next query, if the query had
+   * already finished).
+   */
+  retire(conn: DuckDBConnection) {
+    try {
+      conn.closeSync();
+    } catch (err) {
+      log.warn("ConnectionPool: closing a connection failed: ", err);
+    }
+  }
 }
 
 /*
@@ -235,17 +248,50 @@ export class DuckDBDriver implements DbDriver {
     this.connPool = new ConnectionPool(db);
   }
 
-  async runSqlQuery(query: string): Promise<Row[]> {
+  /** The connections running queries for each tag (see interrupt). */
+  private running = new Map<string, Set<DuckDBConnection>>();
+  /** Connections interrupted while running: they're closed when their query ends. */
+  private interrupted = new Set<DuckDBConnection>();
+
+  async runSqlQuery(query: string, tag?: string): Promise<Row[]> {
     const conn = await this.connPool.take();
+    if (tag !== undefined) {
+      const conns = this.running.get(tag) ?? new Set();
+      conns.add(conn);
+      this.running.set(tag, conns);
+    }
     let ret: Row[];
     try {
       log.info("runSqlQuery:\n", query);
       const reader = await trackWork(() => conn.runAndReadAll(query), conn);
       ret = reader.convertRowObjects(tadValueConverter) as Row[];
     } finally {
-      this.connPool.giveBack(conn);
+      if (tag !== undefined) {
+        const conns = this.running.get(tag);
+        conns?.delete(conn);
+        if (conns?.size === 0) {
+          this.running.delete(tag);
+        }
+      }
+      if (this.interrupted.delete(conn)) {
+        this.connPool.retire(conn);
+      } else {
+        this.connPool.giveBack(conn);
+      }
     }
     return ret;
+  }
+
+  /** Interrupt the queries running for `tag`: they fail with DuckDB's "Interrupted" error. */
+  interrupt(tag: string): void {
+    for (const conn of this.running.get(tag) ?? []) {
+      this.interrupted.add(conn);
+      try {
+        conn.interrupt();
+      } catch (err) {
+        log.warn("interrupt failed: ", err);
+      }
+    }
   }
 
   async getDisplayName(): Promise<string> {

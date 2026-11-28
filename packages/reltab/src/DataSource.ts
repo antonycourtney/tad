@@ -50,6 +50,11 @@ export interface DataSourceNode {
 
 export interface EvalQueryOptions {
   showQueries?: boolean;
+  /**
+   * The work the query is for (such as a view's settings), so that it can
+   * be interrupted when its result is no longer wanted (see `interrupt`).
+   */
+  tag?: string;
 }
 
 /**
@@ -62,7 +67,10 @@ export interface DbDriver {
   readonly sourceId: DataSourceId;
   readonly dialect: SQLDialect;
 
-  runSqlQuery(sqlQuery: string): Promise<Row[]>;
+  /** Run a query; `tag` is the work it's for (see EvalQueryOptions). */
+  runSqlQuery(sqlQuery: string, tag?: string): Promise<Row[]>;
+  /** Interrupt the running queries for work `tag`, where the database can. */
+  interrupt?(tag: string): void;
   getTableSchema(tableName: string): Promise<Schema>;
   getSqlQuerySchema(sqlQuery: string): Promise<Schema>;
 
@@ -112,6 +120,12 @@ export interface DataSourceConnection {
    * source's error).
    */
   describeExpr(query: QueryExp, sql: string): Promise<ExprDescription>;
+
+  /**
+   * Interrupt the running queries tagged `tag` (EvalQueryOptions), whose
+   * results are no longer wanted: they fail. Not every data source can.
+   */
+  interrupt?(tag: string): Promise<void>;
 
   getRootNode(): Promise<DataSourceNode>;
   getChildren(path: DataSourcePath): Promise<DataSourceNode[]>;
@@ -167,7 +181,7 @@ export class DbDataSource implements DataSourceConnection {
       log.info("evalQuery: evaluating:\n" + sqlQuery);
     }
 
-    const rows = await this.db.runSqlQuery(sqlQuery);
+    const rows = await this.db.runSqlQuery(sqlQuery, trueOptions.tag);
     const ret = new TableRep(schema, rows);
 
     /*
@@ -191,13 +205,17 @@ export class DbDataSource implements DataSourceConnection {
       log.debug("rowCount: evaluating: \n" + countSql);
     }
 
-    const rows = await this.db.runSqlQuery(countSql);
+    const rows = await this.db.runSqlQuery(countSql, trueOptions.tag);
     let rowCount = rows[0].rowCount as number;
     if (typeof rowCount === "bigint") {
       const rcVal = rowCount as bigint;
       rowCount = Number.parseInt(rcVal.toString());
     }
     return rowCount;
+  }
+
+  async interrupt(tag: string): Promise<void> {
+    this.db.interrupt?.(tag);
   }
 
   /** Why a calculated column's SQL can't run here, or null if it can (cached). */

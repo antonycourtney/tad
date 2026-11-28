@@ -447,6 +447,17 @@ const noopSetLoadingCallback = (loading: boolean) => {};
  */
 export const SETTLE_MS = 150;
 
+/**
+ * `dbc`, with its queries tagged `tag`: the work for one view's settings,
+ * which can be interrupted together once a change makes it stale.
+ */
+const tagged = (dbc: DataSourceConnection, tag: string): DataSourceConnection => {
+  const t = Object.create(dbc) as DataSourceConnection;
+  t.evalQuery = (query, offset, limit, options) => dbc.evalQuery(query, offset, limit, { ...options, tag });
+  t.rowCount = (query, options) => dbc.rowCount(query, { ...options, tag });
+  return t;
+};
+
 export class PivotRequester {
   /*
    * The ViewParams of the latest change seen: the ones a query has been sent
@@ -464,6 +475,9 @@ export class PivotRequester {
   lastChangeTime: number;
   /** Counts data requests, so that only the latest one's rows are shown. */
   dataRequestSeq: number;
+  /** The tag of the queries for pendingViewParams (see `tagged`), and a count for the next one's. */
+  viewTag: string;
+  viewSeq: number;
 
   pendingOffset: number;
   pendingLimit: number;
@@ -496,6 +510,8 @@ export class PivotRequester {
     this.settleTimer = null;
     this.lastChangeTime = 0;
     this.dataRequestSeq = 0;
+    this.viewSeq = 0;
+    this.viewTag = "view0";
     this.pendingOffset = 0;
     this.pendingLimit = 0;
     this.errorCallback = errorCallback;
@@ -532,17 +548,18 @@ export class PivotRequester {
     this.pendingLimit = limit;
     const seq = ++this.dataRequestSeq;
     const dreq = requestDataView(
-      viewState.dbc,
+      tagged(viewState.dbc, this.viewTag),
       viewParams,
       queryView,
       offset,
       limit,
       this.onViewQuery
     );
+    const stale = () => seq !== this.dataRequestSeq || !this.isCurrent(viewParams);
     return dreq.then((dataView) => {
       // A later request (for other view settings, or other rows) replaces
       // this one:
-      if (seq !== this.dataRequestSeq || !this.isCurrent(viewParams)) {
+      if (stale()) {
         return null;
       }
       oneref.update(
@@ -556,6 +573,12 @@ export class PivotRequester {
       );
       this.setLoadingCallback(false);
       return dataView;
+    }, (err) => {
+      // (Its settings changed, and their queries were interrupted.)
+      if (stale()) {
+        return null;
+      }
+      throw err;
     });
   }
 
@@ -572,12 +595,10 @@ export class PivotRequester {
     if (!this.isCurrent(viewParams, baseQuery)) {
       return;
     }
-    // TODO: interrupt the queries for earlier settings (their results are
-    // dropped, but the database still runs them).
     // NOTE!  Very important to pass queryView (latest from appState) and not
     // this.currentQueryView, which may be stale.
     const qreq = requestQueryView(
-      viewState.dbc,
+      tagged(viewState.dbc, this.viewTag),
       baseQuery,
       shownSchema(viewState),
       viewParams,
@@ -658,6 +679,11 @@ export class PivotRequester {
     if (viewParams !== this.pendingViewParams || baseQuery !== this.pendingBaseQuery) {
       this.pendingViewParams = viewParams;
       this.pendingBaseQuery = baseQuery;
+      // The queries for the settings before are stale: their results would
+      // be dropped, so the database stops running them.
+      const staleTag = this.viewTag;
+      this.viewTag = "view" + ++this.viewSeq;
+      viewState.dbc.interrupt?.(staleTag).catch((err) => console.warn("PivotRequester: interrupt failed: ", err));
       const now = Date.now();
       const settling = now - this.lastChangeTime < SETTLE_MS;
       this.lastChangeTime = now;

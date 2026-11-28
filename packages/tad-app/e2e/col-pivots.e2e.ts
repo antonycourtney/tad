@@ -22,8 +22,13 @@ const shelfOrder = (page: Page, name: string) =>
     .locator(".tui-shelfchip")
     .evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.column));
 const header = (page: Page, column: string) => page.locator(`.tad-grid-header-cell[data-col-id="${column}"]`);
-/** The stacked header's leaf cells (the spread's columns), left to right. */
-const leafTitles = (page: Page) => page.locator(".tad-grid-header-sub").allTextContents();
+/** The stacked header's leaf cells (the spread's columns), left to right, in view or not. */
+const leafTitles = (grid: unknown) => (grid as DomGrid).leafTitles();
+/** A cell, scrolled into view if its column isn't rendered (in a narrow window). */
+const shownCell = async (grid: unknown, col: number, row: number) => {
+  await (grid as DomGrid).revealColumn(col);
+  return (grid as DomGrid).cell(col, row);
+};
 const groupTitles = (page: Page) => page.locator(".tad-grid-header-group").allTextContents();
 const blockTitles = (page: Page) => page.locator(".tad-grid-header-block .tad-grid-header-title").allTextContents();
 
@@ -139,7 +144,7 @@ test("journey 2: Pclass down the side, Sex across the top, survival and passenge
   // A block for each value, a column for each sex and the total under it:
   await expect.poll(() => blockTitles(page)).toEqual(["Survived", "PassengerId"]);
   await expect(page.locator(".tad-grid-header-block .tad-grid-header-agg")).toHaveText(["· Avg", "· Count"]);
-  await expect.poll(() => leafTitles(page)).toEqual(["female", "male", "Total", "female", "male", "Total"]);
+  await expect.poll(() => leafTitles(grid)).toEqual(["female", "male", "Total", "female", "male", "Total"]);
   await expect(header(page, "_pivot")).toContainText("Pclass");
   await expect(page.locator(".tad-grid-cpbtn")).toContainText("Sex");
 
@@ -217,7 +222,7 @@ test("journey 4: years across the top, with Sales and Profit under each", async 
   await page.getByRole("menuitem", { name: "Add to values" }).click();
   await expect.poll(() => shelfOrder(page, "Values")).toEqual(["Sales", "Profit"]);
   await expect.poll(() => blockTitles(page)).toEqual(["Sales", "Profit"]);
-  await expect.poll(() => leafTitles(page)).toEqual([
+  await expect.poll(() => leafTitles(grid)).toEqual([
     "2021", "2022", "2023", "2024", "Total",
     "2021", "2022", "2023", "2024", "Total",
   ]);
@@ -228,7 +233,7 @@ test("journey 4: years across the top, with Sales and Profit under each", async 
   await expect(opts).toContainText(`a column for each ${year}`);
   await opts.getByRole("button", { name: "Below" }).click();
   await expect.poll(() => groupTitles(page)).toEqual(["2021", "2022", "2023", "2024", "Total"]);
-  await expect.poll(() => leafTitles(page)).toEqual([
+  await expect.poll(() => leafTitles(grid)).toEqual([
     "Sales · Sum", "Profit · Sum", "Sales · Sum", "Profit · Sum", "Sales · Sum", "Profit · Sum",
     "Sales · Sum", "Profit · Sum", "Sales · Sum", "Profit · Sum",
   ]);
@@ -236,7 +241,7 @@ test("journey 4: years across the top, with Sales and Profit under each", async 
   await opts.getByRole("textbox", { name: "Name for Sales in the headers" }).fill("Revenue");
   await opts.getByRole("textbox", { name: "Name for Sales in the headers" }).press("Enter");
   await opts.getByRole("switch", { name: "Show how they’re combined" }).click();
-  await expect.poll(async () => (await leafTitles(page)).slice(0, 2)).toEqual(["Revenue", "Profit"]);
+  await expect.poll(async () => (await leafTitles(grid)).slice(0, 2)).toEqual(["Revenue", "Profit"]);
   // Newest first:
   await opts.getByRole("button", { name: "Newest first" }).click();
   await expect.poll(() => groupTitles(page)).toEqual(["2024", "2023", "2022", "2021", "Total"]);
@@ -322,7 +327,7 @@ test("journey 6: a decade for each column, formatted, coloured and sorted as one
   await button(page, "Pivot by decade").click(); // then Columns
   await expect.poll(() => shelfOrder(page, "Columns")).toEqual(["decade"]);
   await expect.poll(() => shelfOrder(page, "Values")).toEqual(["co2_per_capita"]);
-  await expect.poll(() => leafTitles(page)).toEqual(["1950", "1960", "1970", "1980", "1990", "2000", "2010", "2020", "Total"]);
+  await expect.poll(() => leafTitles(grid)).toEqual(["1950", "1960", "1970", "1980", "1990", "2000", "2010", "2020", "Total"]);
   await grid.expectRowCount(COUNTRIES.length); // World has no iso_code
 
   // co2_per_capita by Avg, one decimal place, coloured: every decade follows.
@@ -354,10 +359,11 @@ test("journey 6: a decade for each column, formatted, coloured and sorted as one
     }
   }
   const top = all.reduce((a, b) => (b.v > a.v ? b : a));
-  await expect(dom.cell(await grid.columnIndex(top.id), top.r)).toHaveCSS("background-color", "rgb(0, 109, 44)");
-  await expect(dom.cell(await grid.columnIndex("co2_per_capita"), 0)).not.toHaveClass(/tad-grid-colored/);
+  await expect(await shownCell(grid, await grid.columnIndex(top.id), top.r)).toHaveCSS("background-color", "rgb(0, 109, 44)");
+  await expect(await shownCell(grid, await grid.columnIndex("co2_per_capita"), 0)).not.toHaveClass(/tad-grid-colored/);
 
   // Sort by the 2020s, highest first:
+  await dom.revealColumn(await grid.columnIndex(ids[7]));
   const s2020 = page.locator('.tad-grid-header-sub[data-sort-id="co2_per_capita@[2020]"]');
   await s2020.click();
   await s2020.click();
@@ -385,7 +391,7 @@ test("a column pivot without row pivots is one row; too many keys show a note wi
   // Columns by kind, from its header menu: amount is the value, and there's one row, the total:
   await header(page, "kind").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Pivot columns by kind" }).click();
-  await expect.poll(() => leafTitles(page)).toEqual(["A", "B", "Total"]);
+  await expect.poll(() => leafTitles(grid)).toEqual(["A", "B", "Total"]);
   await grid.expectRowCount(1);
   await expect.poll(() => grid.cellText(0, 0)).toBe("Total");
   await expect(header(page, "_pivot")).toContainText("All rows");
@@ -409,5 +415,5 @@ test("a column pivot without row pivots is one row; too many keys show a note wi
   await note.getByRole("button", { name: "Use its month" }).click();
   await expect.poll(() => shelfOrder(page, "Columns")).toEqual(["day_month"]);
   await expect(note).toHaveCount(0);
-  await expect.poll(() => leafTitles(page)).toEqual(["2026-01", "2026-02", "Total"]);
+  await expect.poll(() => leafTitles(grid)).toEqual(["2026-01", "2026-02", "Total"]);
 });

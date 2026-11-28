@@ -88,8 +88,10 @@ export const test = base.extend<TadFixtures>({
       launched.push(entry);
       const page = await tadWindow(app);
       entry.page = page;
-      if (options.windowSize) {
-        const { width, height } = options.windowSize;
+      // (TAD_E2E_NARROW=1: every window 900 × 700, as on a small CI screen,
+      // where the grid doesn't render the columns out of view.)
+      if (options.windowSize || process.env.TAD_E2E_NARROW) {
+        const { width, height } = options.windowSize ?? { width: 900, height: 700 };
         await app.evaluate(({ BrowserWindow }, [w, h]) => {
           for (const win of BrowserWindow.getAllWindows()) {
             win.setContentSize(w, h);

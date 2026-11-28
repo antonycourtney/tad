@@ -477,3 +477,11 @@ Implementation started 2026-11-28, working autonomously. Choices made along the 
   - The note about values below zero uses the top level's range of the source. The mock-up looks at the rows.
   - A value coloured by one of the column pivot's own columns isn't coloured.
 - Not yet: journey 4's Margin needs a formula over aggregates (phase 6), so the journey's count of 24 actions waits for it.
+
+### Phase 0's leftover, interrupting stale queries: done (2026-11-28)
+
+- reltab: a query can carry a tag (`EvalQueryOptions.tag`) for the work it's for, and `DataSourceConnection.interrupt(tag)` stops that tag's running queries. It also works over the remote connection (Electron's main process).
+- DuckDB: each query runs on its own pooled connection, so interrupting a tag interrupts just its connections. An interrupted connection is closed rather than reused, since DuckDB could keep the interrupt for its next query (`reltab-duckdb/test/interrupt.auto.test.ts`).
+- PivotRequester tags each change's queries (the keys, tree, counts, ranges and rows). When the settings change again, it interrupts the old tag's queries, whose results it would drop anyway. The histograms' column stats aren't tagged.
+- CI on Windows (builds 412 and 413) ran in a smaller window, where the grid doesn't render the columns out of view. The e2e helpers now scroll to them: `DomGrid.cellText`, `revealColumn` and `leafTitles`. `TAD_E2E_NARROW=1` runs the tests in 900 × 700 windows to check this locally.
+- Export said it was done when the last rows were handed to the CSV stream, before the file was written (its last progress message was already 100%). It now says so once the file is written.

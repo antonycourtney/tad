@@ -111,7 +111,8 @@ const exportCSV = async (
       csvStream.write(mapRow(row));
     });
     offset += res.rowData.length;
-    percentComplete = offset / filterRowCount;
+    // (Done, at 1, only once the file is written: below.)
+    percentComplete = Math.min(offset / filterRowCount, 0.99);
     win.webContents.send("export-progress", {
       percentComplete,
     });

@@ -43,6 +43,10 @@ export interface DbConnDescribeExprRequest {
   sql: string;
 }
 
+export interface DbConnInterruptRequest {
+  tag: string;
+}
+
 export interface DbConnGetChildrenRequest {
   path: DataSourcePath;
 }
@@ -143,6 +147,11 @@ class RemoteDataSourceConnection implements DataSourceConnection {
     return invokeDbFunction(this.tconn, this.sourceId, "describeExpr", req).then(
       decodeResult
     );
+  }
+
+  async interrupt(tag: string): Promise<void> {
+    const req: DbConnInterruptRequest = { tag };
+    await invokeDbFunction(this.tconn, this.sourceId, "interrupt", req).then(decodeResult);
   }
 
   async getRootNode(): Promise<DataSourceNode> {

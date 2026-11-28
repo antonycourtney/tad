@@ -16,7 +16,13 @@ test.skip(UI_IMPL !== "new" || GRID_IMPL !== "dom", "for the new UI, with the DO
 const sidebar = (page: Page) => page.getByRole("complementary", { name: "View settings" });
 const row = (page: Page, c: string) => sidebar(page).locator(`.tui-mrow[data-column="${c}"]`);
 const shelf = (page: Page, name: string) => sidebar(page).getByRole("group", { name, exact: true });
-const leafTitles = (page: Page) => page.locator(".tad-grid-header-sub").allTextContents();
+/** The stacked header's leaf cells (the spread's columns), left to right, in view or not. */
+const leafTitles = (grid: unknown) => (grid as DomGrid).leafTitles();
+/** A cell, scrolled into view if its column isn't rendered (in a narrow window). */
+const shownCell = async (grid: unknown, col: number, row: number) => {
+  await (grid as DomGrid).revealColumn(col);
+  return (grid as DomGrid).cell(col, row);
+};
 const fmt = (n: number) => n.toLocaleString("en-US");
 
 const YEARS = [2022, 2023];
@@ -64,9 +70,8 @@ const openStore = async (openInTad: (f: string) => Promise<any>) => {
 
 test("journey 4: Sales by year, coloured by the hidden Profit, with both in the tooltips", async ({ openInTad }) => {
   const { page, grid, controls } = await openStore(openInTad);
-  const dom = grid as DomGrid;
   const nc = controls as NewUIControls;
-  await expect.poll(() => leafTitles(page)).toEqual(["2022", "2023", "Total"]);
+  await expect.poll(() => leafTitles(grid)).toEqual(["2022", "2023", "Total"]);
   await controls.openViewSettings();
 
   // Sales: red to blue, by Profit (from its card's By list).
@@ -97,12 +102,12 @@ test("journey 4: Sales by year, coloured by the hidden Profit, with both in the 
   for (const r of REGIONS) {
     const ri = await regionRow(r);
     for (const y of YEARS) {
-      const cell = dom.cell(await leafCol(y), ri);
+      const cell = await shownCell(grid, await leafCol(y), ri);
       await expect(cell).toHaveAttribute("title", `Sales in ${y}: ${fmt(sum(r, y, 2))} · Profit: ${fmt(sum(r, y, 3))}`);
       expect(await hue(page, cell)).toBe(sum(r, y, 3) < 0 ? "red" : "blue");
     }
   }
-  await expect(dom.cell(await grid.columnIndex("Sales"), 0)).not.toHaveClass(/tad-grid-colored/);
+  await expect(await shownCell(grid, await grid.columnIndex("Sales"), 0)).not.toHaveClass(/tad-grid-colored/);
 
   // Profit by its average, from the By list:
   await by.click();
@@ -111,7 +116,7 @@ test("journey 4: Sales by year, coloured by the hidden Profit, with both in the 
   await expect(by).toHaveText(/^Profit\s*· Avg$/);
   const avg = (r: string, y: number) => sum(r, y, 3) / STORE.filter((s) => s[1] === r && s[0] === y).length;
   const east = await regionRow("East");
-  await expect(dom.cell(await leafCol(2022), east)).toHaveAttribute(
+  await expect(await shownCell(grid, await leafCol(2022), east)).toHaveAttribute(
     "title",
     new RegExp(` · Profit: ${fmt(avg("East", 2022)).replace(/[.]/g, "\\.")}`)
   );
@@ -131,7 +136,7 @@ test("journey 4: Sales by year, coloured by the hidden Profit, with both in the 
   await expect(page.locator(`.tad-grid-header-cell[data-col-id="Sales"] .tad-grid-bytag`)).toHaveText("by Profit");
   const west = await regionRow("West");
   const avgAll = sum("West", null, 3) / STORE.filter((s) => s[1] === "West").length;
-  await expect(dom.cell(await grid.columnIndex("Sales"), west)).toHaveAttribute(
+  await expect(await shownCell(grid, await grid.columnIndex("Sales"), west)).toHaveAttribute(
     "title",
     new RegExp(`^Sales: ${fmt(sum("West", null, 2))} · Profit: ${fmt(avgAll)}\\b`)
   );

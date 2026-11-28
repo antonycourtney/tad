@@ -12,6 +12,7 @@ import {
   DbConnGetTableSchemaRequest,
   DbConnGetColumnStatsMapRequest,
   DbConnDescribeExprRequest,
+  DbConnInterruptRequest,
   DbConnGetChildrenRequest,
   DbConnGetTableNameRequest,
   ReltabConnection,
@@ -133,6 +134,11 @@ const dbConnDescribeExpr = async (
 ): Promise<ExprDescription> => {
   const query = deserializeQueryReq(req.queryStr) as any;
   return conn.describeExpr(query, req.sql);
+};
+
+const dbConnInterrupt = async (conn: DataSourceConnection, req: DbConnInterruptRequest): Promise<null> => {
+  await conn.interrupt?.(req.tag);
+  return null;
 };
 
 // an EngineReqHandler wraps a req in an EngineReq that carries an
@@ -347,6 +353,10 @@ export const serverInit = (ts: TransportServer) => {
   ts.registerInvokeHandler(
     "DataSourceConnection.describeExpr",
     simpleJSONHandler(exceptionHandler(mkEngineReqHandler(dbConnDescribeExpr)))
+  );
+  ts.registerInvokeHandler(
+    "DataSourceConnection.interrupt",
+    simpleJSONHandler(exceptionHandler(mkEngineReqHandler(dbConnInterrupt)))
   );
 };
 

@@ -61,22 +61,67 @@ export class DomGrid implements GridDriver {
       }
     };
     const missing = () => ids.some((id) => id === undefined);
+    await this.acrossColumns(collect, () => !missing(), true);
+    return ids.filter((id): id is string => id !== undefined);
+  }
+
+  /**
+   * Run `collect` with each part of the grid's width in view in turn
+   * (columns are virtualized), from where it is, until `done`; then scroll
+   * back, if `back`.
+   */
+  private async acrossColumns(collect: () => Promise<void>, done: () => boolean, back: boolean): Promise<void> {
     await collect();
-    if (missing()) {
-      const scroller = this.root.locator(".tad-grid-scroller");
-      const { start, scrollWidth, clientWidth } = await scroller.evaluate((el) => ({
-        start: el.scrollLeft,
-        scrollWidth: el.scrollWidth,
-        clientWidth: el.clientWidth,
-      }));
-      const step = Math.max(50, Math.floor(clientWidth / 2));
-      for (let x = 0; missing() && x < scrollWidth; x += step) {
-        await this.scrollLeftTo(x);
-        await collect();
-      }
+    if (done()) {
+      return;
+    }
+    const scroller = this.root.locator(".tad-grid-scroller");
+    const { start, scrollWidth, clientWidth } = await scroller.evaluate((el) => ({
+      start: el.scrollLeft,
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    const step = Math.max(50, Math.floor(clientWidth / 2));
+    for (let x = 0; !done() && x < scrollWidth; x += step) {
+      await this.scrollLeftTo(x);
+      await collect();
+    }
+    if (back) {
       await this.scrollLeftTo(start);
     }
-    return ids.filter((id): id is string => id !== undefined);
+  }
+
+  /** Scroll sideways until column `col` is rendered (in a narrow window, it may not be). */
+  async revealColumn(col: number): Promise<void> {
+    let shown = false;
+    await this.acrossColumns(
+      async () => {
+        shown = (await this.header(col).count()) > 0;
+      },
+      () => shown,
+      false
+    );
+  }
+
+  /**
+   * The titles of a column pivot's columns (the stacked header's leaf
+   * cells), in order, rendered or not.
+   */
+  async leafTitles(): Promise<string[]> {
+    const byCol = new Map<number, string>();
+    await this.acrossColumns(
+      async () => {
+        const rendered = await this.root
+          .locator(".tad-grid-header-sub")
+          .evaluateAll((els) => els.map((el) => [Number(el.getAttribute("aria-colindex")), el.textContent ?? ""]));
+        for (const [i, t] of rendered as [number, string][]) {
+          byCol.set(i, t);
+        }
+      },
+      () => false,
+      true
+    );
+    return [...byCol.entries()].sort((a, b) => a[0] - b[0]).map(([, t]) => t);
   }
 
   private async scrollLeftTo(x: number): Promise<void> {
@@ -121,7 +166,10 @@ export class DomGrid implements GridDriver {
   async cellText(col: number, row: number): Promise<string | null> {
     const cell = this.cell(col, row);
     if ((await cell.count()) === 0) {
-      return null;
+      await this.revealColumn(col);
+      if ((await cell.count()) === 0) {
+        return null;
+      }
     }
     // A pivot cell's value is its label (the new UI also shows the row count):
     const label = cell.locator(".tad-grid-pivot-text");
