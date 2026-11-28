@@ -116,8 +116,14 @@ test("saved columns open again; one that doesn't work is listed, to be fixed", a
     ],
   });
   const { page, grid, controls } = await openInTad(file);
-  const revenue = num(await grid.cellText(await grid.columnIndex("revenue"), 0));
-  expect(num(await grid.cellText(await grid.columnIndex("rev4"), 0))).toBeCloseTo(revenue * 4, 1);
+  // (Once the columns are checked and the view has them:)
+  await expect
+    .poll(async () => {
+      const revenue = num(await grid.cellText(await grid.columnIndex("revenue"), 0));
+      const rev4 = num(await grid.cellText(await grid.columnIndex("rev4"), 0));
+      return revenue > 0 && Math.abs(rev4 - revenue * 4) < 0.05;
+    })
+    .toBe(true);
   await expect(header(page, "bad")).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "The calculated column bad doesn’t work" })).toHaveCount(1);
 
@@ -147,7 +153,10 @@ test("saved columns open again; one that doesn't work is listed, to be fixed", a
   await expect(header(page, "double_rev")).toHaveCount(1);
   await fxb("rev4").hover();
   await expect(fxb("rev4")).toHaveAttribute("title", "= double_rev * 2 (click to edit)");
-  expect(num(await grid.cellText(await grid.columnIndex("rev4"), 0))).toBeCloseTo(revenue * 4, 1);
+  const revenue = num(await grid.cellText(await grid.columnIndex("revenue"), 0));
+  await expect
+    .poll(async () => num(await grid.cellText(await grid.columnIndex("rev4"), 0)))
+    .toBeCloseTo(revenue * 4, 1);
 
   // Delete it: rev4 stops working, until ⌘Z.
   await header(page, "double_rev").click({ button: "right" });

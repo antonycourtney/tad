@@ -40,7 +40,9 @@ import { DataGridProps, HeaderPanel } from "./DataGrid";
 import "./DomDataGrid.css";
 import { LoadingModal } from "./LoadingModal";
 import { Calendar, Check, CircleHelp, Clock } from "./ui/icons";
+import type { StackedCell } from "../colPivots";
 import {
+  ArrowRightGlyph,
   ChevronDownGlyph,
   ChevronRightGlyph,
   FilledFilterGlyph,
@@ -150,7 +152,10 @@ interface WidthEstimate {
 function estimateColWidth(
   meta: ColumnMeta,
   dataView: PagedDataView,
-  fonts: GridFonts
+  fonts: GridFonts,
+  /** For the pivot column: the column its rows' counts are from, and another title it shows. */
+  countColumn?: string,
+  extraTitle?: string
 ): WidthEstimate {
   let width = 0;
   let hasValues = false;
@@ -162,11 +167,13 @@ function estimateColWidth(
       continue;
     }
     if (meta.kind === "pivot") {
-      const text = item._pivot == null ? "" : String(item._pivot);
+      const text = item._depth === 0 ? "Total" : item._pivot == null ? "" : String(item._pivot);
+      const count = countColumn && !item._isLeaf ? formatCount(item[countColumn]) : null;
       const w =
         (item._depth ?? 0) * INDENT_PER_LEVEL +
         16 +
-        measureText(text, item._isLeaf ? fonts.cell : "600 " + fonts.cell);
+        measureText(text, item._isLeaf ? fonts.cell : "600 " + fonts.cell) +
+        (count !== null ? 6 + measureText(count, fonts.cell.replace(/[\d.]+px/, "10.5px")) : 0);
       width = Math.max(width, w);
       hasValues = true;
     } else {
@@ -179,7 +186,10 @@ function estimateColWidth(
       width = Math.max(width, measureText(htmlText(html), "600 " + fonts.cell));
     }
   }
-  const headerWidth = measureText(meta.title, fonts.header) + HEADER_EXTRAS;
+  const headerWidth = Math.max(
+    measureText(meta.title, fonts.header) + HEADER_EXTRAS,
+    extraTitle ? measureText(extraTitle, fonts.header) + HEADER_EXTRAS : 0
+  );
   return {
     width: Math.round(
       clamp(Math.max(width + CELL_PADDING + 2, headerWidth), 60, MAX_EST_WIDTH)
@@ -273,10 +283,10 @@ const PivotCellContent = ({ item, countColumn }: { item: DataRow; countColumn?: 
         style={{ width: (item._depth ?? 0) * INDENT_PER_LEVEL }}
       />
       <span className="tad-grid-toggle">
-        {item._isLeaf ? null : item._isOpen ? <ChevronDownGlyph /> : <ChevronRightGlyph />}
+        {item._isLeaf || item._depth === 0 ? null : item._isOpen ? <ChevronDownGlyph /> : <ChevronRightGlyph />}
       </span>
       <span className="tad-grid-pivot-text">
-        {item._pivot == null ? "" : String(item._pivot)}
+        {item._depth === 0 ? "Total" : item._pivot == null ? "" : String(item._pivot)}
       </span>
       {count !== null ? (
         <span className="tad-grid-pivot-count" title={`${count} rows`}>
@@ -425,6 +435,7 @@ const GridRow = React.memo(function GridRow({
       className={
         "tad-grid-row" +
         (isAggregate ? " grid-aggregate-row" : "") +
+        (item != null && item._depth === 0 ? " tad-grid-total-row" : "") +
         (item == null ? " tad-grid-loading-row" : "")
       }
       style={{ width: totalWidth }}
@@ -473,6 +484,9 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     columnColoring,
     previewColumn,
     calcColumn,
+    stacked,
+    colPivotTitle,
+    renderColPivotOptions,
     clipboard,
     embedded,
   } = props;
@@ -518,14 +532,17 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
       const picked =
         (selectedColumns?.includes(cid) ? "tad-grid-picked" : "") +
         (previewColumn?.id === cid ? " tad-grid-preview" : "");
-      const cellClass = getColumnCssClassName(schema, cid) ?? "";
+      const spreadClass = stacked
+        ? (stacked.totals.includes(cid) ? " tad-grid-tot" : "") + (stacked.blockEnds.includes(cid) ? " tad-grid-blk" : "")
+        : "";
+      const cellClass = (getColumnCssClassName(schema, cid) ?? "") + spreadClass;
       return {
         cid,
         title: previewColumn?.id === cid ? previewColumn.label : schema.displayName(cid),
         kind: displayKind(schema.columnType(cid)),
         formatter: getColumnFormatter(schema, cid),
         cellClass: cellClass && picked ? cellClass + " " + picked : cellClass || picked,
-        coloring: columnColoring?.(cid) ?? null,
+        coloring: stacked?.totals.includes(cid) ? null : columnColoring?.(cid) ?? null,
       };
     });
   }, [
@@ -537,6 +554,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     getColumnFormatter,
     getColumnCssClassName,
     previewColumn,
+    stacked,
   ]);
 
   const frozenCount = isPivoted ? 1 : 0;
@@ -573,7 +591,9 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
       if (cached != null && cached.hasValues && !isPivot) {
         return cached.width;
       }
-      const est = estimateColWidth(meta, dataView!, fonts);
+      const est = isPivot
+        ? estimateColWidth(meta, dataView!, fonts, pivotCountColumn, stacked ? colPivotTitle : undefined)
+        : estimateColWidth(meta, dataView!, fonts);
       if (cached != null && !isPivot) {
         // (no narrower than before, so the columns don't jump around)
         est.width = Math.max(est.width, cached.width);
@@ -581,7 +601,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
       estWidths.current[meta.cid] = est;
       return est.width;
     });
-  }, [columns, userWidths, dataView, fonts]);
+  }, [columns, userWidths, dataView, fonts, pivotCountColumn, stacked, colPivotTitle]);
 
   const colStarts: number[] = React.useMemo(() => {
     const starts: number[] = [];
@@ -603,7 +623,9 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
 
   const showHistograms =
     !!showColumnHistograms && !!histoMap && Object.keys(histoMap).length > 0;
-  const headerHeight = HEADER_HEIGHT + (showHistograms ? HISTOGRAM_HEIGHT : 0);
+  // A column pivot's header has a row for each of its columns, and one for the values:
+  const stackRows = stacked?.rows ?? 1;
+  const headerHeight = HEADER_HEIGHT * stackRows + (showHistograms ? HISTOGRAM_HEIGHT : 0);
   const headerHeightRef = React.useRef(headerHeight);
   headerHeightRef.current = headerHeight;
 
@@ -1389,7 +1411,8 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     const startX = e.clientX;
     const shiftKey = e.shiftKey;
     const addKey = e.metaKey || e.ctrlKey;
-    const movable = colIndex >= frozenCount && !meta.cid.startsWith("_");
+    const spreadSortId = stacked?.sortIds[meta.cid];
+    const movable = colIndex >= frozenCount && !meta.cid.startsWith("_") && spreadSortId === undefined;
     let dragging = false;
     const onMove = (me: PointerEvent) => {
       if (!movable) {
@@ -1416,6 +1439,9 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
           colIds.splice(to > colIndex ? to - 1 : to, 0, moved);
           onSetColumnOrder?.(colIds.filter((cid) => !cid.startsWith("_")));
         }
+      } else if (spreadSortId !== undefined) {
+        // (A column pivot's column: its ids start with _ too.)
+        sortBy(spreadSortId, shiftKey);
       } else if (meta.cid.startsWith("_")) {
         // (the pivot column)
       } else if (onSelectColumn && (addKey || shiftKey)) {
@@ -1464,12 +1490,88 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     resize: handleResizePointerDown,
   };
 
+  // The column pivot's header options (the popover), and the stacked
+  // header's leaf cells (each spread column's own):
+  const [cpOptionsOpen, setCpOptionsOpen] = React.useState(false);
+  const stackedLeaf = React.useMemo(() => {
+    const m = new Map<string, StackedCell>();
+    stacked?.cells.forEach((c) => c.leaf && m.set(c.from, c));
+    return m;
+  }, [stacked]);
+  // With the values below, a value's menu is on its first column:
+  const valueMenuAt = React.useMemo(() => {
+    const m = new Map<string, string>();
+    if (stacked && !stacked.cells.some((c) => c.value && !c.leaf)) {
+      for (const [id, v] of Object.entries(stacked.valueOf)) {
+        if (!Array.from(m.values()).includes(v)) {
+          m.set(id, v);
+        }
+      }
+    }
+    return m;
+  }, [stacked]);
+
+  const sortMark = (si: [number, boolean] | undefined, multiSort: boolean) =>
+    si ? (
+      <span className="tad-grid-sort">
+        {si[1] ? <SortUpGlyph size={11} stroke={2} /> : <SortDownGlyph size={11} stroke={2} />}
+        {multiSort ? si[0] + 1 : null}
+      </span>
+    ) : null;
+
   const headerCells = React.useMemo(() => {
     const sortInfo = new Map<string, [number, boolean]>();
     (sortKey ?? []).forEach(([cid, asc], idx) => sortInfo.set(cid, [idx, asc]));
     const multiSort = (sortKey?.length ?? 0) > 1;
+    const fullHeight = HEADER_HEIGHT * stackRows;
     return layoutColumns(colItems, frozenCount, (ci, frozenClass) => {
       const meta = columns[ci.index];
+      const leafCell = stackedLeaf.get(meta.cid);
+      if (leafCell !== undefined) {
+        // A spread column: its own cell is the bottom of its stack.
+        const si = sortInfo.get(leafCell.sortId ?? "");
+        const menuFor = valueMenuAt.get(meta.cid);
+        return (
+          <div
+            key={ci.index}
+            role="columnheader"
+            aria-colindex={ci.index + 1}
+            aria-sort={si ? (si[1] ? "ascending" : "descending") : undefined}
+            data-col={ci.index}
+            data-col-id={meta.cid}
+            data-sort-id={leafCell.sortId ?? undefined}
+            className={
+              "tad-grid-header-cell tad-grid-header-sub" +
+              (leafCell.total ? " tad-grid-header-total" : "") +
+              (leafCell.value ? " tad-grid-header-value" : "") +
+              (stacked!.blockEnds.includes(meta.cid) ? " tad-grid-header-blk" : "") +
+              (menuFor !== undefined && headerMenu?.cid === menuFor ? " tad-grid-header-menu-open" : "") +
+              frozenClass
+            }
+            style={{ width: ci.size, height: leafCell.rows * HEADER_HEIGHT, alignSelf: "flex-end" }}
+            title={leafCell.title}
+            onPointerDown={(e) => headerHandlers.current.down(e, ci.index)}
+            onContextMenu={
+              renderHeaderMenu
+                ? (e) => {
+                    if (fromGrid(e)) {
+                      e.preventDefault();
+                      setHeaderMenu({ cid: leafCell.column, panel: null });
+                    }
+                  }
+                : undefined
+            }
+          >
+            <span className="tad-grid-header-title">{leafCell.label}</span>
+            {sortMark(si, multiSort)}
+            {menuFor !== undefined && renderHeaderMenu ? headerMenuButton(menuFor, leafCell.label) : null}
+            <span
+              className="tad-grid-resize-handle"
+              onPointerDown={(e) => headerHandlers.current.resize(e, ci.index)}
+            />
+          </div>
+        );
+      }
       const si = sortInfo.get(meta.cid);
       const preview = previewColumn?.id === meta.cid;
       const hasMenu = renderHeaderMenu != null && !meta.cid.startsWith("_") && !(preview && !previewColumn!.menu);
@@ -1488,10 +1590,11 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
             frozenClass +
             (menuOpen ? " tad-grid-header-menu-open" : "") +
             (selectedColumns?.includes(meta.cid) ? " tad-grid-header-picked" : "") +
-            (preview ? " tad-grid-header-preview" : "")
+            (preview ? " tad-grid-header-preview" : "") +
+            (stacked ? " tad-grid-header-tall" : "")
           }
           data-fxpreview={preview ? "yes" : undefined}
-          style={{ width: ci.size }}
+          style={stacked ? { width: ci.size, height: fullHeight } : { width: ci.size }}
           title={
             hasMenu && onSelectColumn
               ? `Sort by ${meta.title}. ⌘-click to select it, Shift-click to select a run`
@@ -1509,6 +1612,35 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
               : undefined
           }
         >
+          {meta.kind === "pivot" && stacked && renderColPivotOptions ? (
+            <Popover.Root open={cpOptionsOpen} onOpenChange={setCpOptionsOpen}>
+              <Popover.Trigger asChild>
+                <button
+                  type="button"
+                  className="tad-grid-cpbtn"
+                  aria-haspopup="dialog"
+                  title={`Column headers: a column for each ${colPivotTitle ?? ""}`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  <ArrowRightGlyph />
+                  <span className="tad-grid-header-title">{colPivotTitle}</span>
+                  <ChevronDownGlyph />
+                </button>
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Content
+                  className="tad-ui tui-pop tui-cphpop"
+                  side="bottom"
+                  align="start"
+                  sideOffset={4}
+                  collisionPadding={8}
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  {renderColPivotOptions(() => setCpOptionsOpen(false))}
+                </Popover.Content>
+              </Popover.Portal>
+            </Popover.Root>
+          ) : null}
           <span className="tad-grid-type-icon">
             <TypeIcon kind={meta.kind} />
           </span>
@@ -1564,6 +1696,118 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     onSelectColumn,
     previewColumn,
     calcColumn,
+    stackedLeaf,
+    valueMenuAt,
+    stacked,
+    stackRows,
+    cpOptionsOpen,
+    colPivotTitle,
+    renderColPivotOptions,
+  ]);
+
+  // The stacked header's other cells: the values' and the keys' groups, over
+  // the columns they cover (their positions don't depend on the scrolling).
+  const groupCells = React.useMemo(() => {
+    if (!stacked || !schema) {
+      return null;
+    }
+    const indexOf = new Map(columns.map((m, i) => [m.cid, i]));
+    const openOptions = (e: React.MouseEvent) => {
+      e.preventDefault();
+      if (renderColPivotOptions) {
+        setCpOptionsOpen(true);
+      }
+    };
+    return stacked.cells
+      .filter((c) => !c.leaf)
+      .map((c, k) => {
+        const i0 = indexOf.get(c.from);
+        const i1 = indexOf.get(c.to);
+        if (i0 === undefined || i1 === undefined) {
+          return null;
+        }
+        const style = {
+          left: colStarts[i0],
+          width: colStarts[i1 + 1] - colStarts[i0],
+          top: c.row * HEADER_HEIGHT,
+          height: c.rows * HEADER_HEIGHT,
+        };
+        if (c.value) {
+          // A value's block: its name, sorted by its total, with its menu.
+          const v = c.column;
+          const coloring = columnColoring?.(v) ?? null;
+          return (
+            <div
+              key={k}
+              className={
+                "tad-grid-header-cell tad-grid-header-block" +
+                (headerMenu?.cid === v ? " tad-grid-header-menu-open" : "")
+              }
+              style={style}
+              data-value={v}
+              title={`Sort by ${c.label}`}
+              onPointerDown={(e) => {
+                if (e.button === 0 && fromGrid(e) && !(e.target as HTMLElement).closest(".tad-grid-header-menu-btn")) {
+                  const shift = e.shiftKey;
+                  const up = () => {
+                    window.removeEventListener("pointerup", up);
+                    sortBy(v, shift);
+                  };
+                  window.addEventListener("pointerup", up);
+                }
+              }}
+              onContextMenu={
+                renderHeaderMenu
+                  ? (e) => {
+                      if (fromGrid(e)) {
+                        e.preventDefault();
+                        setHeaderMenu({ cid: v, panel: null });
+                      }
+                    }
+                  : undefined
+              }
+            >
+              <span className="tad-grid-type-icon">
+                <TypeIcon kind={schema.columnType(v).kind} />
+              </span>
+              <span className="tad-grid-header-title">{c.label}</span>
+              {c.agg ? <span className="tad-grid-header-agg">· {c.agg}</span> : null}
+              {filteredColumns?.includes(v) ? (
+                <span className="tad-grid-filtered" title="Filtered">
+                  <FilledFilterGlyph />
+                </span>
+              ) : null}
+              {coloring ? (
+                <span className="tad-grid-legend" style={{ background: coloring.gradient }} title={coloring.legendTitle} />
+              ) : null}
+              {renderHeaderMenu ? headerMenuButton(v, c.label) : null}
+            </div>
+          );
+        }
+        return (
+          <div
+            key={k}
+            className={"tad-grid-header-group" + (c.total ? " tad-grid-header-total" : "")}
+            style={style}
+            title={c.title + ". Right-click for the header options"}
+            onContextMenu={openOptions}
+          >
+            <span className="tad-grid-header-title">{c.label}</span>
+          </div>
+        );
+      });
+  }, [
+    stacked,
+    schema,
+    sortKey,
+    columns,
+    colStarts,
+    headerMenu,
+    columnColoring,
+    filteredColumns,
+    renderHeaderMenu,
+    renderHeaderPanel,
+    renderColPivotOptions,
   ]);
 
   const histogramCells = React.useMemo(
@@ -1661,9 +1905,15 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
                 style={{ width: totalWidth, height: headerHeight + physH }}
               >
                 <div className="tad-grid-header" style={{ width: totalWidth }}>
-                  <div role="row" aria-rowindex={1} className="tad-grid-header-row">
+                  <div
+                    role="row"
+                    aria-rowindex={1}
+                    className="tad-grid-header-row"
+                    style={stacked ? { height: HEADER_HEIGHT * stackRows } : undefined}
+                  >
                     {headerCells}
                   </div>
+                  {groupCells ? <div className="tad-grid-header-groups">{groupCells}</div> : null}
                   {histogramCells ? (
                     <div className="tad-grid-histogram-row">{histogramCells}</div>
                   ) : null}

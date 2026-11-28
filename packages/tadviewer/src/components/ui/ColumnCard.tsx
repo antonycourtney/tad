@@ -440,13 +440,13 @@ interface LabelChoices {
  * name or the number; a range's start as the range or the number. Each
  * option shows a value from the column that way. Null for other columns.
  */
-const labelChoices = (viewState: ViewState, c: string): LabelChoices | null => {
+export const labelChoices = (viewState: ViewState, c: string, example?: any): LabelChoices | null => {
   const { viewParams: vp, baseSchema: schema } = viewState;
   const ct = schema.columnType(c);
   const sql = calcSql(vp, c);
   const info = sql !== null ? calcInfo(sql) : {};
   const own = vp.columnFormats.get(c);
-  const sample = middleLoaded(viewState, c);
+  const sample = example !== undefined ? example : middleLoaded(viewState, c);
   if (ct.kind === "date" || (ct.kind === "timestamp" && info.grain !== undefined)) {
     const ids = GRAIN_FORMATS[info.grain ?? "day"];
     const cur = own instanceof DateFormatOptions && ids.includes(own.dateFormat) ? own.dateFormat : ids[0];

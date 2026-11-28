@@ -73,6 +73,8 @@ export interface ColPivotOptions {
   valueNames: { [cid: string]: string };
   /** The aggregation in the value names ("revenue · Sum"). */
   aggInNames: boolean;
+  /** Columns for all the keys (up to CP_MAX), not just the first CP_CAP. */
+  allKeys: boolean;
 }
 
 export const defaultColPivotOptions: ColPivotOptions = {
@@ -82,6 +84,7 @@ export const defaultColPivotOptions: ColPivotOptions = {
   newestFirst: false,
   valueNames: {},
   aggInNames: true,
+  allKeys: false,
 };
 
 type FormatsMap = Immutable.Map<string, FormatOptions>; // deserialize a formatter by examining its type member:

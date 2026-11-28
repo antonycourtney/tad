@@ -1,6 +1,7 @@
 import * as Immutable from "immutable";
 import * as reltab from "reltab";
 import type { LevelStats } from "aggtree";
+import type { Spread } from "./colPivots";
 /*
  * State needed for a scollable view of a reltab query
  */
@@ -23,6 +24,8 @@ export interface QueryViewProps {
   levelStats: LevelStatsMap | null;
   /** What levelStats is for: it's kept while only the sort or the open rows change. */
   levelStatsKey: string | null;
+  /** The column pivot's keys and columns, if the view has one. */
+  spread: Spread | null;
 }
 
 const defaultQueryViewProps: QueryViewProps = {
@@ -35,6 +38,7 @@ const defaultQueryViewProps: QueryViewProps = {
   filterRowCount: 0,
   levelStats: null,
   levelStatsKey: null,
+  spread: null,
 };
 
 export class QueryView
@@ -49,4 +53,5 @@ export class QueryView
   public readonly filterRowCount!: number;
   public readonly levelStats!: LevelStatsMap | null;
   public readonly levelStatsKey!: string | null;
+  public readonly spread!: Spread | null;
 }

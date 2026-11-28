@@ -34,6 +34,8 @@ import {
   FormatGlyph,
   HideGlyph,
   PivotGlyph,
+  ColPivotGlyph,
+  ValuesGlyph,
   ShowGlyph,
   SortDownGlyph,
   SortUpGlyph,
@@ -130,6 +132,9 @@ const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) 
   const sortIdx = sortKey.findIndex(([c]) => c === column);
   const sortAsc = sortIdx >= 0 ? sortKey[sortIdx][1] : null;
   const pivoted = viewParams.vpivots.includes(column);
+  const inCols = viewParams.colPivot.includes(column);
+  const inVals = viewParams.values.includes(column);
+  const crosstab = viewParams.colPivot.length > 0 && viewParams.values.length > 0;
   const ct = schema.columnType(column);
   const name = schema.displayName(column);
   const agg = viewParams.getAggFn(schema, column);
@@ -200,10 +205,24 @@ const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) 
         <DropdownMenu.Separator className="tui-sep" />
         <Item
           icon={<PivotGlyph />}
-          onSelect={() => columnActions.setPivotRows([column], !pivoted, stateRef)}
+          onSelect={() => columnActions.setPivotRole([column], pivoted ? null : "rows", stateRef)}
         >
-          {pivoted ? "Remove from pivot" : `Pivot by ${name}`}
+          {pivoted ? "Remove from pivot rows" : `Pivot rows by ${name}`}
         </Item>
+        <Item
+          icon={<ColPivotGlyph />}
+          onSelect={() => columnActions.setPivotRole([column], inCols ? null : "cols", stateRef)}
+        >
+          {inCols ? "Remove from pivot columns" : `Pivot columns by ${name}`}
+        </Item>
+        {viewParams.colPivot.length > 0 && !inCols ? (
+          <Item
+            icon={<ValuesGlyph />}
+            onSelect={() => columnActions.setPivotRole([column], inVals ? null : "vals", stateRef)}
+          >
+            {inVals ? "Remove from values" : "Add to values"}
+          </Item>
+        ) : null}
         <Item
           icon={<FilterGlyph />}
           onSelect={() => {
@@ -237,7 +256,15 @@ const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) 
             Format…
           </Item>
         ) : null}
-        <Item icon={<HideGlyph />} onSelect={() => columnActions.setShown([column], false, stateRef)}>
+        <Item
+          icon={<HideGlyph />}
+          onSelect={() =>
+            // (Under a column pivot, a value's column isn't shown as itself.)
+            crosstab && inVals
+              ? columnActions.setPivotRole([column], null, stateRef)
+              : columnActions.setShown([column], false, stateRef)
+          }
+        >
           Hide column
         </Item>
         {isCalc ? (
@@ -317,6 +344,11 @@ const SelectionMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef 
   const cs = inListOrder(vp, schema.columns, colSel.sel as string[]);
   const names = cs.map((c) => schema.displayName(c));
   const allPiv = cs.every((c) => vp.vpivots.includes(c));
+  const valueNums = cs.filter((c) => {
+    const k = schema.columnType(c).kind;
+    return k === "integer" || k === "real";
+  });
+  const allVals = cs.every((c) => vp.values.includes(c));
   const aggs = cs.map((c) => vp.getAggFn(schema, c));
   const common = aggs.every((a) => a === aggs[0]) ? aggs[0] : "";
   const choices = inAggOrder(Array.from(new Set(cs.flatMap((c) => aggChoices(schema.columnType(c))))));
@@ -356,6 +388,14 @@ const SelectionMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef 
         <Item icon={<PivotGlyph />} onSelect={() => columnActions.setPivotRows(cs, !allPiv, stateRef)}>
           {allPiv ? "Remove them from pivot rows" : "Pivot rows by these, in order"}
         </Item>
+        {vp.colPivot.length > 0 && valueNums.length > 0 ? (
+          <Item
+            icon={<ValuesGlyph />}
+            onSelect={() => columnActions.setValues(cs, !allVals, stateRef)}
+          >
+            {allVals ? "Remove them from values" : "Add the numbers to values"}
+          </Item>
+        ) : null}
         <DropdownMenu.Separator className="tui-sep" />
         <Item icon={<ShowGlyph />} onSelect={() => columnActions.showOnly(cs, stateRef)}>
           Show only these

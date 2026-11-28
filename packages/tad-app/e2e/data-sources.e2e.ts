@@ -46,9 +46,9 @@ test("opens a file from a folder, and highlights it", async ({ openInTad }) => {
   // The keyboard: down, up, collapse, expand.
   await folder.focus();
   await page.keyboard.press("ArrowDown");
-  expect(await focusedText(page)).toBe(PARQUET_FILE);
+  await expect.poll(() => focusedText(page)).toBe(PARQUET_FILE);
   await page.keyboard.press("ArrowLeft");
-  expect(await focusedText(page)).toContain(path.basename(dir));
+  await expect.poll(() => focusedText(page)).toContain(path.basename(dir));
   await page.keyboard.press("ArrowLeft");
   await expect(folder).toHaveAttribute("aria-expanded", "false");
   await expect(items(page)).toHaveCount(1);

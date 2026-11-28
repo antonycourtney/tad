@@ -117,7 +117,19 @@ const exportCSV = async (
     });
   }
 
+  // Done once the file is written (not just the rows handed to the stream):
+  const written = new Promise<void>((resolve, reject) => {
+    writableStream.on("finish", () => resolve());
+    writableStream.on("error", reject);
+  });
   csvStream.end();
+  try {
+    await written;
+  } catch (rawErr) {
+    win.webContents.send("close-export-progress-dialog");
+    dialog.showErrorBox("Error saving file: ", String(rawErr));
+    return;
+  }
   win.webContents.send("export-progress", {
     percentComplete: 1,
   });

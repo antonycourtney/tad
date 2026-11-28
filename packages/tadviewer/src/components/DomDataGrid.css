@@ -550,3 +550,109 @@
 .tad-grid:not(:focus-within) .tad-grid-cell.tad-grid-focus {
   box-shadow: inset 0 0 0 1px var(--tad-grid-selection-ring);
 }
+
+/* A column pivot's stacked header (doc/direct-plan.md, phase 4), as on the
+   mock-up's Scene-Stacked board: a block for each value with its keys under
+   it (or the keys with the values under them), totals in bold. */
+.tad-grid-header-groups {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  /* (under the frozen pivot column's header, when scrolled sideways) */
+  z-index: 1;
+}
+
+.tad-grid-header-group {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  border-right: 1px solid var(--tad-grid-header-line);
+  border-bottom: 1px solid var(--tad-grid-header-line);
+  background: var(--tad-grid-header-bg);
+  color: var(--tad-grid-text);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  min-width: 0;
+  user-select: none;
+}
+
+.tad-grid .tad-grid-header-cell.tad-grid-header-block {
+  position: absolute;
+}
+
+.tad-grid .tad-grid-header-cell.tad-grid-header-sub {
+  justify-content: flex-end;
+  gap: 3px;
+}
+
+.tad-grid .tad-grid-header-cell.tad-grid-header-total,
+.tad-grid-header-group.tad-grid-header-total {
+  color: var(--tad-grid-text);
+  font-weight: 600;
+}
+
+.tad-grid .tad-grid-header-cell.tad-grid-header-tall {
+  align-items: flex-end;
+  padding-bottom: 6px;
+}
+
+.tad-grid-header-tall > .tad-grid-header-menu-btn {
+  top: auto;
+  bottom: 3px;
+  transform: none;
+}
+
+.tad-grid-header-agg {
+  flex: none;
+  font-weight: 400;
+  color: var(--tad-grid-text-dim);
+}
+
+/* The pivot column's button for the header options. */
+.tad-grid-cpbtn {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--tad-grid-text-dim);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tad-grid-cpbtn:hover,
+.tad-grid-cpbtn[data-state="open"] {
+  background: var(--tad-grid-menu-btn-bg);
+  color: var(--tad-grid-text);
+}
+
+/* Totals: the totals row, and subtotal and total columns. */
+.tad-grid .tad-grid-total-row .tad-grid-cell {
+  font-weight: 600;
+}
+
+.tad-grid .tad-grid-total-row .tad-grid-cell:not(.tad-grid-colored),
+.tad-grid .tad-grid-cell.tad-grid-tot:not(.tad-grid-colored) {
+  background: var(--tad-grid-header-bg);
+}
+
+/* The edge of a value's block. */
+.tad-grid .tad-grid-cell.tad-grid-blk,
+.tad-grid .tad-grid-header-cell.tad-grid-header-blk {
+  border-right-color: var(--tad-grid-header-line);
+}

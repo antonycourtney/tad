@@ -47,7 +47,7 @@ test("sorts, and clears the sort", async ({ openInTad }) => {
 
 test("pivots by a column, and stops", async ({ openInTad }) => {
   const { grid, page, controls } = await openInTad(testFile(PARQUET_FILE));
-  await choose(page, "quantity", "Pivot by quantity");
+  await choose(page, "quantity", "Pivot rows by quantity");
   await expect(header(page, "_pivot")).toBeVisible();
   // It's in the pivot tree, so it's hidden as a column (with a toast that
   // says so, and offers to show it too):
@@ -66,11 +66,11 @@ test("pivots by a column, and stops", async ({ openInTad }) => {
   await expect(header(page, "quantity")).toBeVisible();
   await grid.expectRowCount(N_ROWS);
 
-  // A column in the pivot and shown too has "Remove from pivot":
-  await choose(page, "region", "Pivot by region");
+  // A column in the pivot and shown too has "Remove from pivot rows":
+  await choose(page, "region", "Pivot rows by region");
   await page.getByRole("button", { name: "Show it too" }).click();
   await expect(header(page, "region")).toBeVisible();
-  await choose(page, "region", "Remove from pivot");
+  await choose(page, "region", "Remove from pivot rows");
   await expect(header(page, "_pivot")).toHaveCount(0);
 });
 

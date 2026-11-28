@@ -19,6 +19,16 @@ import * as util from "./util";
 import { shownParams, shownQuery, shownSchema, ViewState } from "./ViewState";
 import { Timer, TimerUpdater } from "./Timer";
 import _ from "lodash";
+import {
+  combineStats,
+  CP_CAP,
+  CP_MAX,
+  crosstabOf,
+  Spread,
+  spreadOptions,
+  spreadSchema,
+  spreadSortKey,
+} from "./colPivots";
 
 // const remoteErrorDialog = require("electron").remote.getGlobal("errorDialog");
 /**
@@ -176,18 +186,50 @@ const requestQueryView = async (
   }
 
   const filterQuery = baseQuery.filter(viewParams.filterExp);
+
+  // A column pivot: a column for each key and value, before the tree
+  // (doc/direct-plan.md, query layer §2).
+  let pivotQuery = filterQuery;
+  let pivotSchema = baseSchema;
+  let pivotAggMap = aggMap;
+  let sortKey = viewParams.sortKey;
+  let spread: Spread | null = null;
+  const ct = crosstabOf(viewParams, baseSchema);
+  if (ct !== null) {
+    const opts = viewParams.colPivotOptions;
+    const pk = await aggtree.getPivotKeys(
+      rt,
+      filterQuery,
+      baseSchema,
+      ct.colPivot,
+      opts.newestFirst,
+      opts.allKeys ? CP_MAX : CP_CAP
+    );
+    const columns = aggtree.spreadColumns(ct.values, ct.colPivot, pk.keys, spreadOptions(viewParams));
+    pivotQuery = aggtree.spreadQuery(filterQuery, baseSchema, ct.colPivot, columns);
+    pivotSchema = spreadSchema(baseSchema, columns);
+    pivotAggMap = aggtree.spreadAggMap(aggMap, columns);
+    sortKey = spreadSortKey(sortKey, columns);
+    spread = { ...ct, keys: pk.keys, total: pk.total, columns };
+  } else {
+    // (A sort by a column pivot's column waits, unused, for the columns to come back.)
+    sortKey = sortKey.filter(([id]) => aggtree.sortIdValue(id) === null || baseSchema.columns.includes(id));
+  }
+  // Without row pivots, a column pivot has one row: the totals.
+  const totalsOnly = spread !== null && viewParams.vpivots.length === 0;
+
   const ptree = await aggtree.vpivot(
     rt,
-    filterQuery,
-    baseSchema,
+    pivotQuery,
+    pivotSchema,
     viewParams.vpivots,
     viewParams.pivotLeafColumn,
-    viewParams.showRoot,
-    viewParams.sortKey,
-    aggMap,
+    viewParams.showRoot || totalsOnly,
+    sortKey,
+    pivotAggMap,
     showRecordCount
   );
-  const treeQuery = await ptree.getSortedTreeQuery(viewParams.openPaths); // const t0 = performance.now()  // eslint-disable-line
+  const treeQuery = totalsOnly ? ptree.rootQuery! : await ptree.getSortedTreeQuery(viewParams.openPaths); // const t0 = performance.now()  // eslint-disable-line
 
   onViewRowCount?.(baseQuery, "unfiltered");
   const baseRowCount = await rt.rowCount(baseQuery);
@@ -200,14 +242,16 @@ const requestQueryView = async (
     onViewRowCount,
     onViewRowCountResolved
   );
-  const rowCount = await fastViewRowCount(
-    rt,
-    filterRowCount,
-    viewParams.vpivots,
-    treeQuery,
-    onViewRowCount,
-    onViewRowCountResolved
-  ); // const t1 = performance.now() // eslint-disable-line
+  const rowCount = totalsOnly
+    ? 1
+    : await fastViewRowCount(
+        rt,
+        filterRowCount,
+        viewParams.vpivots,
+        treeQuery,
+        onViewRowCount,
+        onViewRowCountResolved
+      ); // const t1 = performance.now() // eslint-disable-line
   // console.log('gathering row counts took ', (t1 - t0) / 1000, ' sec')
 
   let histoMap: ColumnHistogramMap | null = null;
@@ -233,8 +277,9 @@ const requestQueryView = async (
     baseQuery,
     baseSchema,
     viewParams,
-    aggMap,
-    prevQueryView
+    pivotAggMap, // (with the spread's columns', for the cache key)
+    prevQueryView,
+    spread
   );
 
   const ret = new QueryView({
@@ -246,6 +291,7 @@ const requestQueryView = async (
     rowCount,
     levelStats,
     levelStatsKey,
+    spread,
   });
   return ret;
 };
@@ -263,11 +309,16 @@ const requestLevelStats = async (
   baseSchema: reltab.Schema,
   viewParams: ViewParams,
   aggMap: { [cid: string]: reltab.AggFn },
-  prevQueryView: QueryView | null | undefined
+  prevQueryView: QueryView | null | undefined,
+  spread: Spread | null
 ): Promise<{ levelStats: LevelStatsMap | null; levelStatsKey: string | null }> => {
-  const colored = viewParams.displayColumns.filter(
-    (cid) => columnColors(viewParams, baseSchema, cid) !== null
-  );
+  const isColored = (cid: string) => columnColors(viewParams, baseSchema, cid) !== null;
+  // Under a column pivot, a value's key columns share one range:
+  const spreadValues = spread !== null ? spread.values.filter(isColored) : [];
+  const keyCols = (v: string) => spread!.columns.filter((sc) => sc.value === v && sc.kind === "key").map((sc) => sc.id);
+  const colored = viewParams.displayColumns
+    .filter((cid) => isColored(cid) && !spreadValues.includes(cid))
+    .concat(spreadValues.flatMap(keyCols));
   if (colored.length === 0) {
     return { levelStats: null, levelStatsKey: null };
   }
@@ -286,6 +337,7 @@ const requestLevelStats = async (
     filterQuery.toJS(),
     viewParams.vpivots,
     colored.map((cid) => [cid, aggMap[cid]]),
+    spread?.columns.map((sc) => sc.sortId) ?? null,
   ]);
   const prev =
     prevQueryView != null &&
@@ -297,7 +349,13 @@ const requestLevelStats = async (
     depths.map((depth) => prev?.[depth] ?? ptree.getLevelStats(depth, colored))
   );
   const levelStats: LevelStatsMap = {};
-  depths.forEach((depth, i) => (levelStats[depth] = stats[i]));
+  depths.forEach((depth, i) => {
+    const at = { ...stats[i] };
+    for (const v of spreadValues) {
+      at[v] = combineStats(keyCols(v).flatMap((id) => (at[id] ? [at[id]] : [])));
+    }
+    levelStats[depth] = at;
+  });
   return { levelStats, levelStatsKey: key };
 };
 

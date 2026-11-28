@@ -11,6 +11,9 @@ import * as actions from "../actions";
 import * as columnActions from "../columnActions";
 import * as colSel from "../columnSelection";
 import { ColumnColoring, columnColoring, columnColors } from "../colorScales";
+import { stackedHeader } from "../colPivots";
+import { ColPivotOptionsPanel } from "./ui/ColPivotOptions";
+import { aggLabel } from "./ui/aggs";
 import * as util from "../util";
 import { DataGrid, DataGridProps, HeaderPanel } from "./DataGrid";
 import { HeaderMenu, HeaderPanelContent } from "./ui/HeaderMenu";
@@ -92,14 +95,41 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
   const { showColumnHistograms } = viewParams;
   const histoMap = viewState.queryView?.histoMap;
 
+  // A column pivot (new UI): the columns the last query spread, and their
+  // stacked header. Each spread column shows its value as the value would be.
+  const spread = newUI ? viewState.queryView?.spread ?? null : null;
+  const stacked = React.useMemo(() => {
+    if (spread === null) {
+      return null;
+    }
+    const opts = viewParams.colPivotOptions;
+    const keyFormatters = spread.colPivot.map((c) => viewParams.getColumnFormatter(baseSchema, c));
+    const keyText = (i: number, v: reltab.Scalar) => {
+      if (v === null) {
+        return "NULL";
+      }
+      const s = keyFormatters[i](v);
+      return s == null || s === "" ? String(v) : String(s);
+    };
+    const valueName = (v: string) => opts.valueNames[v] || baseSchema.displayName(v);
+    const aggTag = (v: string) => (opts.aggInNames ? aggLabel(viewParams.getAggFn(baseSchema, v)) : "");
+    return stackedHeader(spread, opts.valuesAt === "bottom", keyText, valueName, aggTag);
+  }, [spread, viewParams, baseSchema]);
+
   const getColumnFormatter = React.useCallback(
-    (schema: reltab.Schema, cid: string) => viewParams.getColumnFormatter(schema, cid),
-    [viewParams]
+    (schema: reltab.Schema, cid: string) => {
+      const v = stacked?.valueOf[cid];
+      return v !== undefined ? viewParams.getColumnFormatter(baseSchema, v) : viewParams.getColumnFormatter(schema, cid);
+    },
+    [viewParams, stacked, baseSchema]
   );
 
   const getColumnCssClassName = React.useCallback(
-    (schema: reltab.Schema, cid: string) => viewParams.getColumnClassName(schema, cid),
-    [viewParams]
+    (schema: reltab.Schema, cid: string) => {
+      const v = stacked?.valueOf[cid];
+      return v !== undefined ? viewParams.getColumnClassName(baseSchema, v) : viewParams.getColumnClassName(schema, cid);
+    },
+    [viewParams, stacked, baseSchema]
   );
 
   let pivotColumnDisplayName = "";
@@ -109,11 +139,36 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     const leafCid = viewParams.pivotLeafColumn;
     const names = leafCid ? [...pivotNames, schema.displayName(leafCid)] : pivotNames;
     // The new UI titles it as the mock-up does (the header shows a pivot mark):
-    pivotColumnDisplayName = newUI ? names.join(" › ") : "Pivot: " + names.join(" > ");
+    pivotColumnDisplayName = newUI
+      ? names.length > 0
+        ? names.join(" › ")
+        : "All rows"
+      : "Pivot: " + names.join(" > ");
   }
 
   const showHiddenColumns = viewParams.showHiddenCols;
-  const displayColumns = viewParams.displayColumns;
+  // With a column pivot, the spread's columns come first, then the shown
+  // columns that aren't in it (as in the mock-up):
+  const displayColumns = React.useMemo(() => {
+    if (spread === null) {
+      return viewParams.displayColumns;
+    }
+    const inSpread = new Set([...spread.colPivot, ...spread.values]);
+    return [
+      ...spread.columns.map((sc) => sc.id),
+      ...viewParams.displayColumns.filter((c) => !inSpread.has(c)),
+    ];
+  }, [spread, viewParams.displayColumns]);
+  const colPivotTitle = spread !== null ? spread.colPivot.map((c) => baseSchema.displayName(c)).join(" › ") : undefined;
+  const renderColPivotOptions = React.useMemo(
+    () =>
+      spread !== null
+        ? (close: () => void) => (
+            <ColPivotOptionsPanel viewState={viewState} stateRef={stateRef} spread={spread} onClose={close} />
+          )
+        : undefined,
+    [spread, viewState, stateRef]
+  );
 
   const onViewportChanged = React.useCallback(
     (top: number, bottom: number) => {
@@ -188,7 +243,8 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
       }
 
       if (columnId === "_pivot") {
-        if (item._isLeaf) {
+        // (The new UI's totals row doesn't open or close.)
+        if (item._isLeaf || (newUI && item._depth === 0)) {
           return;
         }
         const vpivots = viewParams.vpivots;
@@ -216,12 +272,27 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
 
   const onSetColumnOrder = React.useCallback(
     (columnIds: string[]) => {
+      const sp = mutableGet(stateRef).viewState?.queryView?.spread;
+      if (newUI && sp) {
+        // The grid's own columns move among themselves; the column pivot's
+        // columns and values keep their places in the list.
+        const spreadIds = new Set(sp.columns.map((sc) => sc.id));
+        const inSpread = new Set([...sp.colPivot, ...sp.values]);
+        const moved = columnIds.filter((c) => !spreadIds.has(c));
+        const shown = mutableGet(stateRef).viewState.viewParams.displayColumns;
+        let i = 0;
+        actions.setColumnOrder(
+          shown.map((c) => (inSpread.has(c) ? c : moved[i++] ?? c)),
+          stateRef
+        );
+        return;
+      }
       actions.setColumnOrder(columnIds, stateRef);
     },
     [stateRef]
   );
 
-  const isPivoted = viewParams.vpivots.length > 0;
+  const isPivoted = viewParams.vpivots.length > 0 || spread !== null;
 
   const renderHeaderMenu = React.useMemo(
     () =>
@@ -307,7 +378,10 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     const schema = baseSchema;
     const nPivots = viewParams.vpivots.length;
     const cache = new Map<string, ColumnColoring | null>();
-    return (cid: string): ColumnColoring | null => {
+    // (A spread column is coloured as its value: on one range for the
+    // value's columns. The grid leaves the totals plain.)
+    return (cid0: string): ColumnColoring | null => {
+      const cid = stacked?.valueOf[cid0] ?? cid0;
       if (!cache.has(cid)) {
         cache.set(
           cid,
@@ -322,7 +396,7 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
       }
       return cache.get(cid)!;
     };
-  }, [viewParams, baseSchema, levelStats]);
+  }, [viewParams, baseSchema, levelStats, stacked]);
 
   const dataGridProps: DataGridProps = {
     dataView,
@@ -348,6 +422,9 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     columnColoring: columnColoringFor,
     previewColumn,
     calcColumn,
+    stacked,
+    colPivotTitle,
+    renderColPivotOptions,
     sortKey,
     filteredColumns: filtered,
     pivotCountColumn,

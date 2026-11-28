@@ -38,7 +38,7 @@ import { ColumnKind, Schema } from "reltab";
 import * as actions from "../../actions";
 import * as columnActions from "../../columnActions";
 import { nCols } from "../../columnActions";
-import { inListOrder, sortDirOf } from "../../columnEdits";
+import { inListOrder, pivotRole, PivotShelf, sortDirOf } from "../../columnEdits";
 import * as sel from "../../columnSelection";
 import { ColumnSelection } from "../../columnSelection";
 import { AppState } from "../../AppState";
@@ -58,10 +58,12 @@ import {
   DashGlyph,
   FormatGlyph,
   HideGlyph,
+  ColPivotGlyph,
   PivotGlyph,
   PlusGlyph,
   SortUpGlyph,
   TickGlyph,
+  ValuesGlyph,
 } from "./glyphs";
 import { ArrowDown, ArrowUp, Search } from "./icons";
 import { collisions, dragId, Grip, parseDragId, placed, Shelves, useDragSensors } from "./Shelves";
@@ -117,7 +119,20 @@ export const ViewSidebar: React.FC<ViewSidebarProps> = ({ expanded, viewState, s
     const [from, column] = parseDragId(active.id);
     const [to, target] = parseDragId(over.id);
     const shelf = to === "shelf" ? target : to;
-    if (shelf === "pivot" || shelf === "sort") {
+    const pivotShelf: PivotShelf | null =
+      shelf === "pivot" ? "vpivots" : shelf === "cp" ? "colPivot" : shelf === "values" ? "values" : null;
+    if (pivotShelf !== null && pivotShelf !== "vpivots") {
+      // The column pivot's shelves: a column moves to it from wherever it was.
+      const ids = viewParams[pivotShelf];
+      if (from === shelf && (to === "shelf" || target === column)) {
+        return;
+      }
+      const next =
+        from === shelf
+          ? arrayMove(ids, ids.indexOf(column), ids.indexOf(target))
+          : placed(ids, column, to === "shelf" ? null : target);
+      columnActions.setShelf(pivotShelf, next, stateRef);
+    } else if (shelf === "pivot" || shelf === "sort") {
       const ids = shelf === "pivot" ? viewParams.vpivots : sortKey.map(([c]) => c);
       let next: string[];
       if (from === shelf) {
@@ -129,7 +144,7 @@ export const ViewSidebar: React.FC<ViewSidebarProps> = ({ expanded, viewState, s
         next = placed(ids, column, to === "shelf" ? null : target);
       }
       if (shelf === "pivot") {
-        columnActions.setPivots(next, stateRef);
+        columnActions.setShelf("vpivots", next, stateRef);
       } else {
         actions.setSortKey(
           next.map((c) => sortKey.find(([k]) => k === c) ?? [c, true]),
@@ -167,6 +182,7 @@ export const ViewSidebar: React.FC<ViewSidebarProps> = ({ expanded, viewState, s
               stateRef={stateRef}
               selected={colSel.sel}
               onPick={pick}
+              spread={viewState.queryView?.spread ?? null}
             />
 
             <section className="tui-vs-cols" aria-label="Columns">
@@ -614,7 +630,7 @@ const ColumnList: React.FC<{
       columnActions.setShown(SC, SC.every((c) => !vp.displayColumns.includes(c)), stateRef);
     } else if (k === "r" || k === "R") {
       e.preventDefault();
-      columnActions.setPivotRows(SC, !SC.every((c) => vp.vpivots.includes(c)), stateRef);
+      columnActions.setPivotRole(SC, SC.every((c) => vp.vpivots.includes(c)) ? null : "rows", stateRef);
     } else if (k === "s" || k === "S") {
       e.preventDefault();
       const dirs = SC.map((c) => sortDirOf(vp, c));
@@ -690,9 +706,11 @@ const ColumnRow: React.FC<{
   const many = T.length > 1;
   const grp = many ? `the ${T.length} selected` : name;
   const hid = !vp.displayColumns.includes(c);
-  const pi = vp.vpivots.indexOf(c);
-  const inPivot = pi >= 0;
-  const manyPivots = vp.vpivots.length > 1;
+  const role = pivotRole(vp, c);
+  const roleList = role === "rows" ? vp.vpivots : role === "cols" ? vp.colPivot : role === "vals" ? vp.values : [];
+  const pi = roleList.indexOf(c);
+  const inPivot = role === "rows" || role === "cols";
+  const manyPivots = roleList.length > 1;
   const d = sortDirOf(vp, c);
   const sk = vp.sortKey.findIndex(([x]) => x === c);
   const tags: React.ReactNode[] = [];
@@ -808,16 +826,22 @@ const ColumnRow: React.FC<{
           type="button"
           className="tui-tg tui-wide tui-pv"
           aria-label={`Pivot by ${name}`}
-          aria-pressed={inPivot}
+          aria-pressed={role !== null}
           title={
-            inPivot
-              ? `Rows${manyPivots ? `, level ${pi + 1}` : ""}. Click to take ${many ? "them" : "it"} out of the pivot`
+            role === "rows"
+              ? `Rows${manyPivots ? `, level ${pi + 1}` : ""}. Click to make ${many ? "them" : "it"} the pivot’s columns`
+              : role === "cols"
+              ? `Columns${manyPivots ? `, level ${pi + 1}` : ""}. Click to take ${many ? "them" : "it"} out of the pivot`
+              : role === "vals"
+              ? "A value under the pivot’s columns. Click to group the rows by it instead"
               : `Not in the pivot. Click to group the rows by ${grp}`
           }
-          onClick={() => columnActions.setPivotRows(T, !inPivot, stateRef)}
+          onClick={() => columnActions.cyclePivotRole(c, T, stateRef)}
         >
-          {inPivot ? <PivotGlyph size={10} stroke={1.8} /> : null}
-          {inPivot && manyPivots ? pi + 1 : null}
+          {role === "rows" ? <PivotGlyph size={10} stroke={1.8} /> : null}
+          {role === "cols" ? <ColPivotGlyph size={10} stroke={1.8} /> : null}
+          {role === "vals" ? <ValuesGlyph size={10} stroke={1.8} /> : null}
+          {inPivot && (manyPivots || pi > 0) ? pi + 1 : null}
         </button>
       </span>
       <span className="tui-tgc">

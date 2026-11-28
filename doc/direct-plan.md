@@ -412,3 +412,38 @@ Implementation started 2026-11-28, working autonomously. Choices made along the 
   - There's no default format for dates: the mock-up has no Date default card, so each date column has its own format (ISO until it's changed). This replaces the planned `defaultFormats.date`.
   - Export writes the flat rows with the working calculated columns.
 - Not yet: a formula over aggregates (journey 4's margin, sum(profit) / sum(sales)) is one of phase 6's gaps. Interrupting DuckDB queries is still left over from phase 0.
+
+### Phase 4: done (2026-11-28)
+
+- aggtree's `colPivot.ts`: the keys query (filtered as the view is, capped), the spread columns in the mock-up's order (keys, a subtotal after each group of outer keys, the total), the `CASE WHEN` columns added before the usual pivot, and their aggregations. SQLite tests cover sums, counts, averages, Uniq and the distinct count per key, NULL keys, date keys, subtotals and sorting by a key's column.
+- ViewParams' `colPivot`, `values` and `colPivotOptions` are used: values above or below, oldest or newest first, label formats per pivot column, names for the values, showing the aggregation in the names, the total column and the subtotals.
+- The sidebar:
+  - Columns and Values shelves. Columns appears always, and Values when there's a column pivot. You can drag between Rows, Columns and Values; chips select their column, and Values chips choose the aggregation.
+  - The Pivot box cycles Rows → Columns → off; a value's box sends it to Rows.
+  - Pivoting hides the column, and taking it out shows it again, for columns as for rows.
+  - The first values are the sorted number column, or else the first shown number column.
+  - The header menu has "Pivot rows by X", "Pivot columns by X" and "Add to values", with their removes; the set menu adds or removes its numbers from the values.
+- The grid:
+  - The stacked header: a row for each pivot column, plus the values' row above or below. Neighbours with the same path share a cell, and totals reach down.
+  - Clicking a leaf sorts by that key's column; shift-click adds it to the sort.
+  - The value blocks have their type icon, "· Sum", the legend and the menu.
+  - Totals and subtotals are plain and set off.
+  - The pivot column's header is a button for the options popover; right-clicking a group cell opens it too.
+  - A value's key columns share one colour range; totals aren't coloured.
+- With no row pivots, there's one Total row and the pivot column says "All rows".
+- The cap: 24 keys get columns. A note gives the count, with "Show all N" (up to 200) and, for dates, "Use its month" or "Use its quarter", or "Use ranges" for numbers. These make a calculated column, or reuse one with the same SQL, and pivot by it.
+- Renaming or deleting a column updates the column pivot, the values, their names and the key columns' sorts.
+- Tests: `tadviewer/test/colPivots.test.ts` (the stacked header, sorts, ranges, the shelf and role edits, renaming and deleting) and `e2e/col-pivots.e2e.ts` (journeys 2, 4 and 6, the Total row and the cap).
+- Fixed on the way:
+  - Export said it was done before the CSV file was written. It now waits for the file, which the Windows run of `calc-columns.e2e.ts` caught.
+  - Two e2e checks that read the grid before it was updated now poll.
+- Screenshots of the app compared against the mock-up's code for Direct-Pivot and Scene-Stacked, with values above and below, two values, no row pivots and the cap note: they match, apart from the differences below.
+- **Decided:**
+  - A key column's sort id is a string (`revenue@["2026-01-01"]`, `revenue@Σ["East"]` for a subtotal), not a `{column, key}` record, so sort keys stay `[string, boolean]` pairs. When the column pivot ends, such a sort stays on the shelf, unused, as on the mock-up.
+  - Keys are sorted again on the client, so NULL comes last whatever the database does.
+  - "Show all N" is a saved option (`colPivotOptions.allKeys`), limited to 200 keys.
+  - Dropping on a shelf adds to its end, unless it's dropped on a chip, which it goes before.
+  - A value block's top doesn't show the sort mark; the leaf it sorts by does, as on the mock-up.
+  - The Total row has no expand toggle.
+  - The key headers use the grid's tabular digits, which the mock-up's headers don't.
+  - Export stays the flat rows, as planned.

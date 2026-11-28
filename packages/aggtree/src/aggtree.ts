@@ -13,6 +13,7 @@ import {
 import { convertTypeAcquisitionFromJson } from "typescript";
 
 export * from "./PathTree";
+export * from "./colPivot";
 
 /**
  * The range of a column's values at one level of a pivot tree (for colours

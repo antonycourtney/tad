@@ -18,7 +18,8 @@ import { AggFn, Schema } from "reltab";
 import { FormatOptions } from "./FormatOptions";
 import { NumFormatOptions } from "./NumFormatOptions";
 import { TextFormatOptions } from "./TextFormatOptions";
-import { builtinDefaultFormat, CalcColumn, ColorSettings, ViewParams } from "./ViewParams";
+import { builtinDefaultFormat, CalcColumn, ColorSettings, ColPivotOptions, ViewParams } from "./ViewParams";
+import { sortIdValue } from "aggtree";
 import { renameRefs } from "./calcColumns";
 import { colorable, KIND_PALETTES } from "./colorScales";
 
@@ -103,25 +104,28 @@ export interface PivotChange {
  * what hid it. Apply it to every change of the pivot, from `prev` to `next`.
  */
 export function applyPivotRule(prev: ViewParams, next: ViewParams, columns: string[]): PivotChange {
-  const was = new Set(prev.vpivots);
-  const now = new Set(next.vpivots);
+  // (The rows' pivot and the columns' are one pivot here, as in the mock-up.)
+  const prevPivots = [...prev.vpivots, ...prev.colPivot];
+  const nextPivots = [...next.vpivots, ...next.colPivot];
+  const was = new Set(prevPivots);
+  const now = new Set(nextPivots);
   const shown = new Set(next.displayColumns);
   const pivotHidden = new Set(next.pivotHidden);
   const hidden: string[] = [];
-  for (const c of next.vpivots) {
+  for (const c of nextPivots) {
     if (!was.has(c) && shown.has(c)) {
       shown.delete(c);
       pivotHidden.add(c);
       hidden.push(c);
     }
   }
-  for (const c of prev.vpivots) {
+  for (const c of prevPivots) {
     if (!now.has(c) && pivotHidden.has(c)) {
       shown.add(c);
       pivotHidden.delete(c);
     }
   }
-  if (next.vpivots.length === prev.vpivots.length && next.vpivots.every((c) => was.has(c))) {
+  if (nextPivots.length === prevPivots.length && nextPivots.every((c) => was.has(c))) {
     return { vp: next, hidden }; // the same columns (perhaps reordered)
   }
   const vp = withShown(next, columns, shown).set(
@@ -149,6 +153,116 @@ export function setPivotRows(
 export function setPivots(vp: ViewParams, columns: string[], pivots: string[]): PivotChange {
   return applyPivotRule(vp, vp.setVPivots(pivots), columns);
 }
+
+// --- Column pivots (phase 4) ---
+
+/** Where a column is in the pivot: the rows', the columns', or a value under the columns. */
+export type PivotRole = "rows" | "cols" | "vals";
+
+export type PivotShelf = "vpivots" | "colPivot" | "values";
+
+const SHELF_OF: { [r in PivotRole]: PivotShelf } = { rows: "vpivots", cols: "colPivot", vals: "values" };
+const SHELVES: PivotShelf[] = ["vpivots", "colPivot", "values"];
+
+export const pivotRole = (vp: ViewParams, c: string): PivotRole | null =>
+  vp.vpivots.includes(c) ? "rows" : vp.colPivot.includes(c) ? "cols" : vp.values.includes(c) ? "vals" : null;
+
+const isNumber = (schema: Schema, c: string) => {
+  const k = schema.columnType(c).kind;
+  return k === "integer" || k === "real";
+};
+
+/**
+ * The value for a new column pivot by `cp`, as the mock-up picks it: the
+ * first number column sorted by, or else the first shown one (not an id,
+ * nor in the pivot).
+ */
+export function defaultValues(vp: ViewParams, schema: Schema, cp: string): string[] {
+  const ok = (c: string) =>
+    schema.columns.includes(c) && isNumber(schema, c) && c !== cp && !vp.vpivots.includes(c) && !vp.colPivot.includes(c) && !/(^|_)id$/i.test(c);
+  const sorted = vp.sortKey.map(([c]) => c).find(ok);
+  if (sorted !== undefined) {
+    return [sorted];
+  }
+  const first = vp.displayColumns.find(ok);
+  return first !== undefined ? [first] : [];
+}
+
+/** The shelves as `lists` has them (the others as they were), with the pivot rule. */
+function setShelves(
+  vp: ViewParams,
+  columns: string[],
+  schema: Schema,
+  lists: { [s in PivotShelf]?: string[] },
+  cp: string | null
+): PivotChange {
+  let next = vp;
+  if (lists.vpivots !== undefined) {
+    next = next.setVPivots(lists.vpivots);
+  }
+  if (lists.colPivot !== undefined) {
+    next = next.set("colPivot", lists.colPivot) as ViewParams;
+  }
+  if (lists.values !== undefined) {
+    next = next.set("values", lists.values) as ViewParams;
+  }
+  // A new column pivot needs a value to spread:
+  if (cp !== null && next.colPivot.length > 0 && next.values.length === 0) {
+    next = next.set("values", defaultValues(next, schema, cp)) as ViewParams;
+  }
+  return applyPivotRule(vp, next, columns);
+}
+
+/**
+ * Put `cs` in the pivot as `role` (the rows', the columns', or values: only
+ * number columns), taking them out of the other places; or (null) out of
+ * the pivot altogether.
+ */
+export function setPivotRole(
+  vp: ViewParams,
+  columns: string[],
+  schema: Schema,
+  cs: string[],
+  role: PivotRole | null
+): PivotChange {
+  const items = inListOrder(vp, columns, role === "vals" ? cs.filter((c) => isNumber(schema, c)) : cs);
+  const key = role === null ? null : SHELF_OF[role];
+  const lists: { [s in PivotShelf]?: string[] } = {};
+  for (const k of SHELVES) {
+    lists[k] =
+      k === key
+        ? [...vp[k], ...items.filter((c) => !vp[k].includes(c))]
+        : vp[k].filter((c) => !items.includes(c));
+  }
+  return setShelves(vp, columns, schema, lists, role === "cols" ? items[0] ?? null : null);
+}
+
+/** The next role for a row's Pivot box: off → Rows → Columns → off (a value goes to Rows). */
+export const nextPivotRole = (r: PivotRole | null): PivotRole | null =>
+  r === null || r === "vals" ? "rows" : r === "rows" ? "cols" : null;
+
+/** A shelf's columns, as a drag leaves them (taken off the other shelves). */
+export function setShelf(
+  vp: ViewParams,
+  columns: string[],
+  schema: Schema,
+  shelf: PivotShelf,
+  list: string[]
+): PivotChange {
+  const items = shelf === "values" ? list.filter((c) => isNumber(schema, c)) : list;
+  const lists: { [s in PivotShelf]?: string[] } = { [shelf]: items };
+  for (const k of SHELVES) {
+    if (k !== shelf) {
+      lists[k] = vp[k].filter((c) => !items.includes(c));
+    }
+  }
+  const added = items.find((c) => !vp[shelf].includes(c)) ?? null;
+  return setShelves(vp, columns, schema, lists, shelf === "colPivot" ? added : null);
+}
+
+/** A column pivot's header options. */
+export const setColPivotOptions = (vp: ViewParams, patch: Partial<ColPivotOptions>): ViewParams =>
+  vp.set("colPivotOptions", { ...vp.colPivotOptions, ...patch }) as ViewParams;
 
 // --- Sort ---
 
@@ -464,6 +578,8 @@ export function setCalcSql(vp: ViewParams, id: string, sql: string, type: string
  */
 export function renameColumn(vp: ViewParams, from: string, to: string): ViewParams {
   const swap = (c: string) => (c === from ? to : c);
+  // (A column pivot's sort ids start with their value's id.)
+  const swapSortId = (id: string) => (sortIdValue(id) === from ? to + id.slice(from.length) : swap(id));
   const rekey = <T,>(o: { [k: string]: T }) =>
     Object.fromEntries(Object.entries(o).map(([k, v]) => [swap(k), v])) as { [k: string]: T };
   const colors = rekey(vp.columnColors);
@@ -485,9 +601,12 @@ export function renameColumn(vp: ViewParams, from: string, to: string): ViewPara
     .set("columnOrder", vp.columnOrder.map(swap))
     .set("displayColumns", vp.displayColumns.map(swap))
     .set("vpivots", vp.vpivots.map(swap))
+    .set("colPivot", vp.colPivot.map(swap))
+    .set("values", vp.values.map(swap))
+    .set("colPivotOptions", { ...vp.colPivotOptions, valueNames: rekey(vp.colPivotOptions.valueNames) })
     .set("pivotHidden", vp.pivotHidden.map(swap))
     .set("pivotLeafColumn", vp.pivotLeafColumn != null ? swap(vp.pivotLeafColumn) : vp.pivotLeafColumn)
-    .set("sortKey", vp.sortKey.map(([c, asc]) => [swap(c), asc] as [string, boolean]))
+    .set("sortKey", vp.sortKey.map(([c, asc]) => [swapSortId(c), asc] as [string, boolean]))
     .set("aggMap", rekey(vp.aggMap))
     .set("columnColors", colors)
     .set("columnFormats", formats)
@@ -517,9 +636,12 @@ export function deleteColumns(vp: ViewParams, ids: string[]): ViewParams {
     .set("columnOrder", vp.columnOrder.filter(keep))
     .set("displayColumns", vp.displayColumns.filter(keep))
     .set("vpivots", vp.vpivots.filter(keep))
+    .set("colPivot", vp.colPivot.filter(keep))
+    .set("values", vp.values.filter(keep))
+    .set("colPivotOptions", { ...vp.colPivotOptions, valueNames: omit(vp.colPivotOptions.valueNames) })
     .set("pivotHidden", vp.pivotHidden.filter(keep))
     .set("pivotLeafColumn", vp.pivotLeafColumn != null && gone.has(vp.pivotLeafColumn) ? null : vp.pivotLeafColumn)
-    .set("sortKey", vp.sortKey.filter(([c]) => keep(c)))
+    .set("sortKey", vp.sortKey.filter(([c]) => keep(sortIdValue(c) ?? c)))
     .set("aggMap", omit(vp.aggMap))
     .set("columnColors", colors)
     .set("columnFormats", formats)

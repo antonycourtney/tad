@@ -8,6 +8,7 @@
 // for debugging resize handler:
 // import $ from 'jquery'
 import type { ColumnColoring } from "../colorScales";
+import type { StackedHeader } from "../colPivots";
 import _ from "lodash";
 import * as React from "react";
 
@@ -602,6 +603,14 @@ export interface DataGridProps {
    * is marked and named `label`, and it has no menu if `menu` is false.
    */
   previewColumn?: { id: string; label: string; menu: boolean };
+  /**
+   * A column pivot's stacked header (new UI, DomDataGrid only): the spread
+   * columns' header rows, and the button at the top of the pivot column that
+   * opens the header options (`colPivotTitle`, `renderColPivotOptions`).
+   */
+  stacked?: StackedHeader | null;
+  colPivotTitle?: string;
+  renderColPivotOptions?: (close: () => void) => React.ReactNode;
   /** Calculated columns (new UI, DomDataGrid only): marked ƒx in their headers, with why one doesn't work. */
   calcColumn?: (column: string) => { broken: string | null } | null;
   openURL: OpenURLFn;

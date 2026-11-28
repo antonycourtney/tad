@@ -41,7 +41,7 @@ const MATCH_OPS: Record<string, string> = {
 };
 
 /** The sidebar's shelves, by their labels. */
-export type ShelfName = "Rows" | "Sort";
+export type ShelfName = "Rows" | "Columns" | "Values" | "Sort";
 
 export class NewUIControls implements ViewControls {
   constructor(readonly page: Page) {}

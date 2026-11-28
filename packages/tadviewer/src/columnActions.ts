@@ -140,6 +140,60 @@ export const setPivots = (pivots: string[], stateRef: StateRef<AppState>): void 
   pivotToast(stateRef, change, null, 1);
 };
 
+/** Put `cs` in the pivot as `role` (rows, columns, values), or take them out (null). */
+export const setPivotRole = (
+  cs: string[],
+  role: edits.PivotRole | null,
+  stateRef: StateRef<AppState>
+): void => {
+  const { vp, columns, schema } = current(stateRef);
+  const change = edits.setPivotRole(vp, columns, schema, cs, role);
+  update(stateRef, vpUpdate(() => change.vp));
+  const what =
+    role === null
+      ? `Took ${nCols(cs.length)} out of the pivot`
+      : (role === "rows" ? "Pivoted the rows by " : role === "cols" ? "Made columns from " : "Added to values: ") +
+        nCols(cs.length);
+  pivotToast(stateRef, change, what, cs.length);
+};
+
+/** Add the number columns of `cs` to the values (at the end), or take `cs` out of them. */
+export const setValues = (cs: string[], on: boolean, stateRef: StateRef<AppState>): void => {
+  const { vp, columns, schema } = current(stateRef);
+  const nums = cs.filter((c) => {
+    const k = schema.columnType(c).kind;
+    return k === "integer" || k === "real";
+  });
+  const list = on ? [...vp.values, ...nums.filter((c) => !vp.values.includes(c))] : vp.values.filter((c) => !cs.includes(c));
+  const change = edits.setShelf(vp, columns, schema, "values", list);
+  update(stateRef, vpUpdate(() => change.vp));
+  const n = on ? nums.length : cs.length;
+  pivotToast(stateRef, change, `${on ? "Added" : "Took"} ${nCols(n)} ${on ? "to" : "out of"} values`, n);
+};
+
+/** A row's Pivot box: off → Rows → Columns → off, for the columns it's for. */
+export const cyclePivotRole = (c: string, cs: string[], stateRef: StateRef<AppState>): void => {
+  const { vp } = current(stateRef);
+  setPivotRole(cs, edits.nextPivotRole(edits.pivotRole(vp, c)), stateRef);
+};
+
+/** A pivot shelf's columns, as a drag leaves them. */
+export const setShelf = (shelf: edits.PivotShelf, list: string[], stateRef: StateRef<AppState>): void => {
+  const { vp, columns, schema } = current(stateRef);
+  const change = edits.setShelf(vp, columns, schema, shelf, list);
+  update(stateRef, vpUpdate(() => change.vp));
+  pivotToast(stateRef, change, null, 1);
+};
+
+/** The column pivot's header options. */
+export const setColPivotOptions = (
+  patch: Partial<ViewParams["colPivotOptions"]>,
+  stateRef: StateRef<AppState>
+): void => {
+  const { vp } = current(stateRef);
+  commit(stateRef, edits.setColPivotOptions(vp, patch));
+};
+
 // --- Sort ---
 
 export const setSortDir = (

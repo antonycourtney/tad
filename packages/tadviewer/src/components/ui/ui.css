@@ -3168,3 +3168,128 @@ body.tui-col-resize * {
   background: #4a2523;
   color: #ff8a80 !important;
 }
+
+/* --- a column pivot (phase 4) --- */
+
+/* The header options popover ("Column headers"), as in the mock-up. */
+.tui-pop.tui-cphpop {
+  width: 300px;
+}
+
+.tui-cph .tui-poph-note.tui-cph-sub {
+  margin-left: 0;
+  font-size: 11px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tui-cph .tui-poph .tui-iconbtn {
+  margin-left: auto;
+}
+
+.tui-cph .tui-frow {
+  padding: 5px 6px;
+  min-height: 24px;
+}
+
+.tui-cph .tui-frow-top {
+  align-items: flex-start;
+}
+
+.tui-cph .tui-frow-top > .tui-frow-label {
+  padding-top: 3px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tui-cph .tui-cph-wrap {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 196px;
+}
+
+.tui-cph .tui-cph-note {
+  padding: 0 6px 4px;
+  text-align: right;
+}
+
+.tui-psep {
+  border-top: 1px solid var(--tad-grid-line);
+  margin: 4px 0;
+}
+
+.tui-plbl {
+  padding: 4px 6px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tad-grid-text-dim);
+}
+
+.tui-nin {
+  width: 150px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 1px solid var(--tui-border-hover);
+  border-radius: 5px;
+  padding: 0 7px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--tad-grid-text);
+  background: var(--tui-surface);
+}
+
+.tui-nin:focus {
+  outline: 2px solid var(--tui-accent);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+
+.tui-nin::placeholder {
+  color: var(--tui-faint);
+}
+
+/* Under the shelves: too many keys to spread. */
+.tui-cpnote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  padding-left: 62px;
+  color: var(--tad-grid-text-dim);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+/* A value chip's aggregation button. */
+.tui-aggb {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 18px;
+  padding: 0 2px 0 5px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--tui-subtle-bg);
+  color: var(--tad-grid-text);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tui-aggb:hover,
+.tui-aggb[data-state="open"] {
+  background: var(--tui-hover-strong);
+  color: var(--tad-grid-text);
+}
+
+.tui-menu.tui-aggmenu {
+  width: 132px;
+  min-width: 0;
+}
+
+.tui-cph .tui-poph-title {
+  flex: none;
+}

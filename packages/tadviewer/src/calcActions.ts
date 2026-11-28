@@ -6,7 +6,8 @@
 import { mutableGet, StateRef, update } from "oneref";
 import { AppState } from "./AppState";
 import { recheckCalcColumns, showToast, undoView, vpUpdate } from "./actions";
-import { dependents, orderCalcs } from "./calcColumns";
+import { calcBaseQuery, CalcTemplate, dependents, numberStats, orderCalcs, templatesFor, uniqueName } from "./calcColumns";
+import { templateFormat } from "./components/ui/NewColumnMenu";
 import * as edits from "./columnEdits";
 import { ViewParams } from "./ViewParams";
 import { FxState, ViewState, withFx } from "./ViewState";
@@ -137,4 +138,58 @@ export const deleteCalcColumn = (cid: string, stateRef: StateRef<AppState>): voi
       { actionLabel: "Undo", onAction: () => undoView(stateRef) }
     );
   }
+};
+
+/**
+ * Too many keys to spread (the cap notice's fixes): pivot the columns by a
+ * coarser column made from `c` instead, as the mock-up's swapColPivot: its
+ * month or quarter, for a date, or ranges, for a number (`which`). An
+ * existing calculated column with the same SQL is used, if there is one.
+ */
+export const swapColPivot = async (
+  c: string,
+  which: "Month" | "Quarter" | "Ranges",
+  stateRef: StateRef<AppState>
+): Promise<void> => {
+  const vs = mutableGet(stateRef).viewState;
+  if (vs == null || vs.tableQuery == null) {
+    return;
+  }
+  const kind = vs.baseSchema.columnType(c).kind;
+  const base = calcBaseQuery(vs.tableQuery, vs.viewParams.calcColumns, vs.calcErrors);
+  let stats = null;
+  if (which === "Ranges") {
+    try {
+      stats = await numberStats(vs.dbc, base, c);
+    } catch (e) {
+      console.error("swapColPivot: ", e);
+      return;
+    }
+  }
+  const t = templatesFor(c, kind, vs.baseSchema.columns, stats, false)
+    .flatMap((x) => (x.kind === "template" ? [x.t] : []))
+    .find((x: CalcTemplate) => x.label.startsWith(which));
+  if (t === undefined) {
+    return;
+  }
+  const norm = (s: string) => s.replace(/\s+/g, "");
+  const vp = vs.viewParams;
+  const existing = vp.calcColumns.find((x) => norm(x.sql) === norm(t.sql) && !(x.id in vs.calcErrors));
+  let next = vp;
+  let name: string;
+  if (existing !== undefined) {
+    name = existing.id;
+  } else {
+    const d = await vs.dbc.describeExpr(base, t.sql);
+    if (d.error !== undefined) {
+      showToast(`Couldn’t make ${t.name}: ${d.error}`, stateRef);
+      return;
+    }
+    name = uniqueName(t.name, vs.baseSchema.columns);
+    next = edits.addCalcColumn(vp, vs.baseSchema.columns, { id: name, sql: t.sql, type: d.sqlType }, c, templateFormat(t));
+  }
+  const prev = next;
+  next = next.set("colPivot", next.colPivot.map((x) => (x === c ? name : x))) as ViewParams;
+  const change = edits.applyPivotRule(prev, next, [...vs.baseSchema.columns, name]);
+  update(stateRef, (s) => (s.viewState?.viewParams !== vp ? s : vpUpdate(() => change.vp)(s)));
 };

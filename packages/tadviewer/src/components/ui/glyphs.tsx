@@ -45,6 +45,21 @@ export const PivotGlyph = ({ size = 14, stroke = 1.5 }) => (
   </Glyph>
 );
 
+/** The Columns shelf's: a column for each value. */
+export const ColPivotGlyph = ({ size = 14, stroke = 1.5 }) => (
+  <Glyph size={size} stroke={stroke}>
+    <rect x="2.5" y="2.5" width="11" height="11" rx="1.5" />
+    <path d="M2.5 6h11M6.17 6v7.5M9.83 6v7.5" />
+  </Glyph>
+);
+
+/** The Values shelf's: the values spread over the new columns. */
+export const ValuesGlyph = ({ size = 14, stroke = 1.5 }) => (
+  <Glyph size={size} stroke={stroke}>
+    <path d="M12 3.5H4.5l4 4.5-4 4.5H12" />
+  </Glyph>
+);
+
 export const FilterGlyph = ({ size = 14, stroke = 1.5 }) => (
   <Glyph size={size} stroke={stroke}>
     <path d="M2.5 3.5h11l-4.25 5.25v3.75l-2.5 1.25v-5z" />
@@ -56,6 +71,12 @@ export const FilledFilterGlyph = ({ size = 11 }) => (
   <svg width={size} height={size} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
     <path d="M2 3h12l-4.5 5.5v4.25L6.5 14V8.5z" />
   </svg>
+);
+
+export const ArrowRightGlyph = ({ size = 13, stroke = 1.5 }) => (
+  <Glyph size={size} stroke={stroke}>
+    <path d="M3 8h10M9.5 4.5 13 8l-3.5 3.5" />
+  </Glyph>
 );
 
 export const ChevronDownGlyph = ({ size = 14, stroke = 1.7 }) => (
