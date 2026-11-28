@@ -161,14 +161,50 @@ Rebuilds `packages/tad-app/csv/movie-grossByCountryDirector.tad`.
   - how much of a view's state is visible without opening anything;
   - whether settings that differ from the defaults stand out.
 
+### 8. Iowa liquor sales: the questions courses ask
+
+- **Who:** a student working through the questions that courses and tutorials set on this dataset, in one sitting, changing the view from one question to the next.
+- **Data:** "Iowa Liquor Sales, January 2012 – Current", from the Iowa Department of Revenue on data.iowa.gov (dataset 1051; it moved off Socrata in 2025).
+  - About 35 million rows, one per invoice line, from 2012 to now. The CSV download is several GB.
+  - BigQuery's public `iowa_liquor_sales.sales` is an older copy.
+  - Tutorials use the classic column names: Date, Store Number, Store Name, City, Zip Code, County, Category Name, Vendor Name, Item Description, Bottle Volume (ml), State Bottle Cost, State Bottle Retail, Bottles Sold, Sale (Dollars), Volume Sold (Liters) and more (24 in all). The current download uses snake_case names (`sales_dollars`, `county_name`, …).
+- **Where the questions come from:**
+  - General Assembly's Data Science Immersive, project 3: sales by county and by store;
+  - Google's BigQuery DataFrames codelab: ZIP codes, and categories by volume;
+  - Iowa State's DS 202 homework: stores, categories, and sales by month;
+  - BigQuery ML's contribution-analysis tutorial: which vendors drove a change between years;
+  - the ialiquor R package's vignette: the top county each year, and profit by type.
+- **Finished views, one after another:**
+  1. **Where are sales highest?** Rows: County. Columns: Sale (Dollars) as whole dollars, and the number of distinct stores (Store Number, by Uniq). Sorted by sales, highest first.
+  2. **Which categories sell most?** The same, but by Category Name, and with Volume Sold (Liters) too.
+  3. **When do people buy?** Rows: year. Columns: month. Each cell is the total sales, coloured, so that the December and June peaks stand out.
+  4. **Which vendors are growing?** Rows: Vendor Name. Columns: year. Sorted by the latest year.
+  5. **What does a liter cost, in each category?** Rows: Category Name. A new column, price per liter = sum(Sale) / sum(Liters), sorted highest first.
+- **Operations:**
+  1. Show only Sale (Dollars) and Store Number. Pivot by County. Aggregate Store Number by Uniq. Sort by sales, descending. Show sales with no decimals.
+  2. Swap County for Category Name in the pivot, and show Volume Sold (Liters).
+  3. New columns: the year and the month of Date. *(Proposed.)* Pivot rows by year and columns by month. Show only sales, and colour it. Stop sorting by sales, so the years stay in order.
+  4. Change the pivot to Vendor Name in the rows and the year in the columns. Sort by the latest year's column.
+  5. New column: price per liter, a ratio of sums. *(Proposed.)* Pivot by Category Name, and sort by price per liter.
+- **Tests:**
+  - Moving from one question to the next by changing the view rather than starting again: swapping one pivot column for another, and moving a column from Rows to Columns.
+  - Count distinct.
+  - A very large file. Every change is a query over 35 million rows, so a step that passes through an intermediate state costs seconds.
+  - Data that needs care.
+    - Research for this journey found that the current download repeats every August and September 2025 row; in view 3 that would show as a false peak.
+    - Category names vary ("WHISKIES" and the like).
+
 ## Walkthroughs
 
-Three designs are walked here:
+Four designs are walked here:
 - **A**, today's release, with the Blueprint sidebar;
 - **B**, the new UI as built (behind the switch);
-- **C**, the mock-up's sidebar redesign ("select, then act": a settings panel under the column list that shows whatever is selected).
+- **C**, the mock-up's sidebar redesign ("select, then act": a settings panel under the column list that shows whatever is selected);
+- **D**, the mock-up's "Direct" design, built from the review of C (see "The Direct design" below).
 
 The many-columns study is B plus multi-select: any control on a selected row applies to every selected row.
+
+Where a journey needs a proposed feature, B and D use the proposal's mechanism for it, such as the header menu's "New column ›" and its colours. B and D differ only in the sidebar.
 
 ### Journey 1
 
@@ -216,6 +252,8 @@ The many-columns study is B plus multi-select: any control on a selected row app
 - Without dragging, step 4 becomes "click country, Pivot: Rows; click director_name, Pivot: Rows". That's 4 actions and 4 more moves.
 - With the keys (⌘A H, click, ⌘-click, H, …) C is about as short as B, but every key is a hidden step.
 
+**D. Direct:** the same steps as B, so 12 actions and 2 moves. D keeps B's layout controls. Pivoting hides a column in D, but here step 1 has hidden every column already.
+
 ### Journey 3
 
 Colours aren't in B yet. Here B uses the proposal's header menu for them: ▾, then Colors, then a palette.
@@ -251,26 +289,119 @@ Colours aren't in B yet. Here B uses the proposal's header menu for them: ▾, t
 | 5 | Click body_mass_g; Colors: On | 2 | List, then panel |
 | | **Total** | **16** | **about 11 moves; the panel changes 4 times** |
 
+**D. Direct**
+
+| # | Step | Actions | Where |
+|---|---|---|---|
+| 1 | Tick Pivot on species, then sex (pivoting hides them) | 2 | Column list |
+| 2 | Untick Show on island and year | 2 | Column list |
+| 3 | Click bill_length_mm, Shift-click body_mass_g; Aggregate: Avg in the card | 4 | Column list, and the card under the row |
+| 4 | Click bill_length_mm, Shift-click bill_depth_mm; Format: Custom; − (from 2 decimals to 1) | 4 | Column list, card |
+| 5 | Click body_mass_g; Colors: On | 2 | Column list, card |
+| | **Total** | **14** | **no moves, no mode changes** |
+
+The card opens under the row that was clicked, so attention never leaves the list.
+
 ### Journey 7
 
-| | B | C |
+| | B | C | D |
+|---|---|---|---|
+| Pivot, sort, filter | Visible on the shelves and in the filter bar | The same | The same |
+| Hidden columns | Dimmed rows; scroll the list | The same, plus a "hidden" tag | Unticked Show boxes. A pivoted column shows its Pivot mark and isn't dimmed |
+| Own aggregations | Switch to Aggregation and look for blue | A tag on the row | A tag on the row |
+| Own formats | Switch to Format and look for dots | A tag on the row | A tag on the row |
+| **Mode changes** | **2** | **0** | **0** |
+| Remove the budget filter | × on its chip: 1 action | The same | The same |
+
+### What common operations cost in B and D
+
+| Operation | B | D |
 |---|---|---|
-| Pivot, sort, filter | Visible on the shelves and in the filter bar | The same |
-| Hidden columns | Dimmed rows; scroll the list | The same, plus a "hidden" tag |
-| Own aggregations | Switch to Aggregation and look for blue | A tag on the row |
-| Own formats | Switch to Format and look for dots | A tag on the row |
-| **Mode changes** | **2** | **0** |
-| Remove the budget filter | × on its chip: 1 action | The same |
+| Show or hide a column | 1, its Show box | 1 |
+| Show only k columns | 1 + k: the All box, then k boxes | 1 + k |
+| Pivot rows by a column | 1, plus 1 to hide it if it's shown | 1; it hides itself |
+| Pivot columns by a column | 1, a drag to the Columns shelf | 1 by drag, or 2 on its Pivot box |
+| Sort descending | 2 | 2 |
+| One column's aggregation | 3: switch to Aggregation, then the menu. 2 for each further column while in that mode | 3: click its name, then the menu |
+| The aggregation of k adjacent columns | 1 + 2k | 4: click, Shift-click, menu |
+| One column's decimal places | 5: switch to Format, open, Custom, −, close | 3: name, Custom, − |
+| A percentage *(proposed)* | 4: switch, open, Percent, close | 2: name, Percent |
+| Colour a column | 2: header ▾, then a palette | 2: the same, or name, Colors On |
+| A new column from a template | 4 or 5: header ▾, New column, the template, (another column), Add | The same |
+| A filter condition | 3 or 4 | The same |
 
-### The scores so far
+### Journeys 2, 4, 5, 6 and 8 in B and D
 
-| Journey | A | B | Study | C |
-|---|---|---|---|---|
-| 1: layout | 14 actions, 3 moves | **12, 2** | 12, 2 | 15, ~10 |
-| 3: several columns at once | (not walked) | 23, 3 | 19, 3 | **16**, ~11 |
-| 7: reading a view | (not walked) | 2 mode changes | 2 mode changes | **0** |
+**Journey 2, Titanic**
 
-Journeys 2, 4, 5 and 6 need the proposed features. They'll be walked for the next round of designs.
+| Operation | B | D |
+|---|---|---|
+| Hide every column (the All box) | 1 | 1 |
+| Pivot rows by Pclass; drag Sex to Columns | 2 | 2 |
+| Survived and PassengerId as the values | 2 | 2 |
+| Survived by Avg as a percentage; PassengerId by Count | 9: Aggregation, 2 menus; Format, open, Percent, close | 7: name, menu, Percent; name, menu |
+| **Total** | **14**, 3 moves, 2 mode changes | **12**, 2 moves |
+
+**Journey 4, Superstore**
+
+| Operation | B | D |
+|---|---|---|
+| New columns: the year of Order Date; Margin | 9 | 9 |
+| Hide all; show Sales, Profit, Margin; pivot rows by Region, Category, Sub-Category; drag the year to Columns | 8 | 8 |
+| Sales and Profit with no decimals; Margin as a percentage | 9: Format; the Real default (open, Custom, −, −, close); Margin (open, Percent, close) | 7: click Sales, ⌘-click Profit, Custom, −, −; click Margin, Percent |
+| Profit and Margin in a diverging palette | 4: header ▾ and a palette, twice | 3: ⌘-click Profit into Margin's card, Colors On, a diverging palette |
+| **Total** | **30**, ~7 moves, 1 mode change | **27**, ~3 moves |
+
+**Journey 5, NYC taxis**
+
+| Operation | B | D |
+|---|---|---|
+| Two filter conditions | 7 | 7 |
+| New columns: hour, day of the week, tip_pct | 13 | 13 |
+| Hide all; show tip_pct; pivot rows by hour and columns by day | 4 | 4 |
+| tip_pct by Avg, as a percentage, coloured | 9: Aggregation, menu; Format, open, Percent, close; header ▾, palette | 5: name, menu, Percent, Colors On |
+| **Total** | **33**, ~6 moves, 2 mode changes | **29**, ~4 moves |
+
+**Journey 6, CO₂**
+
+| Operation | B | D |
+|---|---|---|
+| Filter: iso_code is not NULL | 3 | 3 |
+| New column: decade | 5 | 5 |
+| Hide all; search for co2_per_capita and show it; pivot rows by country and columns by decade | 5 | 5 |
+| co2_per_capita by Avg, with 1 decimal, coloured | 10: Aggregation, menu; Format, open, Custom, −, close; header ▾, palette | 6: name, menu, Custom, −, Colors On |
+| Sort by the 2020s column, descending | 2 | 2 |
+| **Total** | **25**, ~5 moves, 2 mode changes | **21**, ~4 moves |
+
+**Journey 8, Iowa liquor sales**
+
+| View | Operations | B | D |
+|---|---|---|---|
+| 1 | Hide all; show sales and Store Number; pivot by County; sort by sales, descending | 6 | 6 |
+| | Store Number by Uniq; sales with no decimals | 9: Aggregation, menu; Format, open, Custom, −, −, close | 7: name, menu; name, Custom, −, − |
+| 2 | County out of the pivot, Category Name in; show liters | 3 | 3 |
+| 3 | New columns year and month; pivot rows by year and columns by month; hide liters and Store Number; colour sales; remove the sort | 17: B must also hide the year, which pivoting leaves shown | 16 |
+| 4 | Month out of the pivot, and hidden again; year from Rows to Columns; Vendor Name into Rows; sort by the latest year | 6 | 6 |
+| 5 | New column: price per liter; vendor and year out of the pivot, and the year hidden again; Category Name in; hide sales; sort by price per liter | 12 | 12 |
+| | **Total** | **53**, ~10 moves, 2 mode changes | **50**, ~8 moves |
+
+### Scores
+
+Each cell gives actions · moves · mode changes.
+
+| Journey | A | B | Study | C | D |
+|---|---|---|---|---|---|
+| 1, movies | 14 · 3 · 0 | **12 · 2 · 0** | 12 · 2 · 0 | 15 · ~10 · 3 | **12 · 2 · 0** |
+| 1b, with filters | | 23 · 3 · 0 | | | 23 · 3 · 0 |
+| 2, Titanic | | 14 · 3 · 2 | | | **12 · 2 · 0** |
+| 3, penguins | | 23 · 3 · 2 | 19 · 3 · 2 | 16 · ~11 · 4 | **14 · 0 · 0** |
+| 4, Superstore | | 30 · ~7 · 1 | | | **27 · ~3 · 0** |
+| 5, NYC taxis | | 33 · ~6 · 2 | | | **29 · ~4 · 0** |
+| 6, CO₂ | | 25 · ~5 · 2 | | | **21 · ~4 · 0** |
+| 7, reading a view | | 2 mode changes | 2 | **0** | **0** |
+| 8, Iowa | | 53 · ~10 · 2 | | | **50 · ~8 · 0** |
+
+C's mode changes are the times its panel changed what it showed. The counts come from walking through the code and the mock-ups, not from watching users.
 
 ## Review of the two sidebars
 
@@ -322,7 +453,7 @@ Excel's PivotTable field list, Tableau and Google Sheets' pivot editor all split
 
 None of them uses a separate inspector for a field's settings.
 
-## What the journeys suggest
+## What the journeys suggested (round 1)
 
 Hypotheses for the next design, to be walked through every journey before anything is built:
 
@@ -338,6 +469,43 @@ Hypotheses for the next design, to be walked through every journey before anythi
 4. **Pivoting hides the column,** and un-pivoting shows it again. This removes a step that journeys 1 and 3 repeat for every pivot.
 5. **Type defaults:** reached from a column's popover ("Use for all Real columns"), or kept as a short list of their own. This is an open question.
 
+## The Direct design (round 2)
+
+This design follows the hypotheses above. It's in the mock-up as the "Direct" boards.
+
+- **The list keeps B's Show, Pivot and Sort boxes,** and the shelves above them. A box on a selected row applies to every selected row.
+- **The Pivot box cycles:** Rows, then Columns, then off. Its mark shows which, and the level.
+- **Pivoting hides the column,** since the tree shows it already.
+  - A toast says so, with "Show it too".
+  - Taking the column out of the pivot shows it again. A column that was hidden before it was pivoted stays hidden.
+- **A column's settings open as a card under its row,** from a click on its name or its chevron.
+  - The card has the redesign's rows (Aggregate, Format, Colors, Palette, Low → high), with Mixed, blue for the column's own settings, and ↺.
+  - ⌘-click and Shift-click add columns, and the card then sets them all.
+  - The card's footer says where the other settings come from. It leads to that type default, and from there back to the column.
+  - The header menu's "Format…" and a click on a shelf chip open the same card.
+- **No Layout / Aggregation / Format switch.** Each row shows tags for its own aggregation, format and colours.
+- **Options** (histograms, totals) are back at the bottom, where B has them.
+
+What the walkthroughs show:
+- **Layout costs the same as in B** (journeys 1 and 1b).
+- **Display settings cost less everywhere.** Each journey with them takes 2 to 9 fewer actions, and no journey has a mode change.
+- **Moves fall most where several settings change together.** In journey 3 they go from 3 to 0, and in journey 4 from about 7 to about 3. The card opens where the user is already looking.
+- **Journey 8 gains least** (50 actions against 53). It's mostly pivots and new columns, which D does the same way B does.
+
+What D costs, and open questions:
+1. **Finding the card.**
+   - B's Aggregation and Format are labelled switches, in plain sight. D's settings appear only when a column's name is clicked, and the only cue is a small chevron.
+   - A newcomer (journey 2) may not think to click there. This is worth testing; a first-run hint or the chevron's tooltip may be enough.
+2. **Showing a column again when it leaves the pivot.**
+   - That's right when pivoting hid a column the user had shown.
+   - In journey 8, though, it brings back the year and month columns twice, and they have to be hidden again. Both designs pay this: B because it never hid them.
+   - The alternative is to leave the column hidden, and let its Show box bring it back.
+3. **The Pivot box passes through Rows on its way to Columns.**
+   - On a 35-million-row file (journey 8), that intermediate pivot is a query of its own.
+   - Queries could wait for a pause, as the filter bar's do (300 ms), or Option-click could go straight to Columns. Dragging to the Columns shelf avoids the problem.
+4. **A toast after every pivot would grow tiresome.** It could stop once a user has seen it a few times.
+5. **The card pushes the rows below it down.** That's the price of keeping the grid uncovered while formats and colours change. In a long list, the card may need to be scrolled into view.
+
 ## Gaps the journeys expose
 
 These are features the journeys need, whatever the design:
@@ -347,3 +515,5 @@ These are features the journeys need, whatever the design:
 - **Sorting rows by a pivoted column,** for example countries by their 2020s value (journey 6).
 - **A count per cell under a column pivot** (journey 2).
 - **One colour scale across a column's pivoted copies,** so that the 8 decades are comparable (journey 6).
+- **Comparing pivoted columns.** A vendor's growth from one year to the next (journey 8) is a change between two of a column's pivoted copies, not a formula over one row.
+- **Spotting repeated rows.** Journey 8's data repeats two months, and nothing in a pivot would show it.
