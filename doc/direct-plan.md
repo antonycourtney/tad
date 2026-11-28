@@ -297,10 +297,13 @@ This is Step 8 of `doc/ui-todo.md`. It waits for your decision.
 ## Decisions needed
 
 1. **The formula editor:** CodeMirror 6 with its SQL mode, or a small editor using the mock-up's tokenizer. Recommendation: CodeMirror. It handles undo, selection, IME and accessibility.
-2. **Safety for SQL in shared files:** an allow-list of functions (recommended; safer, but needs upkeep) or a deny-list. And whether opening a file someone else saved should first show its expressions.
+2. **Safety for SQL in shared files:** an allow-list of functions (recommended; safer, but needs upkeep) or a deny-list. And whether opening a file should first show its expressions.
+   - Recommendation: don't ask. The allow-list is the protection, and a rejected column opens disabled with a message. A question on every shared file would soon be clicked through without being read, and Tad can't tell who saved a file anyway.
 3. **The cap on column-pivot keys:** 24 as in the mock-up, or higher. And what "more" does.
+   - Recommendation: 24 to start with, and a "Show all 57" in the notice, up to a hard limit of about 200. Every journey fits under 24; the most is Iowa's years, about 15.
 4. **Types of calculated columns:** describe them again on every open (recommended), or trust the saved type.
 5. **Undo:** a full ⌘Z history (recommended), or Undo only in toasts.
 6. **Exporting a view with a column pivot:** as shown, or the flat rows.
+   - Recommendation: the flat rows, as now. Export Filtered writes the filtered table and ignores row pivots too (`baseQuery.filter(viewParams.filterExp)`, `tad-app/src/electronRenderMain.tsx:209`). Add calculated columns to it. Exporting what's shown, with row and column pivots, would be a feature of its own.
 7. **The order of phases 3 and 4.** Calculated columns come first here, because most journeys make the column (year, quarter, decade) that they then pivot by.
 8. **When the new UI becomes the default** (phase 7).
