@@ -150,3 +150,23 @@ export const DashGlyph = ({ size = 10, stroke = 2.6 }) => (
     <path d="M4 8h8" />
   </Glyph>
 );
+
+/** New column: a column with a plus beside it. */
+export const NewColumnGlyph = ({ size = 14, stroke = 1.5 }) => (
+  <Glyph size={size} stroke={stroke}>
+    <rect x="2.5" y="2.5" width="6" height="11" rx="1" />
+    <path d="M12 5.5v5M9.5 8h5" />
+  </Glyph>
+);
+
+export const TrashGlyph = ({ size = 14, stroke = 1.5 }) => (
+  <Glyph size={size} stroke={stroke}>
+    <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" />
+  </Glyph>
+);
+
+export const PlusGlyph = ({ size = 16, stroke = 1.5 }) => (
+  <Glyph size={size} stroke={stroke}>
+    <path d="M8 3.5v9M3.5 8h9" />
+  </Glyph>
+);

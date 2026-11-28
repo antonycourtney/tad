@@ -24,6 +24,7 @@ import { ViewSidebar } from "./ui/ViewSidebar";
 import { ActivityBar as NewActivityBar } from "./ui/ActivityBar";
 import { DataSourcePanel } from "./ui/DataSourcePanel";
 import { Toast } from "./ui/Toast";
+import { FormulaBar } from "./ui/FormulaBar";
 import {
   ExportDialog,
   ExportProgressDialog as NewExportProgressDialog,
@@ -50,6 +51,7 @@ import { SimpleClipboard } from "./SimpleClipboard";
 import { CellClickData } from "./CellClickData";
 import { createDragDropManager } from "dnd-core";
 import { SelectionChangeData } from "./SelectionChangeData";
+import { listedView } from "../ViewState";
 /**
  * top level application pane
  */
@@ -466,7 +468,7 @@ export const AppPane: React.FunctionComponent<AppPaneProps> = ({
     viewState.dataView !== null
   ) {
     pivotSidebar = newUI ? (
-      <ViewSidebar expanded={pivotPropsExpanded} viewState={viewState} stateRef={stateRef} />
+      <ViewSidebar expanded={pivotPropsExpanded} viewState={listedView(viewState)} stateRef={stateRef} />
     ) : (
       <PivotSidebar
         expanded={pivotPropsExpanded}
@@ -485,6 +487,7 @@ export const AppPane: React.FunctionComponent<AppPaneProps> = ({
     centerPane = (
       <div className={"center-app-pane" + (newUI ? " tui-center" : "")}>
         {loadingModal}
+        {newUI ? <FormulaBar viewState={viewState} stateRef={stateRef} /> : null}
         <GridPane
           appState={appState}
           viewState={appState.viewState}

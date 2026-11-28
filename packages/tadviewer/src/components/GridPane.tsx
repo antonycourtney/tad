@@ -5,7 +5,8 @@ import { useRef } from "react";
 import * as reltab from "reltab";
 import { AppState } from "../AppState";
 import { DataRow } from "../PagedDataView";
-import { ViewState } from "../ViewState";
+import { shownParams, shownSchema, ViewState } from "../ViewState";
+import { FX_ID } from "../calcColumns";
 import * as actions from "../actions";
 import * as columnActions from "../columnActions";
 import * as colSel from "../columnSelection";
@@ -84,20 +85,21 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
   const lt = viewState.loadingTimer;
   const showLoadingModal = lt.running && lt.elapsed > 500;
 
-  const { dataView, viewParams } = viewState;
-  const { showColumnHistograms } = viewState.viewParams;
+  // The view as the grid shows it: with the formula bar's preview column.
+  const { dataView } = viewState;
+  const viewParams = shownParams(viewState);
+  const baseSchema = shownSchema(viewState);
+  const { showColumnHistograms } = viewParams;
   const histoMap = viewState.queryView?.histoMap;
 
   const getColumnFormatter = React.useCallback(
-    (schema: reltab.Schema, cid: string) =>
-      viewState.viewParams.getColumnFormatter(schema, cid),
-    [viewState.viewParams]
+    (schema: reltab.Schema, cid: string) => viewParams.getColumnFormatter(schema, cid),
+    [viewParams]
   );
 
   const getColumnCssClassName = React.useCallback(
-    (schema: reltab.Schema, cid: string) =>
-      viewState.viewParams.getColumnClassName(schema, cid),
-    [viewState.viewParams]
+    (schema: reltab.Schema, cid: string) => viewParams.getColumnClassName(schema, cid),
+    [viewParams]
   );
 
   let pivotColumnDisplayName = "";
@@ -237,18 +239,35 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
   );
 
   const filtered = React.useMemo(
-    () =>
-      newUI ? filteredColumns(viewParams.filterExp, viewState.baseSchema) : undefined,
-    [viewParams.filterExp, viewState.baseSchema]
+    () => (newUI ? filteredColumns(viewParams.filterExp, baseSchema) : undefined),
+    [viewParams.filterExp, baseSchema]
   );
+
+  // Calculated columns (new UI), and the formula bar's preview:
+  const fxPreview = viewState.fxPreview;
+  const previewColumn = React.useMemo(
+    () =>
+      newUI && fxPreview !== null
+        ? { id: fxPreview.id, label: fxPreview.schema.displayName(fxPreview.id), menu: fxPreview.id !== FX_ID }
+        : undefined,
+    [fxPreview]
+  );
+  const calcErrors = viewState.calcErrors;
+  const calcColumn = React.useMemo(() => {
+    if (!newUI) {
+      return undefined;
+    }
+    const ids = new Set(viewParams.calcColumns.map((c) => c.id));
+    return (cid: string) => (ids.has(cid) && cid !== FX_ID ? { broken: calcErrors[cid] ?? null } : null);
+  }, [viewParams.calcColumns, calcErrors]);
 
   // The new UI shows each pivot row's count of rows (as the mock-up does),
   // from the record count column, while that sums:
   const pivotCountColumn =
     newUI &&
     isPivoted &&
-    viewState.baseSchema.columns.includes(REC_COLUMN) &&
-    viewParams.getAggFn(viewState.baseSchema, REC_COLUMN) === "sum"
+    baseSchema.columns.includes(REC_COLUMN) &&
+    viewParams.getAggFn(baseSchema, REC_COLUMN) === "sum"
       ? REC_COLUMN
       : undefined;
 
@@ -285,7 +304,7 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     if (!newUI) {
       return undefined;
     }
-    const schema = viewState.baseSchema;
+    const schema = baseSchema;
     const nPivots = viewParams.vpivots.length;
     const cache = new Map<string, ColumnColoring | null>();
     return (cid: string): ColumnColoring | null => {
@@ -303,7 +322,7 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
       }
       return cache.get(cid)!;
     };
-  }, [viewParams, viewState.baseSchema, levelStats]);
+  }, [viewParams, baseSchema, levelStats]);
 
   const dataGridProps: DataGridProps = {
     dataView,
@@ -327,6 +346,8 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     selectedColumns,
     onSelectColumn: newUI ? onSelectColumn : undefined,
     columnColoring: columnColoringFor,
+    previewColumn,
+    calcColumn,
     sortKey,
     filteredColumns: filtered,
     pivotCountColumn,

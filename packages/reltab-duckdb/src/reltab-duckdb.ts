@@ -20,7 +20,11 @@ import {
   DataSourceProvider,
   DbDataSource,
   DbDriver,
+  checkParsedExpr,
+  refusedFunction,
+  DUCKDB_ALLOWED_FUNCTIONS,
   DuckDBDialect,
+  exprCheckSql,
   NumericSummaryStats,
   registerProvider,
   Row,
@@ -246,6 +250,42 @@ export class DuckDBDriver implements DbDriver {
 
   async getDisplayName(): Promise<string> {
     return this.displayName;
+  }
+
+  /**
+   * Whether a calculated column's SQL is one expression over the table's
+   * columns that uses only allowed functions (reltab's sqlExprCheck.ts),
+   * from DuckDB's parse of it. Nothing is run.
+   */
+  async checkSqlExpr(sql: string): Promise<string | null> {
+    if (sql.includes("\0")) {
+      return "The expression has a NUL character";
+    }
+    const literal = "'" + exprCheckSql(sql).replace(/'/g, "''") + "'";
+    const rows = await this.runSqlQuery(`SELECT json_serialize_sql(${literal}) AS "parsed"`);
+    const why = checkParsedExpr(String(rows[0]?.["parsed"] ?? ""), DUCKDB_ALLOWED_FUNCTIONS);
+    const fn = why !== null ? refusedFunction(why) : null;
+    if (fn === null) {
+      return why;
+    }
+    // Say why, as the mock-up does: there's no such function, or it's one
+    // that works across rows.
+    const name = "'" + fn.toLowerCase().replace(/'/g, "''") + "'";
+    const kinds = await this.runSqlQuery(
+      `SELECT DISTINCT function_type AS "kind" FROM duckdb_functions() WHERE function_name = ${name}`
+    );
+    const kind = kinds.map((r) => String(r["kind"]));
+    if (kind.length === 0) {
+      return `There’s no function called “${fn}”.`;
+    }
+    if (kind.includes("aggregate")) {
+      const what = fn.toLowerCase() === "count" ? "counts" : "totals";
+      return `${fn}() combines many rows into one, but a calculated column has a value for each row. To see ${what} by group, pivot the rows.`;
+    }
+    if (kind.includes("window")) {
+      return `${fn}() looks across rows, which calculated columns can’t do yet.`;
+    }
+    return why;
   }
 
   async getTableSchema(tableName: string): Promise<Schema> {

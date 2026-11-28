@@ -2763,3 +2763,408 @@ body.tui-col-resize * {
   font-size: 11px;
   color: var(--tad-grid-text-dim);
 }
+
+/* --- the formula bar (FormulaBar.tsx), as in the mock-up --- */
+
+.tad-ui {
+  --tui-ok: #1a7f37;
+  --tui-danger: #b42318;
+  --tui-danger-ring: rgba(217, 45, 32, 0.14);
+  --tui-fx-bar-bg: #fcfcfb;
+  --tui-fx-kw: #7c3aed;
+  --tui-fx-str: #0f7b3f;
+  --tui-fx-num: #b45309;
+}
+
+.bp4-dark .tad-ui,
+.tad-ui.tui-dark {
+  --tui-ok: #5bd17d;
+  --tui-danger: #ff8a80;
+  --tui-danger-ring: rgba(255, 138, 128, 0.18);
+  --tui-fx-bar-bg: #262422;
+  --tui-fx-kw: #c4a5ff;
+  --tui-fx-str: #7ee2a0;
+  --tui-fx-num: #f6b26b;
+}
+
+.tui-fxbar {
+  flex: none;
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px 7px;
+  background: var(--tui-fx-bar-bg);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.tui-fxrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tui-fxmark {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: var(--tui-pale);
+  color: var(--tui-mark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.tui-fxin {
+  height: 28px;
+  box-sizing: border-box;
+  border: 1px solid var(--tui-border);
+  border-radius: 6px;
+  background: var(--tui-surface);
+  padding: 0 8px;
+  font-size: 12px;
+  min-width: 0;
+}
+
+.tui-fxin:focus,
+.tui-fxexpr .cm-editor.cm-focused {
+  outline: 0;
+  border-color: var(--tui-focus);
+  box-shadow: 0 0 0 2px var(--tui-focus-ring);
+}
+
+.tui-fxin.tui-bad,
+.tui-fxin.tui-bad:focus,
+.tui-fxexpr.tui-bad .cm-editor,
+.tui-fxexpr.tui-bad .cm-editor.cm-focused {
+  border-color: #d92d20;
+  box-shadow: 0 0 0 2px var(--tui-danger-ring);
+}
+
+.tui-fxeq {
+  flex: none;
+  color: var(--tad-grid-text-dim);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.tui-fxexprwrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+}
+
+.tui-fxexpr {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tui-fxexpr .cm-editor {
+  height: 28px;
+  box-sizing: border-box;
+  border: 1px solid var(--tui-border);
+  border-radius: 6px;
+  background: var(--tui-surface);
+  color: var(--tad-grid-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.tui-fxexpr .cm-scroller {
+  font-family: inherit;
+  line-height: 26px;
+  overflow: hidden;
+}
+
+.tui-fxexpr .cm-content {
+  padding: 0 8px;
+  caret-color: var(--tad-grid-text);
+}
+
+.tui-fxexpr .cm-line {
+  padding: 0;
+}
+
+.tui-fxexpr .cm-placeholder {
+  color: var(--tui-faint);
+}
+
+.tui-fxexpr .cm-cursor {
+  border-left-color: var(--tad-grid-text);
+}
+
+.tui-fxexpr .tui-fx-kw {
+  color: var(--tui-fx-kw);
+}
+
+.tui-fxexpr .tui-fx-str {
+  color: var(--tui-fx-str);
+}
+
+.tui-fxexpr .tui-fx-num {
+  color: var(--tui-fx-num);
+}
+
+.tui-fxexpr .tui-fx-comment {
+  color: var(--tad-grid-text-dim);
+  font-style: italic;
+}
+
+.tui-fxtype {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--tui-subtle-bg);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.tui-fxstat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+  padding-left: 34px;
+  color: var(--tad-grid-text-dim);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.tui-fxstat.tui-err {
+  color: var(--tui-danger);
+}
+
+.tui-fxstat-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tui-fxstat code,
+.tui-acdoc code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: var(--tad-grid-text);
+}
+
+.tui-fxstat code {
+  background: var(--tui-subtle-bg);
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+
+.tui-fxfix {
+  flex: none;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--tui-border);
+  border-radius: 5px;
+  background: var(--tui-surface);
+  color: var(--tad-grid-text);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tui-fxfix:hover {
+  border-color: var(--tui-border-hover);
+  background: var(--tui-subtle-bg);
+}
+
+.tui-danger-link,
+.tui-danger-link:hover {
+  color: var(--tui-danger);
+}
+
+/* The suggestions, under the word being typed. */
+.tui-menu.tui-fxac {
+  position: absolute;
+  top: calc(100% + 4px);
+  width: 380px;
+  z-index: 40;
+}
+
+.tui-acrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  flex: none;
+}
+
+.tui-acrow.tui-on {
+  background: var(--tui-accent-hover-bg);
+}
+
+.tui-acname {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.tui-acdet {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--tad-grid-text-dim);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tui-achead {
+  padding: 6px 8px 3px;
+  font-size: 10.5px;
+  color: var(--tad-grid-text-dim);
+  white-space: nowrap;
+}
+
+.tui-acdoc {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  padding: 7px 8px 3px;
+  border-top: 1px solid var(--tui-subtle-bg);
+  font-size: 11.5px;
+  color: var(--tad-grid-text-dim);
+  white-space: normal;
+}
+
+.tui-acdoc code {
+  font-size: 11.5px;
+}
+
+.tui-fnmark {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: 11px;
+  color: var(--tui-accent);
+}
+
+/* "New column ›" (NewColumnMenu.tsx), as in the mock-up */
+
+.tui-menu.tui-newcol {
+  width: 256px;
+}
+
+.tui-menu .tui-mi-chev {
+  margin-left: auto;
+  display: inline-flex;
+  color: var(--tad-grid-text-dim);
+}
+
+.tui-menu .tui-mi .tui-ex {
+  margin-left: auto;
+  padding-left: 10px;
+  color: var(--tad-grid-text-dim);
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+}
+
+.tui-menu .tui-mi.tui-danger,
+.tui-menu .tui-mi.tui-danger .tui-mi-icon {
+  color: var(--tui-danger);
+}
+
+.tui-oprow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 6px 3px 8px;
+  min-height: 28px;
+  box-sizing: border-box;
+}
+
+.tui-opbs {
+  display: flex;
+  gap: 3px;
+}
+
+.tui-menu .tui-opb {
+  width: 28px;
+  height: 22px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 5px;
+  background: var(--tui-surface);
+  cursor: pointer;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  outline: none;
+  user-select: none;
+}
+
+.tui-menu .tui-opb[data-highlighted],
+.tui-menu .tui-opb:hover {
+  background: var(--tui-subtle-bg);
+  border-color: rgba(0, 0, 0, 0.2);
+}
+
+.tui-fxtag {
+  flex: none;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 600;
+  font-size: 11px;
+  color: var(--tui-accent);
+}
+
+/* A calculated column's ƒx button in the column list (edits it), as in the mock-up. */
+.tui-fxb {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  min-width: 20px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 4px;
+  background: var(--tui-accent-hover-bg);
+  color: var(--tui-mark) !important;
+  font-family: Georgia, "Times New Roman", serif !important;
+  font-style: italic;
+  font-weight: 600;
+  font-size: 11px;
+  cursor: pointer;
+  margin-right: 2px;
+}
+
+.tui-fxb:hover {
+  background: var(--tui-pale);
+}
+
+.tui-fxb.tui-bad {
+  background: #fdecec;
+  color: #b42318 !important;
+}
+
+.bp4-dark .tad-ui .tui-fxb.tui-bad,
+.tad-ui.tui-dark .tui-fxb.tui-bad {
+  background: #4a2523;
+  color: #ff8a80 !important;
+}

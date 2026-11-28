@@ -48,6 +48,8 @@ import { ViewState } from "../../ViewState";
 import { aggLabel } from "./aggs";
 import { ColumnCard, DEFAULT_KINDS, isNumKind } from "./ColumnCard";
 import { byName, OrderToggle, useColumnsAZ } from "./ColumnSearch";
+import { canCalc, openCustom } from "./NewColumnMenu";
+import * as calcActions from "../../calcActions";
 import { formatSummary, kindName, Switch } from "./FormatEditor";
 import {
   ChevGlyph,
@@ -57,6 +59,7 @@ import {
   FormatGlyph,
   HideGlyph,
   PivotGlyph,
+  PlusGlyph,
   SortUpGlyph,
   TickGlyph,
 } from "./glyphs";
@@ -181,6 +184,17 @@ export const ViewSidebar: React.FC<ViewSidebarProps> = ({ expanded, viewState, s
                   />
                 </label>
                 <OrderToggle />
+                {canCalc(viewState) ? (
+                  <button
+                    type="button"
+                    className="tui-orderbtn"
+                    aria-label="New column"
+                    title="New column, calculated from the others"
+                    onClick={() => openCustom(null, stateRef)}
+                  >
+                    <PlusGlyph />
+                  </button>
+                ) : null}
               </div>
               <div className="tui-mhead" aria-hidden="true">
                 <span className="tui-mhead-name">Column</span>
@@ -670,6 +684,8 @@ const ColumnRow: React.FC<{
   });
   const name = schema.displayName(c);
   const ct = schema.columnType(c);
+  const calc = vp.calcColumns.find((x) => x.id === c);
+  const broken = viewState.calcErrors[c];
   const T = sel.targets(colSel, c, order);
   const many = T.length > 1;
   const grp = many ? `the ${T.length} selected` : name;
@@ -757,6 +773,17 @@ const ColumnRow: React.FC<{
       >
         {name}
       </span>
+      {calc !== undefined ? (
+        <button
+          type="button"
+          className={"tui-fxb" + (broken !== undefined ? " tui-bad" : "")}
+          aria-label={`Edit the calculation for ${name}`}
+          title={broken !== undefined ? `Can’t be calculated: ${broken}` : `= ${calc.sql} (click to edit)`}
+          onClick={() => calcActions.editFormula(c, stateRef)}
+        >
+          ƒx
+        </button>
+      ) : null}
       <span className="tui-tags" title={nameTitle} onClick={(e) => onPick(c, e)}>
         {tags}
       </span>

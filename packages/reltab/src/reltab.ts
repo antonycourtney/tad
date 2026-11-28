@@ -17,3 +17,5 @@ export { AggColSpec, ColumnMapInfo } from "./QueryRep";
 export * from "./remote/Transport";
 export * from "./remote/server";
 export * from "./apiUtils";
+export * from "./sqlExprCheck";
+export { DUCKDB_ALLOWED_FUNCTIONS } from "./dialects/duckdbFunctions";

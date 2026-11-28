@@ -13,11 +13,13 @@
  * shown columns (displayColumns) are always in that order.
  */
 import * as reltab from "reltab";
+import { DateFormatOptions } from "./DateFormatOptions";
 import { AggFn, Schema } from "reltab";
 import { FormatOptions } from "./FormatOptions";
 import { NumFormatOptions } from "./NumFormatOptions";
 import { TextFormatOptions } from "./TextFormatOptions";
-import { builtinDefaultFormat, ColorSettings, ViewParams } from "./ViewParams";
+import { builtinDefaultFormat, CalcColumn, ColorSettings, ViewParams } from "./ViewParams";
+import { renameRefs } from "./calcColumns";
 import { colorable, KIND_PALETTES } from "./colorScales";
 
 /** The ViewParams with columnOrder set (from the current order) if it wasn't. */
@@ -228,8 +230,12 @@ export type FormatPatch = (f: FormatOptions, column: string) => Record<string, a
 export function setFormats(vp: ViewParams, schema: Schema, cs: string[], patch: FormatPatch): ViewParams {
   let formats = vp.columnFormats;
   for (const c of cs) {
-    const f = vp.getColumnFormat(schema, c);
-    if (!(f instanceof NumFormatOptions || f instanceof TextFormatOptions)) {
+    let f = vp.getColumnFormat(schema, c);
+    const kind = schema.columnType(c).kind;
+    if (f == null && (kind === "date" || kind === "timestamp")) {
+      f = new DateFormatOptions();
+    }
+    if (!(f instanceof NumFormatOptions || f instanceof TextFormatOptions || f instanceof DateFormatOptions)) {
       continue;
     }
     const p = patch(f, c);
@@ -382,4 +388,140 @@ export function resetTypeDefault(vp: ViewParams, kind: reltab.ColumnKind): ViewP
     "defaultColors",
     colors
   ) as ViewParams;
+}
+
+// --- Calculated columns (phase 3) ---
+
+/** A filter's conditions, with each column reference passed through `f` (null drops the condition). */
+const mapFilterColumns = (
+  fe: reltab.FilterExp,
+  f: (column: string) => string | null
+): reltab.FilterExp => {
+  const mapVal = (v: reltab.ValExp): reltab.ValExp | null =>
+    v.expType === "ColRef" ? (f(v.colName) === null ? null : reltab.col(f(v.colName)!)) : v;
+  const args: reltab.SubExp[] = [];
+  for (const a of fe.opArgs) {
+    if (a.expType === "FilterExp") {
+      const sub = mapFilterColumns(a, f);
+      if (sub.opArgs.length > 0) {
+        args.push(sub);
+      }
+    } else if (a.expType === "BinRelExp") {
+      const lhs = mapVal(a.lhs);
+      const rhs = mapVal(a.rhs);
+      if (lhs !== null && rhs !== null) {
+        args.push(new reltab.BinRelExp(a.op, lhs, rhs));
+      }
+    } else {
+      const arg = mapVal(a.arg);
+      if (arg !== null) {
+        args.push(new reltab.UnaryRelExp(a.op, arg));
+      }
+    }
+  }
+  return new reltab.FilterExp(fe.op, args);
+};
+
+/**
+ * Add a calculated column after column `after` in the list (or at the end),
+ * shown, with an optional format of its own (a template's).
+ */
+export function addCalcColumn(
+  vp: ViewParams,
+  columns: string[],
+  calc: CalcColumn,
+  after: string | null,
+  format?: FormatOptions | null
+): ViewParams {
+  const order = withColumnOrder(vp, columns).orderedColumns(columns).filter((c) => c !== calc.id);
+  const at = after !== null ? order.indexOf(after) : -1;
+  order.splice(at >= 0 ? at + 1 : order.length, 0, calc.id);
+  const all = columns.concat([calc.id]);
+  let next = vp
+    .set("calcColumns", vp.calcColumns.concat([calc]))
+    .set("columnOrder", order) as ViewParams;
+  next = next.set(
+    "displayColumns",
+    order.filter((c) => c === calc.id || vp.displayColumns.includes(c))
+  ) as ViewParams;
+  if (format) {
+    next = next.set("columnFormats", next.columnFormats.set(calc.id, format)) as ViewParams;
+  }
+  return withColumnOrder(next, all);
+}
+
+/** Change a calculated column's SQL (and its type). */
+export function setCalcSql(vp: ViewParams, id: string, sql: string, type: string): ViewParams {
+  return vp.set(
+    "calcColumns",
+    vp.calcColumns.map((c) => (c.id === id ? { ...c, sql, type } : c))
+  ) as ViewParams;
+}
+
+/**
+ * Rename a calculated column everywhere: in the other expressions, the
+ * list, the pivot, the sort, the filter, and its own settings.
+ */
+export function renameColumn(vp: ViewParams, from: string, to: string): ViewParams {
+  const swap = (c: string) => (c === from ? to : c);
+  const rekey = <T,>(o: { [k: string]: T }) =>
+    Object.fromEntries(Object.entries(o).map(([k, v]) => [swap(k), v])) as { [k: string]: T };
+  const colors = rekey(vp.columnColors);
+  for (const k of Object.keys(colors)) {
+    if (colors[k].by === from) {
+      colors[k] = { ...colors[k], by: to };
+    }
+  }
+  let formats = vp.columnFormats;
+  const fmt = formats.get(from);
+  if (fmt !== undefined) {
+    formats = formats.delete(from).set(to, fmt);
+  }
+  return vp
+    .set(
+      "calcColumns",
+      vp.calcColumns.map((c) => ({ ...c, id: swap(c.id), sql: renameRefs(c.sql, from, to) }))
+    )
+    .set("columnOrder", vp.columnOrder.map(swap))
+    .set("displayColumns", vp.displayColumns.map(swap))
+    .set("vpivots", vp.vpivots.map(swap))
+    .set("pivotHidden", vp.pivotHidden.map(swap))
+    .set("pivotLeafColumn", vp.pivotLeafColumn != null ? swap(vp.pivotLeafColumn) : vp.pivotLeafColumn)
+    .set("sortKey", vp.sortKey.map(([c, asc]) => [swap(c), asc] as [string, boolean]))
+    .set("aggMap", rekey(vp.aggMap))
+    .set("columnColors", colors)
+    .set("columnFormats", formats)
+    .set("filterExp", mapFilterColumns(vp.filterExp, swap)) as ViewParams;
+}
+
+/**
+ * Delete calculated columns, and everything about them: the list's places,
+ * the pivot, the sort, the filter's conditions on them, their settings.
+ */
+export function deleteColumns(vp: ViewParams, ids: string[]): ViewParams {
+  const gone = new Set(ids);
+  const keep = (c: string) => !gone.has(c);
+  const omit = <T,>(o: { [k: string]: T }) =>
+    Object.fromEntries(Object.entries(o).filter(([k]) => keep(k))) as { [k: string]: T };
+  const colors = omit(vp.columnColors);
+  for (const k of Object.keys(colors)) {
+    if (colors[k].by !== undefined && gone.has(colors[k].by!)) {
+      const { by, ...rest } = colors[k];
+      colors[k] = rest;
+    }
+  }
+  let formats = vp.columnFormats;
+  ids.forEach((c) => (formats = formats.delete(c)));
+  return vp
+    .set("calcColumns", vp.calcColumns.filter((c) => keep(c.id)))
+    .set("columnOrder", vp.columnOrder.filter(keep))
+    .set("displayColumns", vp.displayColumns.filter(keep))
+    .set("vpivots", vp.vpivots.filter(keep))
+    .set("pivotHidden", vp.pivotHidden.filter(keep))
+    .set("pivotLeafColumn", vp.pivotLeafColumn != null && gone.has(vp.pivotLeafColumn) ? null : vp.pivotLeafColumn)
+    .set("sortKey", vp.sortKey.filter(([c]) => keep(c)))
+    .set("aggMap", omit(vp.aggMap))
+    .set("columnColors", colors)
+    .set("columnFormats", formats)
+    .set("filterExp", mapFilterColumns(vp.filterExp, (c) => (keep(c) ? c : null))) as ViewParams;
 }

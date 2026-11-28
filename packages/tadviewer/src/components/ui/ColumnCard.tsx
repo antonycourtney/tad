@@ -35,6 +35,10 @@ import { aggChoices, aggLabel, aggTitle, inAggOrder } from "./aggs";
 import { formatSummary, kindName, loadedRows } from "./FormatEditor";
 import { CloseGlyph, MoreGlyph, ResetGlyph } from "./glyphs";
 import { ChevronDown } from "./icons";
+import * as calcActions from "../../calcActions";
+import { calcInfo, hasPartNames, partName, rangeLabel } from "../../calcColumns";
+import { DateFormatOptions, formatDateAs, GRAIN_FORMATS } from "../../DateFormatOptions";
+import { canCalc, NewColumnSub } from "./NewColumnMenu";
 import "./ui.css";
 
 export type CardTarget = { columns: string[] } | { kind: ColumnKind };
@@ -294,8 +298,8 @@ export interface ColumnCardProps {
   beak?: number;
 }
 
-/** The ⋯ menu's items: [label, action], or null for a separator. */
-type CardAction = [string, () => void] | null;
+/** The ⋯ menu's items: [label, action], an item of its own, or null for a separator. */
+type CardAction = [string, () => void] | { node: React.ReactNode } | null;
 
 const CardShell: React.FC<{
   className: string;
@@ -346,6 +350,8 @@ const CardShell: React.FC<{
                 {actions.map((a, i) =>
                   a === null ? (
                     <DropdownMenu.Separator key={i} className="tui-sep" />
+                  ) : "node" in a ? (
+                    <React.Fragment key={i}>{a.node}</React.Fragment>
                   ) : (
                     <DropdownMenu.Item key={i} className="tui-mi" onSelect={a[1]}>
                       <span>{a[0]}</span>
@@ -394,6 +400,98 @@ const largestLoaded = (viewState: ViewState, column: string): number | bigint | 
 const asNum = (f: FormatOptions | undefined): NumFormatOptions | null =>
   f instanceof NumFormatOptions ? f : null;
 
+/** The calculated column's SQL, if `c` is one. */
+const calcSql = (vp: ViewParams, c: string): string | null => vp.calcColumns.find((x) => x.id === c)?.sql ?? null;
+
+/** Whether a number column shows as names (Mar) or ranges (500–1,000), not as numbers. */
+const showsAsLabel = (vp: ViewParams, c: string): boolean => {
+  const own = asNum(vp.columnFormats.get(c));
+  const sql = calcSql(vp, c);
+  return (
+    !!own?.rangeStep ||
+    (sql !== null && hasPartNames(calcInfo(sql).part) && !!own?.names)
+  );
+};
+
+/** A value from the middle of the loaded ones (as the mock-up's examples are), or null. */
+const middleLoaded = (viewState: ViewState, c: string): any => {
+  const vs: any[] = [];
+  for (const r of loadedRows(viewState)) {
+    const v = r?.[c];
+    if (v != null) {
+      vs.push(v);
+    }
+  }
+  vs.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return vs.length > 0 ? vs[Math.floor(vs.length / 2)] : null;
+};
+
+interface LabelChoices {
+  /** The row's label: Format for a date, Show as for a number. */
+  label: string;
+  options: { text: string; patch: Record<string, any>; what: string }[];
+  /** The option that's on. */
+  on: number;
+}
+
+/**
+ * The ways a column's values can read, as the mock-up's labelOpts: a date in
+ * the formats that suit its grain; a month, weekday or quarter number as a
+ * name or the number; a range's start as the range or the number. Each
+ * option shows a value from the column that way. Null for other columns.
+ */
+const labelChoices = (viewState: ViewState, c: string): LabelChoices | null => {
+  const { viewParams: vp, baseSchema: schema } = viewState;
+  const ct = schema.columnType(c);
+  const sql = calcSql(vp, c);
+  const info = sql !== null ? calcInfo(sql) : {};
+  const own = vp.columnFormats.get(c);
+  const sample = middleLoaded(viewState, c);
+  if (ct.kind === "date" || (ct.kind === "timestamp" && info.grain !== undefined)) {
+    const ids = GRAIN_FORMATS[info.grain ?? "day"];
+    const cur = own instanceof DateFormatOptions && ids.includes(own.dateFormat) ? own.dateFormat : ids[0];
+    const text = sample !== null ? ct.stringRender(sample) : new Date().toISOString().slice(0, 10);
+    return {
+      label: "Format",
+      options: ids.map((id) => ({
+        text: formatDateAs(text, id),
+        patch: { dateFormat: id },
+        what: "Dates as " + formatDateAs(text, id),
+      })),
+      on: ids.indexOf(cur),
+    };
+  }
+  if (ct.kind !== "integer" && ct.kind !== "real") {
+    return null;
+  }
+  const n = sample === null ? null : Number(sample);
+  const num = asNum(own);
+  if (hasPartNames(info.part)) {
+    const v = n ?? (info.part === "isodow" ? 1 : 3);
+    return {
+      label: "Show as",
+      options: [
+        { text: partName(info.part, v) ?? String(v), patch: { names: true, commas: false }, what: "Names" },
+        { text: String(v), patch: { names: false, commas: false }, what: "Numbers" },
+      ],
+      on: num?.names ? 0 : 1,
+    };
+  }
+  const step = num?.rangeStep ?? info.range;
+  if (step) {
+    const v = n ?? step;
+    return {
+      label: "Show as",
+      options: [
+        { text: rangeLabel(v, step, ct.kind === "integer"), patch: { rangeStep: step }, what: "Ranges" },
+        { text: v.toLocaleString("en-US"), patch: { rangeStep: null }, what: "Numbers" },
+      ],
+      on: num?.rangeStep ? 0 : 1,
+    };
+  }
+  return null;
+};
+
 const ColumnsCard: React.FC<ColumnCardProps & { columns: string[] }> = ({
   columns: SC,
   viewState,
@@ -411,6 +509,7 @@ const ColumnsCard: React.FC<ColumnCardProps & { columns: string[] }> = ({
   const close = () => columnActions.clearSelection(stateRef);
   const kn = one ? kindName(kindOf(one)) : "";
   const defaultFormatOf = (c: string) => vp.defaultFormats.get(kindOf(c)) as FormatOptions | undefined;
+  const hidden = (c: string) => !vp.displayColumns.includes(c);
 
   const rows: React.ReactNode[] = [];
 
@@ -455,9 +554,13 @@ const ColumnsCard: React.FC<ColumnCardProps & { columns: string[] }> = ({
     </CardRow>
   );
 
+  // How a single date, or a number that stands for a name or a range, reads:
+  const labels = one ? labelChoices(viewState, one) : null;
+  const plainNums = nums.filter((c) => !showsAsLabel(vp, c));
+
   // Format, for the numbers
-  if (nums.length > 0) {
-    const cs = nums;
+  if (plainNums.length > 0) {
+    const cs = plainNums;
     const fs = cs.map((c) => asNum(fmtOf(c))!);
     const mV = fs.map(methodOf);
     const fOwn = cs.map(ownFmt);
@@ -541,6 +644,27 @@ const ColumnsCard: React.FC<ColumnCardProps & { columns: string[] }> = ({
     }
   }
 
+  if (labels !== null) {
+    const own = ownFmt(one!);
+    rows.push(
+      <CardRow
+        key="labels"
+        label={labels.label}
+        tip="How its values read"
+        reset={own ? { title: `Use the ${kn} default`, onReset: () => columnActions.clearFormats([one!], stateRef) } : null}
+      >
+        <Seg
+          label={labels.label}
+          className="tui-wrap"
+          vals={[labels.on]}
+          options={labels.options.map((o, i) => ({ v: i, label: o.text, title: o.text }))}
+          allOwn={own}
+          apply={(i) => columnActions.setFormats([one!], () => labels.options[i].patch, labels.options[i].what, stateRef)}
+        />
+      </CardRow>
+    );
+  }
+
   // Text
   if (texts.length > 0) {
     const lV = texts.map((c) => (fmtOf(c) as TextFormatOptions).urlsAsHyperlinks);
@@ -611,11 +735,26 @@ const ColumnsCard: React.FC<ColumnCardProps & { columns: string[] }> = ({
   const actions: CardAction[] = [
     [one ? "Show only this column" : `Show only these ${SC.length}`, () => columnActions.showOnly(SC, stateRef)],
   ];
+  if (one && !hidden(one) && canCalc(viewState) && !(one in viewState.calcErrors)) {
+    actions.push({
+      node: (
+        <NewColumnSub
+          column={one}
+          viewState={viewState}
+          stateRef={stateRef}
+          label={`New column from ${schema.displayName(one)}…`}
+          icon={false}
+        />
+      ),
+    });
+  }
+  if (one && vp.calcColumns.some((c) => c.id === one)) {
+    actions.push(["Edit the calculation…", () => calcActions.editFormula(one, stateRef)]);
+  }
   if (ownD.length > 0) {
     actions.push(null, ["Reset the display to the defaults", () => columnActions.resetDisplay(SC, stateRef)]);
   }
 
-  const hidden = (c: string) => !vp.displayColumns.includes(c);
   const names = SC.map((c) => schema.displayName(c));
   return (
     <CardShell

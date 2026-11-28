@@ -124,7 +124,49 @@ export type ValExp =
   | WindowExp
   | BinValExp
   | UnaryValExp
-  | CastExp;
+  | CastExp
+  | CaseExp;
+
+/**
+ * A condition: a FilterExp (FilterExp.ts imports this file, so it's
+ * described by what it does here).
+ */
+export interface SqlCondition {
+  expType: "FilterExp";
+  toSqlWhere(dialect: SQLDialect): string;
+}
+
+/**
+ * A value when a condition holds, and NULL otherwise: CASE WHEN … THEN …
+ * END. A column pivot's columns are these: a value under one key
+ * (doc/direct-plan.md, query layer §2). Aggregates ignore the NULLs.
+ */
+export interface CaseExp {
+  expType: "CaseExp";
+  when: SqlCondition;
+  then: ValExp;
+}
+
+export const caseWhen = (when: SqlCondition, then: ValExp): CaseExp => ({
+  expType: "CaseExp",
+  when,
+  then,
+});
+
+/** The columns a value expression (or a condition) refers to. */
+export const valExpColumns = (exp: any, acc: string[] = []): string[] => {
+  if (exp == null || typeof exp !== "object") {
+    return acc;
+  }
+  if (exp.expType === "ColRef") {
+    acc.push(exp.colName);
+    return acc;
+  }
+  for (const v of Array.isArray(exp) ? exp : Object.values(exp)) {
+    valExpColumns(v, acc);
+  }
+  return acc;
+};
 
 // A text cast operator applied to a ValExp:
 interface AsString {
@@ -136,7 +178,25 @@ export const asString = (valExp: ValExp): AsString => ({
   valExp,
 });
 
-export type ColumnExtendExp = ValExp | AsString;
+/**
+ * An expression in the data source's own SQL (a calculated column), with the
+ * type the data source gives it (see DataSourceConnection.describeExpr). It
+ * goes into queries as it is, in parentheses, so check it first (see
+ * reltab-duckdb's checkSqlExpr).
+ */
+export interface SqlExp {
+  expType: "SqlExp";
+  sql: string;
+  /** The SQL type name, e.g. "DOUBLE". */
+  sqlType: string;
+}
+export const sqlExp = (sql: string, sqlType: string): SqlExp => ({
+  expType: "SqlExp",
+  sql,
+  sqlType,
+});
+
+export type ColumnExtendExp = ValExp | AsString | SqlExp;
 
 const escRegEx = /[\0\n\r\b\t'"\x1a]/g;
 export const sqlEscapeMbString = (
@@ -207,6 +267,9 @@ export const valExpToSqlStr = (dialect: SQLDialect, vexp: ValExp): string => {
         vexp.asType.sqlTypeName
       })`;
       break;
+    case "CaseExp":
+      ret = `CASE WHEN ${vexp.when.toSqlWhere(dialect)} THEN ${valExpToSqlStr(dialect, vexp.then)} END`;
+      break;
     default:
       const invalid: never = vexp;
       throw new Error(`Unknown value expression expType: ${invalid}`);
@@ -224,6 +287,9 @@ export const colExtendExpToSqlStr = (
       ret = `CAST(${valExpToSqlStr(dialect, cexp.valExp)} AS ${
         dialect.coreColumnTypes.string.sqlTypeName
       })`;
+      break;
+    case "SqlExp":
+      ret = `(${cexp.sql})`;
       break;
     default:
       ret = valExpToSqlStr(dialect, cexp);

@@ -369,3 +369,46 @@ Implementation started 2026-11-28, working autonomously. Choices made along the 
   - In dark mode the palettes are the same, with dark text on the light colours. The mock-up has no dark board.
   - Histogram bars take the leaf rows' range, so turning histograms on adds the leaf level's query when the leaves aren't open.
   - The By row (colour by another column) waits for phase 5, as planned.
+
+### Phase 3: done (2026-11-28)
+
+- reltab: `sqlExp(sql, type)` in an extend, through `toSql`, `getSchema` and the query reviver. `describeExpr` gives an expression's type or DuckDB's error. The safety check (`sqlExprCheck.ts`, with DuckDB's parser and the allow-list in `dialects/duckdbFunctions.ts`) refuses subqueries, other statements and unlisted functions. Every query's expressions are checked before it runs, export included. A refused function's message says what it is: there's no such function, it combines many rows into one, or it looks across rows.
+- The base query is the table plus the working calculated columns, in order (DuckDB's lateral aliases let one use another). Filters, value lists, histograms, stats and export all start from it.
+- The formula bar, as on the mock-up's scenes:
+  - A one-line CodeMirror 6 editor.
+  - Suggestions as the mock-up ranks them, with a panel showing a function's description or a column's sample values.
+  - After a 300 ms pause, a check: first locally for unfinished input, then with DuckDB's describe, then a summary of the values over the rows.
+  - Errors in plain words, with fixes ("Use quantity", "Add )", "Use ||" …).
+  - The draft as a preview column (dashed header, tinted cells), scrolled into view.
+  - A name for a finished partial template (revenue_per_quantity).
+  - Add or Save, and Cancel. When editing, Delete column.
+- Templates under "New column ›" in the header menu, and in the card's ⋯ as "New column from X…". They follow the mock-up's `templatesFor`, with examples from the column's middle row. The column list's + opens a custom expression.
+- Display formats:
+  - Dates by grain: `DateFormatOptions`, with a Format row in the card and Format… in the header menu for dates.
+  - Month, weekday and quarter numbers as names, or as numbers.
+  - Ranges (500–1,000), or the numbers.
+  - Date parts show plainly (2026).
+  - In pivot rows, these columns show their one value (Uniq).
+- Edit, rename and delete: from the header menu, the card's ⋯ and the list's ƒx. Renaming rewrites references (by token). Deleting removes the column's sort keys, filters and pivots. Each is one ⌘Z step.
+- Opening a view: a saved column that no longer checks is left out of the queries. Its users are left out too. It stays in the column list with a red ƒx that says why, and a toast says so. The view still opens.
+- Tests:
+  - `reltab-duckdb/test/calcColumns.auto.test.ts`: extends, lateral aliases, the reviver, the describe call and the safety check.
+  - `tadviewer/test/calcColumns.test.ts`: names, tokens, references, renaming, the base query, order, auto-names, labels, date formats and templates.
+  - `tadviewer/test/formulaErrors.test.ts`: the local check and DuckDB's errors in plain words, with fixes.
+  - `e2e/calc-columns.e2e.ts`: a template's preview and Add; an error and its fix; suggestions; saved columns opened, fixed, renamed, deleted and undone; a filter on a calculated column, and its export.
+- Screenshots of the app compared against the mock-up's code for the New column menu, Scene-Formula, Scene-Autocomplete and Scene-Error: they match, apart from the differences below.
+- **Decided:**
+  - DuckDB's `date_trunc` gives a TIMESTAMP (the mock-up's gives a DATE). The type tag says TIMESTAMP; the values still show by their grain (2026-03).
+  - High or low cuts at the average, not the median, so one query gives the range and the cut.
+  - The editor colours the SQL, which the mock-up's doesn't.
+  - The placeholder's example uses the table's first two number columns, not "revenue / quantity".
+  - The status line says "Checking…" while DuckDB checks.
+  - Suggestions include the other allowed DuckDB functions once two letters are typed, after the mock-up's 33.
+  - Deleting a column that others use deletes it at once. A toast then names the columns that stop working, with Undo, rather than asking first.
+  - The card's "Show as" row stays after choosing numbers. On the mock-up it goes away, leaving only undo to get the names back. Ranges are also recognised from their SQL (`floor(x / 500) * 500`), not only from the template's format.
+  - "New column from X…" in the card's ⋯ opens the templates as a submenu there. The mock-up's opens the header menu instead.
+  - "Hour of the day" for timestamp columns, for journey 5's hour of pickup. The mock-up's dates have no times.
+  - Date formats are for dates and for `date_trunc` columns. Timestamps with times keep Tad's format.
+  - There's no default format for dates: the mock-up has no Date default card, so each date column has its own format (ISO until it's changed). This replaces the planned `defaultFormats.date`.
+  - Export writes the flat rows with the working calculated columns.
+- Not yet: a formula over aggregates (journey 4's margin, sum(profit) / sum(sales)) is one of phase 6's gaps. Interrupting DuckDB queries is still left over from phase 0.

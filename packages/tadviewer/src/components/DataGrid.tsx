@@ -597,6 +597,13 @@ export interface DataGridProps {
   onSelectColumn?: (column: string, how: "toggle" | "run", order: string[]) => void;
   /** Colours by value (new UI, DomDataGrid only): how a column is coloured, or null. */
   columnColoring?: (column: string) => ColumnColoring | null;
+  /**
+   * The formula bar's preview column (new UI, DomDataGrid only): its header
+   * is marked and named `label`, and it has no menu if `menu` is false.
+   */
+  previewColumn?: { id: string; label: string; menu: boolean };
+  /** Calculated columns (new UI, DomDataGrid only): marked ƒx in their headers, with why one doesn't work. */
+  calcColumn?: (column: string) => { broken: string | null } | null;
   openURL: OpenURLFn;
   embedded: boolean;
 }

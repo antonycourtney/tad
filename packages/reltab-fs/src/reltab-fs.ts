@@ -111,6 +111,10 @@ export class FSDriver implements DbDriver {
   getTableSchema(tableName: string): Promise<Schema> {
     return this.dbc.getTableSchema(tableName);
   }
+  checkSqlExpr(sql: string): Promise<string | null> {
+    return this.dbc.checkSqlExpr(sql);
+  }
+
   getSqlQuerySchema(sqlQuery: string): Promise<Schema> {
     return this.dbc.getSqlQuerySchema(sqlQuery);
   }

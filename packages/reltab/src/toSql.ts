@@ -27,7 +27,7 @@ import {
   SQLFromJoin,
 } from "./SQLQuery";
 import { ppSQLQuery } from "./pp";
-import { defaultDialect, col, ColumnExtendExp } from "./defs";
+import { defaultDialect, col, ColumnExtendExp, valExpColumns } from "./defs";
 import _ = require("lodash");
 import { AggFn } from "./AggFn";
 import { LeafSchemaMap } from "./TableRep";
@@ -372,6 +372,7 @@ const isConstExtendExp = (colExp: ColumnExtendExp): boolean => {
       return isConstExtendExp(colExp.valExp);
     case "ColRef":
     case "WindowExp":
+    case "SqlExp":
       return false;
     case "BinValExp":
       return isConstExtendExp(colExp.lhs) && isConstExtendExp(colExp.rhs);
@@ -379,6 +380,8 @@ const isConstExtendExp = (colExp: ColumnExtendExp): boolean => {
       return isConstExtendExp(colExp.arg);
     case "CastExp":
       return isConstExtendExp(colExp.subExp);
+    case "CaseExp":
+      return false;
     default:
       throw new Error(
         "isConstExtendExp: unknown expType in " + JSON.stringify(colExp)
@@ -386,8 +389,11 @@ const isConstExtendExp = (colExp: ColumnExtendExp): boolean => {
   }
 };
 
-/** The columns an extend expression refers to. */
-const extendExpColumns = (colExp: ColumnExtendExp, acc: string[] = []): string[] => {
+/** The columns an extend expression refers to (for SQL, unknown: null). */
+const extendExpColumns = (colExp: ColumnExtendExp, acc: string[] = []): string[] | null => {
+  if (colExp.expType === "SqlExp") {
+    return null;
+  }
   switch (colExp.expType) {
     case "ColRef":
       acc.push(colExp.colName);
@@ -404,6 +410,9 @@ const extendExpColumns = (colExp: ColumnExtendExp, acc: string[] = []): string[]
       break;
     case "CastExp":
       extendExpColumns(colExp.subExp, acc);
+      break;
+    case "CaseExp":
+      valExpColumns(colExp, acc);
       break;
     default:
       break;
@@ -426,7 +435,11 @@ const canExtendInPlace = (dialect: SQLDialect, subSel: SQLSelectAST, colExp: Col
   }
   const aggregates =
     subSel.groupBy.length > 0 || subSel.selectCols.some((c) => c.colExp.expType === "agg");
-  return !aggregates || extendExpColumns(colExp).every((c) => subSel.groupBy.includes(c));
+  if (!aggregates) {
+    return true;
+  }
+  const cols = extendExpColumns(colExp);
+  return cols !== null && cols.every((c) => subSel.groupBy.includes(c));
 };
 
 const extendQueryToSql = (

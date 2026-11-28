@@ -1,5 +1,7 @@
 import { ViewParams } from "./ViewParams";
-import { ViewState } from "./ViewState";
+import { ViewState, withViewParams } from "./ViewState";
+import { calcBaseQuery, calcBaseSchema, checkCalcColumns } from "./calcColumns";
+import { friendlyError } from "./formulaErrors";
 import { AppState, ExportFormat, ToastState } from "./AppState";
 import * as reltab from "reltab";
 import { Activity, ColumnListTypes } from "./components/defs";
@@ -104,6 +106,8 @@ export const setQueryView = async (
 
   const viewState = new ViewState({
     dbc: dsc,
+    tableSchema: baseSchema,
+    tableQuery: baseQuery,
     baseSchema,
     baseQuery,
     viewParams: initialViewParams,
@@ -161,13 +165,23 @@ export const replaceCurrentView = async (
       openPaths,
     });
   }
+  // A saved view's calculated columns, checked again (see calcColumns.ts):
+  let calcErrors: { [id: string]: string } = {};
+  if (viewParams.calcColumns.length > 0) {
+    const checked = await checkCalcColumns(dbc, baseQuery, viewParams.calcColumns, explainCalcError(baseSchema));
+    calcErrors = checked.broken;
+    viewParams = viewParams.set("calcColumns", checked.calcs) as ViewParams;
+  }
   const initialViewParams = viewParams;
 
   const viewState = new ViewState({
     dbc,
     dsPath,
-    baseSchema,
-    baseQuery,
+    tableSchema: baseSchema,
+    tableQuery: baseQuery,
+    baseSchema: calcBaseSchema(baseSchema, viewParams.calcColumns, calcErrors),
+    baseQuery: calcBaseQuery(baseQuery, viewParams.calcColumns, calcErrors),
+    calcErrors,
     viewParams,
     initialViewParams,
   });
@@ -179,6 +193,18 @@ export const replaceCurrentView = async (
     stateRef,
     (st: AppState): AppState => st.set("viewState", viewState) as AppState
   );
+  // Saved calculated columns that don't work now are left out of the grid,
+  // and listed, to be fixed (their ƒx says why):
+  const broken = Object.keys(calcErrors);
+  if (broken.length > 0) {
+    const names = broken.join(", ");
+    showToast(
+      broken.length === 1
+        ? `The calculated column ${names} doesn’t work. Its ƒx in the column list says why.`
+        : `${broken.length} calculated columns don’t work: ${names}. Their ƒx in the column list says why.`,
+      stateRef
+    );
+  }
 };
 
 export const openDataSourcePath = async (
@@ -221,7 +247,7 @@ export const vpUpdate =
     }
     const history = undoHistory.recordChange(vs.undoHistory, prev, next, options);
     return s
-      .set("viewState", vs.set("viewParams", next).set("undoHistory", history) as ViewState)
+      .set("viewState", withViewParams(vs, next).set("undoHistory", history) as ViewState)
       .set("toast", null) as AppState;
   };
 
@@ -232,9 +258,7 @@ const vpNavUpdate =
   (s: AppState): AppState =>
     s.viewState == null
       ? s
-      : (s.updateIn(["viewState", "viewParams"], (vpu: unknown) =>
-          f(vpu as ViewParams)
-        ) as AppState);
+      : (s.set("viewState", withViewParams(s.viewState, f(s.viewState.viewParams))) as AppState);
 
 const applyUndo =
   (step: typeof undoHistory.undo) =>
@@ -250,19 +274,64 @@ const applyUndo =
     return s
       .set(
         "viewState",
-        vs.set("viewParams", r.viewParams).set("undoHistory", r.history) as ViewState
+        withViewParams(vs, r.viewParams).set("undoHistory", r.history) as ViewState
       )
       .set("toast", null) as AppState;
   };
 
 /** Undo the last change to the view's settings. */
 export const undoView = (stateRef: StateRef<AppState>): void => {
+  const before = mutableGet(stateRef).viewState?.viewParams.calcColumns;
   update(stateRef, applyUndo(undoHistory.undo));
+  if (mutableGet(stateRef).viewState?.viewParams.calcColumns !== before) {
+    recheckCalcColumns(stateRef);
+  }
+};
+
+/** A calculated column's error, in the formula bar's words. */
+const explainCalcError =
+  (tableSchema: reltab.Schema) =>
+  (error: string, sql: string, calcsBefore: string[]): string =>
+    friendlyError(error, sql, tableSchema.columns.concat(calcsBefore), reltab.DUCKDB_ALLOWED_FUNCTIONS).msg;
+
+/**
+ * Check the view's calculated columns again (after they change), and mark
+ * the ones that don't work, if that's changed.
+ */
+export const recheckCalcColumns = async (stateRef: StateRef<AppState>): Promise<void> => {
+  const vs = mutableGet(stateRef).viewState;
+  if (vs == null || vs.tableQuery == null || vs.viewParams.calcColumns.length === 0) {
+    return;
+  }
+  const vp = vs.viewParams;
+  let broken: { [id: string]: string };
+  try {
+    broken = (await checkCalcColumns(vs.dbc, vs.tableQuery, vp.calcColumns, explainCalcError(vs.tableSchema))).broken;
+  } catch (e) {
+    console.error("recheckCalcColumns: ", e);
+    return;
+  }
+  update(stateRef, (s) => {
+    const v = s.viewState;
+    if (v == null || v.viewParams !== vp) {
+      return s; // changed since; its own check follows
+    }
+    const ids = new Set(vp.calcColumns.map((c) => c.id));
+    const errors = Object.fromEntries(Object.entries(v.calcErrors).filter(([id]) => !ids.has(id)));
+    Object.assign(errors, broken);
+    const old = Object.entries(v.calcErrors).filter(([id]) => ids.has(id));
+    const same = old.length === Object.keys(broken).length && old.every(([id, why]) => broken[id] === why);
+    return same ? s : (s.set("viewState", withViewParams(v, vp, errors)) as AppState);
+  });
 };
 
 /** Redo the last change undone. */
 export const redoView = (stateRef: StateRef<AppState>): void => {
+  const before = mutableGet(stateRef).viewState?.viewParams.calcColumns;
   update(stateRef, applyUndo(undoHistory.redo));
+  if (mutableGet(stateRef).viewState?.viewParams.calcColumns !== before) {
+    recheckCalcColumns(stateRef);
+  }
 };
 
 /** Whether keys typed now go to a text field (whose undo is its own). */

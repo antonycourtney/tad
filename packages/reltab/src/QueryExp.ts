@@ -7,6 +7,8 @@ import {
   ColumnExtendExp,
   constVal,
   sqlEscapeString,
+  sqlExp,
+  caseWhen,
   UnaryValExp,
 } from "./defs";
 import { SQLDialect } from "./dialect";
@@ -14,6 +16,7 @@ import { BinRelExp, FilterExp, SubExp, UnaryRelExp } from "./FilterExp";
 import { queryGetSchema } from "./getSchema";
 import { ppOut, StringBuffer } from "./defs";
 import { ppSQLQuery } from "./pp";
+import { querySqlExps } from "./sqlExprCheck";
 import {
   AggColSpec,
   ColumnExtendOptions,
@@ -187,6 +190,11 @@ export class QueryExp {
     return queryGetLeafDeps(this._rep);
   }
 
+  /** The SQL of every calculated column (SqlExp) in this query. */
+  sqlExps(): string[] {
+    return querySqlExps(this._rep);
+  }
+
   // render this query as a JavaScript expression:
   toJS(): string {
     let strBuf: StringBuffer = [];
@@ -200,6 +208,8 @@ const reviverMap = {
   ColRef: (v: any) => col(v.colName),
   ConstVal: (v: any) => constVal(v.val),
   AsString: (v: any) => asString(v.valExp),
+  SqlExp: (v: any) => sqlExp(v.sql, v.sqlType),
+  CaseExp: (v: any) => caseWhen(v.when, v.then),
   BinRelExp: (v: any) => new BinRelExp(v.op, v.lhs, v.rhs),
   UnaryRelExp: (v: any) => new UnaryRelExp(v.op, v.arg),
   FilterExp: (v: any) => new FilterExp(v.op, v.opArgs),
@@ -519,6 +529,10 @@ const colExtendExpToJSStr = (colExp: ColumnExtendExp): string => {
       return `constVal(${JSON.stringify(colExp.val)})`;
     case "AsString":
       return `asString(${JSON.stringify(colExp.valExp)})`;
+    case "SqlExp":
+      return `sqlExp(${JSON.stringify(colExp.sql)}, ${JSON.stringify(colExp.sqlType)})`;
+    case "CaseExp":
+      return `caseWhen(${JSON.stringify(colExp.when)}, ${JSON.stringify(colExp.then)})`;
     case "CastExp":
       return `cast('${colExp.asType.sqlTypeName}', ${JSON.stringify(
         colExp.subExp

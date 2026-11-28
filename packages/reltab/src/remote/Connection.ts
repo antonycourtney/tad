@@ -1,6 +1,7 @@
 import { ColumnStatsMap } from "../ColumnStats";
 import {
   DataSourceConnection,
+  ExprDescription,
   DataSourceId,
   DataSourceNode,
   DataSourcePath,
@@ -35,6 +36,11 @@ export interface DbConnGetTableSchemaRequest {
 
 export interface DbConnGetColumnStatsMapRequest {
   queryStr: string; // JSON-encoded QueryExp
+}
+
+export interface DbConnDescribeExprRequest {
+  queryStr: string;
+  sql: string;
 }
 
 export interface DbConnGetChildrenRequest {
@@ -130,6 +136,13 @@ class RemoteDataSourceConnection implements DataSourceConnection {
       "getColumnStatsMap",
       req
     ).then(decodeResult);
+  }
+
+  async describeExpr(query: QueryExp, sql: string): Promise<ExprDescription> {
+    const req: DbConnDescribeExprRequest = { queryStr: JSON.stringify(query), sql };
+    return invokeDbFunction(this.tconn, this.sourceId, "describeExpr", req).then(
+      decodeResult
+    );
   }
 
   async getRootNode(): Promise<DataSourceNode> {

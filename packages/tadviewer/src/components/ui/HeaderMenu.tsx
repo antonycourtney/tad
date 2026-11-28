@@ -7,6 +7,8 @@
  * the menu itself.
  */
 import * as React from "react";
+import { DateFormatOptions } from "../../DateFormatOptions";
+import { calcInfo } from "../../calcColumns";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { StateRef } from "oneref";
 import { AggFn } from "reltab";
@@ -36,7 +38,10 @@ import {
   SortDownGlyph,
   SortUpGlyph,
   TickGlyph,
+  TrashGlyph,
 } from "./glyphs";
+import { canCalc, NewColumnSub } from "./NewColumnMenu";
+import * as calcActions from "../../calcActions";
 import { kindsOf } from "./ColumnCard";
 import { typeIcon } from "./typeIcon";
 import { aggChoices, aggLabel, aggTitle, inAggOrder } from "./aggs";
@@ -92,10 +97,11 @@ const Item: React.FC<{
   icon?: React.ReactNode;
   checked?: boolean;
   aside?: string;
+  danger?: boolean;
   onSelect: () => void;
   children: React.ReactNode;
-}> = ({ icon, checked, aside, onSelect, children }) => (
-  <DropdownMenu.Item className="tui-mi" onSelect={onSelect}>
+}> = ({ icon, checked, aside, danger, onSelect, children }) => (
+  <DropdownMenu.Item className={"tui-mi" + (danger ? " tui-danger" : "")} onSelect={onSelect}>
     <span className="tui-mi-icon">{icon}</span>
     <span>{children}</span>
     {aside ? <span className="tui-mi-aside">{aside}</span> : null}
@@ -129,8 +135,19 @@ const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) 
   const agg = viewParams.getAggFn(schema, column);
   const colors = columnColors(viewParams, schema, column);
   const typeColors = defaultColorSettings(viewParams, ct.kind);
-  const format = editableFormat({ column }, viewParams, schema);
   const ownFormat = viewParams.columnFormats.has(column);
+  // A date's format (as on the mock-up, dates have one too):
+  const ownDate = viewParams.columnFormats.get(column);
+  const format =
+    editableFormat({ column }, viewParams, schema) ??
+    (ct.kind === "date" || ct.kind === "timestamp"
+      ? ownDate instanceof DateFormatOptions
+        ? ownDate
+        : ct.kind === "date" || calcInfo(viewParams.calcColumns.find((c) => c.id === column)?.sql ?? "").grain
+        ? new DateFormatOptions()
+        : null
+      : null);
+  const isCalc = viewParams.calcColumns.some((c) => c.id === column);
   // Whether the chosen item opens something that takes the focus (so the
   // menu mustn't give it back to its button as it closes):
   const focusElsewhere = React.useRef(false);
@@ -198,6 +215,19 @@ const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) 
             ? "Edit filter…"
             : "Filter…"}
         </Item>
+        <DropdownMenu.Separator className="tui-sep" />
+        {canCalc(viewState) ? <NewColumnSub column={column} viewState={viewState} stateRef={stateRef} /> : null}
+        {isCalc ? (
+          <Item
+            icon={<span className="tui-fxtag">ƒx</span>}
+            onSelect={() => {
+              focusElsewhere.current = true;
+              calcActions.editFormula(column, stateRef);
+            }}
+          >
+            Edit calculation…
+          </Item>
+        ) : null}
         {format ? (
           <Item
             icon={<FormatGlyph />}
@@ -210,6 +240,11 @@ const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) 
         <Item icon={<HideGlyph />} onSelect={() => columnActions.setShown([column], false, stateRef)}>
           Hide column
         </Item>
+        {isCalc ? (
+          <Item danger icon={<TrashGlyph />} onSelect={() => calcActions.deleteCalcColumn(column, stateRef)}>
+            Delete column
+          </Item>
+        ) : null}
         <DropdownMenu.Separator className="tui-sep" />
         <DropdownMenu.Group className="tui-mgroup">
           <DropdownMenu.Label className="tui-mgroup-label">In pivot rows, show</DropdownMenu.Label>

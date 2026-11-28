@@ -80,6 +80,11 @@
   --tad-grid-picked-header-bg: #e9f0fb;
   --tad-grid-picked-mark: #2965cc;
   --tad-grid-picked-bg: #f5f8fd;
+  --tad-grid-preview-header-bg: #eef5ff;
+  --tad-grid-preview-dash: #6f9ad3;
+  --tad-grid-preview-bg: #f7faff;
+  --tad-grid-fx: #2965cc;
+  --tad-grid-fx-bad: #b42318;
 }
 
 .tad-grid {
@@ -123,6 +128,11 @@
   --tad-grid-picked-header-bg: #26364a;
   --tad-grid-picked-mark: #6cb4ff;
   --tad-grid-picked-bg: #252b33;
+  --tad-grid-preview-header-bg: #22344a;
+  --tad-grid-preview-dash: #5b86bd;
+  --tad-grid-preview-bg: #232a33;
+  --tad-grid-fx: #6cb4ff;
+  --tad-grid-fx-bad: #ff8a80;
 }
 
 .tad-grid-scroller {
@@ -471,6 +481,39 @@
 
 .tad-grid .tad-grid-cell.tad-grid-picked {
   background-color: var(--tad-grid-picked-bg);
+}
+
+/* The formula bar's preview column (as in the mock-up): a dashed header, tinted cells. */
+.tad-grid .tad-grid-header-cell.tad-grid-header-preview,
+.tad-grid .tad-grid-header-cell.tad-grid-header-preview:hover {
+  background: var(--tad-grid-preview-header-bg);
+  color: var(--tad-grid-text);
+}
+
+.tad-grid .tad-grid-header-cell.tad-grid-header-preview::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px dashed var(--tad-grid-preview-dash);
+  pointer-events: none;
+}
+
+.tad-grid .tad-grid-cell.tad-grid-preview {
+  background-color: var(--tad-grid-preview-bg);
+}
+
+/* A calculated column's mark in its header. */
+.tad-grid .tad-grid-fxtag {
+  flex: none;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 600;
+  font-size: 11px;
+  color: var(--tad-grid-fx);
+}
+
+.tad-grid .tad-grid-fxtag.tad-grid-fxtag-bad {
+  color: var(--tad-grid-fx-bad);
 }
 
 /* selection */

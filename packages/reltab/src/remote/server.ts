@@ -11,12 +11,14 @@ import {
   DbConnRowCountRequest,
   DbConnGetTableSchemaRequest,
   DbConnGetColumnStatsMapRequest,
+  DbConnDescribeExprRequest,
   DbConnGetChildrenRequest,
   DbConnGetTableNameRequest,
   ReltabConnection,
 } from "./Connection";
 import {
   DataSourceConnection,
+  ExprDescription,
   DataSourceId,
   DataSourceNode,
   DataSourcePath,
@@ -123,6 +125,14 @@ const dbConnGetColumnStatsMap = async (
   const elapsed = process.hrtime(hrstart);
   log.info("dbGetColumnStatsMap: evaluated query in", prettyHRTime(elapsed));
   return columnStatsMap;
+};
+
+const dbConnDescribeExpr = async (
+  conn: DataSourceConnection,
+  req: DbConnDescribeExprRequest
+): Promise<ExprDescription> => {
+  const query = deserializeQueryReq(req.queryStr) as any;
+  return conn.describeExpr(query, req.sql);
 };
 
 // an EngineReqHandler wraps a req in an EngineReq that carries an
@@ -333,6 +343,10 @@ export const serverInit = (ts: TransportServer) => {
   ts.registerInvokeHandler(
     "DataSourceConnection.getColumnStatsMap",
     simpleJSONHandler(exceptionHandler(handleDbConnGetColumnStatsMap))
+  );
+  ts.registerInvokeHandler(
+    "DataSourceConnection.describeExpr",
+    simpleJSONHandler(exceptionHandler(mkEngineReqHandler(dbConnDescribeExpr)))
   );
 };
 

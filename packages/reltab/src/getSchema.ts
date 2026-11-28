@@ -2,7 +2,7 @@
  * get Schema for various related queries
  */
 
-import { SQLDialect } from "./dialect";
+import { ensureDialectColumnType, SQLDialect } from "./dialect";
 import {
   TableQueryRep,
   ProjectQueryRep,
@@ -263,8 +263,12 @@ export const getOrInferColumnType = (
       break;
     case "AsString":
       return dialect.coreColumnTypes.string;
+    case "SqlExp":
+      return ensureDialectColumnType(dialect, colExp.sqlType);
     case "CastExp":
       return colExp.asType;
+    case "CaseExp":
+      return getOrInferColumnType(dialect, inSchema, undefined, colExp.then);
     case "ConstVal":
       switch (typeof colExp.val) {
         case "number":

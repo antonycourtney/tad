@@ -471,6 +471,8 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     selectedColumns,
     onSelectColumn,
     columnColoring,
+    previewColumn,
+    calcColumn,
     clipboard,
     embedded,
   } = props;
@@ -513,11 +515,13 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
       if (schema.columnIndex(cid) == null) {
         return { cid, title: cid, kind: "hidden", formatter: rawText, cellClass: "" };
       }
-      const picked = selectedColumns?.includes(cid) ? "tad-grid-picked" : "";
+      const picked =
+        (selectedColumns?.includes(cid) ? "tad-grid-picked" : "") +
+        (previewColumn?.id === cid ? " tad-grid-preview" : "");
       const cellClass = getColumnCssClassName(schema, cid) ?? "";
       return {
         cid,
-        title: schema.displayName(cid),
+        title: previewColumn?.id === cid ? previewColumn.label : schema.displayName(cid),
         kind: displayKind(schema.columnType(cid)),
         formatter: getColumnFormatter(schema, cid),
         cellClass: cellClass && picked ? cellClass + " " + picked : cellClass || picked,
@@ -532,6 +536,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     pivotColumnDisplayName,
     getColumnFormatter,
     getColumnCssClassName,
+    previewColumn,
   ]);
 
   const frozenCount = isPivoted ? 1 : 0;
@@ -872,6 +877,31 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     },
     [setVirtualY, frozenCount, colWidths, colStarts]
   );
+
+  // The formula bar's preview column comes into view as it appears (as in
+  // the mock-up), keeping the rows where they are:
+  const previewId = previewColumn?.id;
+  const previewShown = React.useRef<string | undefined>(undefined);
+  React.useEffect(() => {
+    if (previewId === previewShown.current) {
+      return;
+    }
+    const col = previewId === undefined ? -1 : columns.findIndex((m) => m.cid === previewId);
+    if (previewId !== undefined && col < 0) {
+      return; // not in the grid yet
+    }
+    previewShown.current = previewId;
+    const el = scrollerRef.current;
+    if (col < frozenCount || !el) {
+      return;
+    }
+    const frozenWidth = frozenCount > 0 ? colWidths[0] : 0;
+    if (colStarts[col] - frozenWidth < el.scrollLeft) {
+      el.scrollLeft = colStarts[col] - frozenWidth;
+    } else if (colStarts[col + 1] > el.scrollLeft + el.clientWidth) {
+      el.scrollLeft = colStarts[col + 1] - el.clientWidth;
+    }
+  }, [previewId, columns, frozenCount, colWidths, colStarts]);
 
   // ------------------------------------------------------------- selection
 
@@ -1441,8 +1471,10 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     return layoutColumns(colItems, frozenCount, (ci, frozenClass) => {
       const meta = columns[ci.index];
       const si = sortInfo.get(meta.cid);
-      const hasMenu = renderHeaderMenu != null && !meta.cid.startsWith("_");
+      const preview = previewColumn?.id === meta.cid;
+      const hasMenu = renderHeaderMenu != null && !meta.cid.startsWith("_") && !(preview && !previewColumn!.menu);
       const menuOpen = headerMenu?.cid === meta.cid;
+      const calc = preview && !previewColumn!.menu ? null : calcColumn?.(meta.cid) ?? null;
       return (
         <div
           key={ci.index}
@@ -1455,8 +1487,10 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
             "tad-grid-header-cell" +
             frozenClass +
             (menuOpen ? " tad-grid-header-menu-open" : "") +
-            (selectedColumns?.includes(meta.cid) ? " tad-grid-header-picked" : "")
+            (selectedColumns?.includes(meta.cid) ? " tad-grid-header-picked" : "") +
+            (preview ? " tad-grid-header-preview" : "")
           }
+          data-fxpreview={preview ? "yes" : undefined}
           style={{ width: ci.size }}
           title={
             hasMenu && onSelectColumn
@@ -1479,6 +1513,14 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
             <TypeIcon kind={meta.kind} />
           </span>
           <span className="tad-grid-header-title">{meta.title}</span>
+          {calc !== null ? (
+            <span
+              className={"tad-grid-fxtag" + (calc.broken !== null ? " tad-grid-fxtag-bad" : "")}
+              title={calc.broken !== null ? `Can’t be calculated: ${calc.broken}` : "Calculated from other columns"}
+            >
+              ƒx
+            </span>
+          ) : null}
           {meta.coloring ? (
             <span
               className="tad-grid-legend"
@@ -1520,6 +1562,8 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     renderHeaderPanel,
     selectedColumns,
     onSelectColumn,
+    previewColumn,
+    calcColumn,
   ]);
 
   const histogramCells = React.useMemo(

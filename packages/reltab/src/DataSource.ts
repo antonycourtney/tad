@@ -68,6 +68,13 @@ export interface DbDriver {
 
   getSqlQueryColumnStatsMap(sqlQuery: string): Promise<ColumnStatsMap>;
 
+  /**
+   * Whether a calculated column's SQL is safe to run here (see
+   * sqlExprCheck.ts): null if so, otherwise why not. Without it, a data
+   * source has no calculated columns.
+   */
+  checkSqlExpr?(sql: string): Promise<string | null>;
+
   getRootNode(): Promise<DataSourceNode>;
   getChildren(path: DataSourcePath): Promise<DataSourceNode[]>;
 
@@ -77,6 +84,9 @@ export interface DbDriver {
   // display name for this connection
   getDisplayName(): Promise<string>;
 }
+
+/** A calculated column's SQL type, or why it can't be used (see describeExpr). */
+export type ExprDescription = { sqlType: string; error?: undefined } | { error: string; sqlType?: undefined };
 
 /**
  * A local or remote connection to a data source.
@@ -95,6 +105,13 @@ export interface DataSourceConnection {
   getTableSchema(tableName: string): Promise<Schema>;
 
   getColumnStatsMap(query: QueryExp): Promise<ColumnStatsMap>;
+
+  /**
+   * What a calculated column's SQL gives over a query's rows: its SQL type,
+   * or why it can't be used (the safety check's reason, or the data
+   * source's error).
+   */
+  describeExpr(query: QueryExp, sql: string): Promise<ExprDescription>;
 
   getRootNode(): Promise<DataSourceNode>;
   getChildren(path: DataSourcePath): Promise<DataSourceNode[]>;
@@ -115,6 +132,8 @@ export class DbDataSource implements DataSourceConnection {
 
   readonly db: DbDriver;
   private tableMap: LeafSchemaMap;
+  /** The safety check's result for each calculated column's SQL. */
+  private sqlChecks: Map<string, Promise<string | null>> = new Map();
 
   constructor(db: DbDriver) {
     this.db = db;
@@ -181,8 +200,44 @@ export class DbDataSource implements DataSourceConnection {
     return rowCount;
   }
 
-  // ensure every table (or base query) mentioned in query is registered:
+  /** Why a calculated column's SQL can't run here, or null if it can (cached). */
+  checkSql(sql: string): Promise<string | null> {
+    let check = this.sqlChecks.get(sql);
+    if (check === undefined) {
+      check =
+        this.db.checkSqlExpr != null
+          ? this.db.checkSqlExpr(sql)
+          : Promise.resolve("This data source doesn’t have calculated columns");
+      this.sqlChecks.set(sql, check);
+    }
+    return check;
+  }
+
+  async describeExpr(query: QueryExp, sql: string): Promise<ExprDescription> {
+    try {
+      const why = await this.checkSql(sql);
+      if (why !== null) {
+        return { error: why };
+      }
+      const baseSql = await this.getSqlForQuery(query);
+      const schema = await this.db.getSqlQuerySchema(
+        `SELECT (${sql}) AS "_expr" FROM (${baseSql}) AS "_base"`
+      );
+      return { sqlType: schema.columnMetadata["_expr"].columnType };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  // ensure every table (or base query) mentioned in query is registered,
+  // and that its calculated columns' SQL is safe to run:
   async ensureLeafDeps(query: QueryExp): Promise<void> {
+    for (const sql of query.sqlExps()) {
+      const why = await this.checkSql(sql);
+      if (why !== null) {
+        throw new Error(`Tad didn’t run a calculated column’s SQL: ${why}`);
+      }
+    }
     const leafDepsMap = query.getLeafDeps();
     for (const [leafKey, leafQuery] of leafDepsMap.entries()) {
       if (this.tableMap[leafKey] === undefined) {

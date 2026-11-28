@@ -4,6 +4,7 @@
  * or the sidebar's Format list).
  */
 import * as React from "react";
+import { DateFormatOptions, formatDateAs } from "../../DateFormatOptions";
 import { StateRef } from "oneref";
 import { ColumnKind, Schema } from "reltab";
 import * as actions from "../../actions";
@@ -24,6 +25,8 @@ const KIND_NAMES: Partial<Record<ColumnKind, string>> = {
   real: "Real",
   string: "Text",
   boolean: "Boolean",
+  date: "Date",
+  timestamp: "Timestamp",
 };
 
 export const kindName = (kind: ColumnKind) => KIND_NAMES[kind] ?? kind;
@@ -92,9 +95,18 @@ export interface FormatEditorProps {
 }
 
 /** What a format does, in a few words (as the header menu's Format… shows it). */
-export function formatSummary(opts: NumFormatOptions | TextFormatOptions): string {
+export function formatSummary(opts: NumFormatOptions | TextFormatOptions | DateFormatOptions): string {
   if (opts instanceof TextFormatOptions) {
     return opts.urlsAsHyperlinks ? "URLs as links" : "Plain text";
+  }
+  if (opts instanceof DateFormatOptions) {
+    return "Like " + formatDateAs("2026-07-13", opts.dateFormat);
+  }
+  if (opts.names) {
+    return "As names";
+  }
+  if (opts.rangeStep) {
+    return "Ranges of " + opts.rangeStep.toLocaleString("en-US");
   }
   switch (opts.formatMethod) {
     case "auto":

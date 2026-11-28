@@ -1,0 +1,206 @@
+/*
+ * Calculated columns (doc/direct-plan.md, phase 3): a new column from a
+ * template, the formula bar's check, preview and fix, and saved columns that
+ * open again, are edited, renamed and deleted.
+ */
+import * as fs from "fs";
+import { Locator, Page } from "@playwright/test";
+import { NewUIControls } from "./new-ui-controls";
+import { expect, GRID_IMPL, test } from "./fixtures";
+import { COLUMNS, countOrders, PARQUET_FILE, tadFile, testFile } from "./test-data";
+import { UI_IMPL } from "./view-controls";
+
+test.skip(UI_IMPL !== "new" || GRID_IMPL !== "dom", "for the new UI, with the DOM grid");
+
+const header = (page: Page, column: string) =>
+  page.locator(`.tad-grid-header-cell[data-col-id="${column}"]`);
+
+const bar = (page: Page) => page.locator(".tui-fxbar");
+const status = (page: Page) => bar(page).getByRole("status");
+const expr = (page: Page) => page.locator("#tad-fx");
+
+/** Open the header menu's New column submenu. */
+const openNewColumn = async (page: Page, column: string): Promise<Locator> => {
+  await header(page, column).click({ button: "right" });
+  const trigger = page.getByRole("menuitem", { name: "New column" });
+  const sub = page.locator(".tui-newcol");
+  await expect(async () => {
+    if (!(await sub.isVisible())) {
+      await trigger.hover();
+      await page.waitForTimeout(200);
+      if (!(await sub.isVisible())) {
+        await trigger.press("ArrowRight");
+      }
+    }
+    await expect(sub).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  return sub;
+};
+
+const num = (s: string | null) => Number((s ?? "").replace(/,/g, ""));
+
+test("a template makes a column after its source, previewed until it's added", async ({ openInTad }) => {
+  const { page, grid } = await openInTad(testFile(PARQUET_FILE));
+  const sub = await openNewColumn(page, "note");
+  await expect(sub).toContainText("From note");
+  await sub.getByRole("menuitem", { name: /^First word/ }).click();
+  await expect(page.locator("#tad-fx-name")).toHaveValue("note_first_word");
+  await expect(expr(page)).toHaveText("split_part(note, ' ', 1)");
+  // Checked, and previewed:
+  await expect(status(page)).toContainText("VARCHAR · 1 value, like Order");
+  await expect(header(page, "__fx")).toHaveClass(/tad-grid-header-preview/);
+  await expect(header(page, "__fx")).toContainText("note_first_word");
+  await bar(page).getByRole("button", { name: "Add column" }).click();
+  await expect(bar(page)).toHaveCount(0);
+  const ids = await grid.columnIds();
+  expect(ids.indexOf("note_first_word")).toBe(ids.indexOf("note") + 1);
+  await expect(header(page, "note_first_word")).not.toHaveClass(/tad-grid-header-preview/);
+  await expect(header(page, "note_first_word").locator(".tad-grid-fxtag")).toHaveCount(1);
+  await grid.expectCellText(await grid.columnIndex("note_first_word"), 0, "Order");
+});
+
+test("an error, with its fix; Enter adds the column", async ({ openInTad }) => {
+  const { page, grid, controls } = await openInTad(testFile(PARQUET_FILE));
+  await (controls as NewUIControls).openViewSettings();
+  await page.getByRole("button", { name: "New column", exact: true }).click();
+  await expect(page.locator("#tad-fx-name")).toBeFocused();
+  await page.keyboard.type("price_each");
+  await page.keyboard.press("Enter");
+  await expect(expr(page)).toBeFocused();
+  await page.keyboard.type("revenue / quantty");
+  await expect(status(page)).toContainText("There’s no column called “quantty”.");
+  await expect(bar(page).getByRole("button", { name: "Add column" })).toBeDisabled();
+  await bar(page).getByRole("button", { name: "Use quantity" }).click();
+  await expect(expr(page)).toHaveText("revenue / quantity");
+  await expect(status(page)).toContainText(/^DOUBLE · from /);
+  await expect(header(page, "__fx")).toContainText("price_each");
+  await expr(page).press("Enter");
+  await expect(bar(page)).toHaveCount(0);
+  const price = await grid.cellText(await grid.columnIndex("unit_price"), 0);
+  const each = await grid.cellText(await grid.columnIndex("price_each"), 0);
+  expect(num(each)).toBeCloseTo(num(price), 1);
+});
+
+test("suggestions follow the caret, and insert", async ({ openInTad }) => {
+  const { page } = await openInTad(testFile(PARQUET_FILE));
+  const sub = await openNewColumn(page, "revenue");
+  await sub.getByRole("menuitem", { name: "Custom expression…" }).click();
+  await expect(expr(page)).toBeFocused();
+  await page.keyboard.type("round(");
+  await expect(status(page)).toContainText("round(number, digits)");
+  await page.keyboard.type("quan");
+  const list = page.getByRole("listbox", { name: "Suggestions" });
+  await expect(list.getByRole("option").first()).toContainText("quantity");
+  await page.keyboard.press("Tab");
+  await expect(expr(page)).toHaveText("revenue round(quantity");
+  await expect(list).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(bar(page)).toHaveCount(0);
+});
+
+const writeTad = (name: string, viewParams: object): string => {
+  const file = testFile(name);
+  const json = JSON.parse(tadFile(testFile(PARQUET_FILE), viewParams));
+  json.tadFileFormatVersion = 5;
+  fs.writeFileSync(file, JSON.stringify(json, null, 2));
+  return file;
+};
+
+test("saved columns open again; one that doesn't work is listed, to be fixed", async ({ openInTad }) => {
+  const file = writeTad("calc-columns.tad", {
+    displayColumns: [...COLUMNS, "rev2", "rev4", "bad"],
+    calcColumns: [
+      { id: "rev2", sql: "revenue * 2", type: "DOUBLE" },
+      { id: "rev4", sql: "rev2 * 2", type: "DOUBLE" },
+      { id: "bad", sql: "nope + 1", type: "INTEGER" },
+    ],
+  });
+  const { page, grid, controls } = await openInTad(file);
+  const revenue = num(await grid.cellText(await grid.columnIndex("revenue"), 0));
+  expect(num(await grid.cellText(await grid.columnIndex("rev4"), 0))).toBeCloseTo(revenue * 4, 1);
+  await expect(header(page, "bad")).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "The calculated column bad doesn’t work" })).toHaveCount(1);
+
+  await (controls as NewUIControls).openViewSettings();
+  const sidebar = page.getByRole("complementary", { name: "View settings" });
+  const fxb = (c: string) => sidebar.getByRole("button", { name: `Edit the calculation for ${c}` });
+  await expect(fxb("bad")).toHaveClass(/tui-bad/);
+  await expect(fxb("bad")).toHaveAttribute("title", /no column called “nope”/);
+
+  // Fix it:
+  await fxb("bad").click();
+  await expect(bar(page)).toHaveAttribute("aria-label", "Edit bad");
+  await expect(status(page)).toContainText("There’s no column called “nope”.");
+  await expr(page).click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("quantity + 1");
+  await expect(status(page)).toContainText(/^INTEGER · from 2 to 21/);
+  await bar(page).getByRole("button", { name: "Save" }).click();
+  await expect(header(page, "bad")).toHaveCount(1);
+  await expect(fxb("bad")).not.toHaveClass(/tui-bad/);
+
+  // Rename rev2: rev4 follows.
+  await fxb("rev2").click();
+  await page.locator("#tad-fx-name").fill("double_rev");
+  await bar(page).getByRole("button", { name: "Save" }).click();
+  await expect(header(page, "rev2")).toHaveCount(0);
+  await expect(header(page, "double_rev")).toHaveCount(1);
+  await fxb("rev4").hover();
+  await expect(fxb("rev4")).toHaveAttribute("title", "= double_rev * 2 (click to edit)");
+  expect(num(await grid.cellText(await grid.columnIndex("rev4"), 0))).toBeCloseTo(revenue * 4, 1);
+
+  // Delete it: rev4 stops working, until ⌘Z.
+  await header(page, "double_rev").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete column" }).click();
+  await expect(header(page, "double_rev")).toHaveCount(0);
+  await expect(header(page, "rev4")).toHaveCount(0);
+  await expect(fxb("rev4")).toHaveClass(/tui-bad/);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Deleted double_rev. rev4 used it, so it doesn’t work now." })
+  ).toHaveCount(1);
+  await page.locator(".tad-grid").click({ position: { x: 5, y: 60 } });
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(header(page, "double_rev")).toHaveCount(1);
+  await expect(header(page, "rev4")).toHaveCount(1);
+  await expect(fxb("rev4")).not.toHaveClass(/tui-bad/);
+});
+
+test("a filter on a calculated column, and its export", async ({ openInTad }, testInfo) => {
+  const file = writeTad("calc-filter.tad", {
+    displayColumns: [...COLUMNS, "rev2"],
+    calcColumns: [{ id: "rev2", sql: "revenue * 2", type: "DOUBLE" }],
+    filterExp: {
+      expType: "FilterExp",
+      op: "AND",
+      opArgs: [
+        { expType: "BinRelExp", op: "GT", lhs: { expType: "ColRef", colName: "rev2" }, rhs: { expType: "ConstVal", val: 1000 } },
+      ],
+    },
+  });
+  const { app, page, grid } = await openInTad(file);
+  const rows = await countOrders("revenue * 2 > 1000");
+  await grid.expectRowCount(rows);
+
+  await app.evaluate(({ BrowserWindow }) => {
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.webContents.send("open-export-begin-dialog", { openState: true });
+    }
+  });
+  const dialog = page.getByRole("dialog");
+  const rowsText = rows.toLocaleString("en-US");
+  await expect(dialog).toContainText(`Export ${rowsText} rows`);
+  await dialog.getByRole("button", { name: "CSV", exact: true }).click();
+  const out = testInfo.outputPath("rev2.csv");
+  await dialog.getByRole("textbox", { name: /export to file/i }).fill(out);
+  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  const done = page.getByRole("dialog").filter({ hasText: `Exported ${rowsText} rows` });
+  await expect(done).toBeVisible({ timeout: 30_000 });
+  await done.getByRole("button", { name: "OK" }).click();
+  const lines = fs.readFileSync(out, "utf8").trim().split("\n");
+  expect(lines).toHaveLength(rows + 1);
+  const head = lines[0].split(",");
+  expect(head).toContain("rev2");
+  const [revenue, rev2] = [head.indexOf("revenue"), head.indexOf("rev2")];
+  const first = lines[1].split(",");
+  expect(Number(first[rev2])).toBeCloseTo(Number(first[revenue]) * 2, 1);
+});

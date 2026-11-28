@@ -5,7 +5,12 @@ import { QueryExp, ColumnType } from "reltab"; // eslint-disable-line
 import * as reltab from "reltab"; // eslint-disable-line
 
 import { TextFormatOptions } from "./TextFormatOptions";
+import { DateFormatOptions } from "./DateFormatOptions";
 import { NumFormatOptions } from "./NumFormatOptions";
+import { calcFormatter, calcInfo, isLabelColumn } from "./calcColumns";
+
+/** A date part's format, from its type's default: plain (2026, not 2,026), as in the mock-up. */
+const plainPartFormat = (f: NumFormatOptions): NumFormatOptions => f.set("commas", false) as NumFormatOptions;
 import {
   CellFormatter,
   ClickHandler,
@@ -90,6 +95,8 @@ const deserializeFormatOptions = (
     ret = new TextFormatOptions(jsObj);
   } else if (jsObj.type === "NumFormatOptions") {
     ret = new NumFormatOptions(jsObj);
+  } else if (jsObj.type === "DateFormatOptions") {
+    ret = new DateFormatOptions(jsObj);
   } else {
     console.error("could not deserialize FormatOptions: ", jsObj);
     ret = null;
@@ -439,7 +446,16 @@ export class ViewParams
 
   getAggFn(schema: reltab.Schema, cid: string): reltab.AggFn {
     const aggFn = this.aggMap[cid];
-    return aggFn != null ? aggFn : this.getDefaultAggFn(schema.columnType(cid));
+    if (aggFn != null) {
+      return aggFn;
+    }
+    // Years, months, ranges and the like are labels: in pivot rows they show
+    // their one value, not a sum (as in the mock-up).
+    const calc = this.calcColumns.find((c) => c.id === cid);
+    if (calc !== undefined && isLabelColumn(calc.sql, this.columnFormats.get(cid) as any)) {
+      return "uniq";
+    }
+    return this.getDefaultAggFn(schema.columnType(cid));
   }
 
   /** The aggregation function a column of this type gets by default. */
@@ -484,6 +500,11 @@ export class ViewParams
       formatOpts = this.defaultFormats.get(
         schema.columnType(cid).kind
       ) as FormatOptions;
+      // A date's part (year(d) …) shows plainly: 2026, not 2,026.
+      const calc = this.calcColumns.find((c) => c.id === cid);
+      if (calc !== undefined && formatOpts instanceof NumFormatOptions && calcInfo(calc.sql).part !== undefined) {
+        formatOpts = plainPartFormat(formatOpts);
+      }
     }
 
     return formatOpts;
@@ -492,6 +513,17 @@ export class ViewParams
   getColumnFormatter(schema: reltab.Schema, cid: string): CellFormatter {
     const cf = this.getColumnFormat(schema, cid);
     const ct = schema.columnType(cid);
+    const calc = this.calcColumns.find((c) => c.id === cid);
+    if (calc !== undefined) {
+      const own = this.columnFormats.get(cid) as any;
+      const special = calcFormatter(calc.sql, own, ct.kind, (v) => ct.stringRender(v));
+      if (special !== null) {
+        return special;
+      }
+    }
+    if (cf instanceof DateFormatOptions) {
+      return cf.formatterFor((v) => ct.stringRender(v));
+    }
     const ff: CellFormatter =
       cf != null ? cf.getFormatter() : defaultCellFormatter(ct);
     return ff;

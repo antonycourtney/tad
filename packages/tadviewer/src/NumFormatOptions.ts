@@ -20,6 +20,13 @@ export interface NumFormatOptionsProps {
   decimalPlaces: number | undefined;
   exponential: boolean;
   formatMethod: FormatMethod;
+  /**
+   * A calculated column's labels (phase 3): a month, weekday or quarter
+   * number as its name, or each value as the range of `rangeStep` it starts
+   * (see calcColumns.ts's calcFormatter).
+   */
+  names: boolean;
+  rangeStep: number | null;
 }
 
 const defaultNumFormatOptionsProps: NumFormatOptionsProps = {
@@ -28,6 +35,8 @@ const defaultNumFormatOptionsProps: NumFormatOptionsProps = {
   decimalPlaces: 2,
   exponential: false,
   formatMethod: "auto",
+  names: false,
+  rangeStep: null,
 };
 
 const AUTO_SIGNIFICANT_DIGITS = 12;
@@ -70,6 +79,8 @@ export class NumFormatOptions
   public readonly commas!: boolean;
   public readonly decimalPlaces!: number | undefined;
   public readonly exponential!: boolean;
+  public readonly names!: boolean;
+  public readonly rangeStep!: number | null;
 
   getFormatter(): CellFormatter {
     const fmtOpts = {

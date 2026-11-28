@@ -16,7 +16,7 @@ import { mutableGet, addStateChangeListener } from "oneref";
 
 import * as paging from "./paging";
 import * as util from "./util";
-import { ViewState } from "./ViewState";
+import { shownParams, shownQuery, shownSchema, ViewState } from "./ViewState";
 import { Timer, TimerUpdater } from "./Timer";
 import _ from "lodash";
 
@@ -368,6 +368,8 @@ export class PivotRequester {
    * are stale, and dropped.
    */
   pendingViewParams: ViewParams | undefined | null;
+  /** The base query (the table and its calculated columns) of the latest change seen. */
+  pendingBaseQuery: reltab.QueryExp | null;
   /** The ViewParams of currentQueryView. */
   currentViewParams: ViewParams | undefined | null;
   currentQueryView: QueryView | undefined | null; // set when resolved
@@ -404,6 +406,7 @@ export class PivotRequester {
     this.currentQueryView = null;
     this.currentViewParams = null;
     this.pendingViewParams = null;
+    this.pendingBaseQuery = null;
     this.settleTimer = null;
     this.lastChangeTime = 0;
     this.dataRequestSeq = 0;
@@ -421,8 +424,8 @@ export class PivotRequester {
   }
 
   /** Whether results for these ViewParams are still wanted. */
-  isCurrent(viewParams: ViewParams): boolean {
-    return viewParams === this.pendingViewParams;
+  isCurrent(viewParams: ViewParams, baseQuery: reltab.QueryExp | null = this.pendingBaseQuery): boolean {
+    return viewParams === this.pendingViewParams && baseQuery === this.pendingBaseQuery;
   }
 
   // issue a data request from a QueryView (for viewParams) and the
@@ -477,8 +480,10 @@ export class PivotRequester {
     if (viewState === null) {
       return;
     }
-    const viewParams = viewState.viewParams;
-    if (!this.isCurrent(viewParams)) {
+    // What the grid shows: the view, with the formula bar's preview column.
+    const viewParams = shownParams(viewState);
+    const baseQuery = shownQuery(viewState);
+    if (!this.isCurrent(viewParams, baseQuery)) {
       return;
     }
     // TODO: interrupt the queries for earlier settings (their results are
@@ -487,8 +492,8 @@ export class PivotRequester {
     // this.currentQueryView, which may be stale.
     const qreq = requestQueryView(
       viewState.dbc,
-      viewState.baseQuery,
-      viewState.baseSchema,
+      baseQuery,
+      shownSchema(viewState),
       viewParams,
       appState.showRecordCount,
       viewState.queryView,
@@ -497,7 +502,7 @@ export class PivotRequester {
     );
     qreq
       .then((queryView) => {
-        if (!this.isCurrent(viewParams)) {
+        if (!this.isCurrent(viewParams, baseQuery)) {
           return null; // the view changed since; its own query follows
         }
         this.currentQueryView = queryView;
@@ -523,7 +528,7 @@ export class PivotRequester {
         return this.sendDataRequest(stateRef, queryView, viewParams);
       })
       .catch((err) => {
-        if (!this.isCurrent(viewParams)) {
+        if (!this.isCurrent(viewParams, baseQuery)) {
           return; // an error for settings since changed
         }
         console.error(
@@ -561,10 +566,12 @@ export class PivotRequester {
       return;
     }
 
-    const viewParams = viewState.viewParams;
+    const viewParams = shownParams(viewState);
+    const baseQuery = shownQuery(viewState);
 
-    if (viewParams !== this.pendingViewParams) {
+    if (viewParams !== this.pendingViewParams || baseQuery !== this.pendingBaseQuery) {
       this.pendingViewParams = viewParams;
+      this.pendingBaseQuery = baseQuery;
       const now = Date.now();
       const settling = now - this.lastChangeTime < SETTLE_MS;
       this.lastChangeTime = now;
