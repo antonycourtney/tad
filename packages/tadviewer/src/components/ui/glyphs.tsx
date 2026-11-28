@@ -97,3 +97,56 @@ export const AZGlyph = ({ size = 16, stroke = 1.35 }) => (
     <path d="M9.25 9h4.5l-4.5 5.25h4.5" />
   </Glyph>
 );
+
+/** The Sort shelf's mark: arrows up and down. */
+export const SortRowsGlyph = ({ size = 12, stroke = 1.5 }) => (
+  <Glyph size={size} stroke={stroke}>
+    <path d="M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10M8.5 10.5 11 13l2.5-2.5" />
+  </Glyph>
+);
+
+/** Show: an eye. */
+export const ShowGlyph = ({ size = 14, stroke = 1.5 }) => (
+  <Glyph size={size} stroke={stroke}>
+    <path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z" />
+    <circle cx="8" cy="8" r="2" />
+  </Glyph>
+);
+
+/** Back to the default: an anticlockwise arrow. */
+export const ResetGlyph = ({ size = 13, stroke = 1.6 }) => (
+  <Glyph size={size} stroke={stroke}>
+    <path d="M3.2 8.6A4.8 4.8 0 1 0 4.6 4.6" />
+    <path d="M4.6 1.9v2.9h2.9" />
+  </Glyph>
+);
+
+/** More: three dots. */
+export const MoreGlyph = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+    <circle cx="3.5" cy="8" r="1.3" />
+    <circle cx="8" cy="8" r="1.3" />
+    <circle cx="12.5" cy="8" r="1.3" />
+  </svg>
+);
+
+/** Close: a cross. */
+export const CloseGlyph = ({ size = 12, stroke = 1.8 }) => (
+  <Glyph size={size} stroke={stroke}>
+    <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+  </Glyph>
+);
+
+/** A row's chevron (it turns to point down when the row's card is open). */
+export const ChevGlyph = ({ size = 10, stroke = 2 }) => (
+  <Glyph size={size} stroke={stroke}>
+    <path d="m6 3.5 4.5 4.5L6 12.5" />
+  </Glyph>
+);
+
+/** Part of a set: a dash. */
+export const DashGlyph = ({ size = 10, stroke = 2.6 }) => (
+  <Glyph size={size} stroke={stroke}>
+    <path d="M4 8h8" />
+  </Glyph>
+);

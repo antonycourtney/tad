@@ -109,9 +109,11 @@ export interface FormatDefaultsProps {
 
 const defaultFormatDefaultProps: FormatDefaultsProps = {
   string: new TextFormatOptions(),
+  // Automatic, as on the mock-up's boards: whole numbers show as they did
+  // with 0 decimal places (Custom, before 2026-11), and Custom starts at 0.
   integer: new NumFormatOptions({
     decimalPlaces: 0,
-    formatMethod: "toLocaleString",
+    formatMethod: "auto",
   }),
   real: new NumFormatOptions({
     formatMethod: "auto",
@@ -120,6 +122,10 @@ const defaultFormatDefaultProps: FormatDefaultsProps = {
     decimalPlaces: 0,
   }), // for now...
 };
+
+/** Tad's own default format for a column kind, if it has one. */
+export const builtinDefaultFormat = (kind: string): FormatOptions | undefined =>
+  (defaultFormatDefaultProps as any)[kind];
 
 // Saved formats may lack fields (e.g. if saved by an older version of Tad).
 // Missing fields get the default format for the column kind, rather than the

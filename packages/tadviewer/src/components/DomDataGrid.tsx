@@ -460,6 +460,8 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     onSetColumnOrder,
     renderHeaderMenu,
     renderHeaderPanel,
+    selectedColumns,
+    onSelectColumn,
     clipboard,
     embedded,
   } = props;
@@ -502,16 +504,19 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
       if (schema.columnIndex(cid) == null) {
         return { cid, title: cid, kind: "hidden", formatter: rawText, cellClass: "" };
       }
+      const picked = selectedColumns?.includes(cid) ? "tad-grid-picked" : "";
+      const cellClass = getColumnCssClassName(schema, cid) ?? "";
       return {
         cid,
         title: schema.displayName(cid),
         kind: displayKind(schema.columnType(cid)),
         formatter: getColumnFormatter(schema, cid),
-        cellClass: getColumnCssClassName(schema, cid) ?? "",
+        cellClass: cellClass && picked ? cellClass + " " + picked : cellClass || picked,
       };
     });
   }, [
     schema,
+    selectedColumns,
     gridColIds,
     pivotColumnDisplayName,
     getColumnFormatter,
@@ -1342,6 +1347,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     const meta = columns[colIndex];
     const startX = e.clientX;
     const shiftKey = e.shiftKey;
+    const addKey = e.metaKey || e.ctrlKey;
     const movable = colIndex >= frozenCount && !meta.cid.startsWith("_");
     let dragging = false;
     const onMove = (me: PointerEvent) => {
@@ -1369,7 +1375,15 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
           colIds.splice(to > colIndex ? to - 1 : to, 0, moved);
           onSetColumnOrder?.(colIds.filter((cid) => !cid.startsWith("_")));
         }
-      } else if (!meta.cid.startsWith("_")) {
+      } else if (meta.cid.startsWith("_")) {
+        // (the pivot column)
+      } else if (onSelectColumn && (addKey || shiftKey)) {
+        onSelectColumn(
+          meta.cid,
+          addKey ? "toggle" : "run",
+          gridColIds.filter((cid) => !cid.startsWith("_"))
+        );
+      } else {
         sortBy(meta.cid, shiftKey);
       }
     };
@@ -1427,10 +1441,17 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
           data-col={ci.index}
           data-col-id={meta.cid}
           className={
-            "tad-grid-header-cell" + frozenClass + (menuOpen ? " tad-grid-header-menu-open" : "")
+            "tad-grid-header-cell" +
+            frozenClass +
+            (menuOpen ? " tad-grid-header-menu-open" : "") +
+            (selectedColumns?.includes(meta.cid) ? " tad-grid-header-picked" : "")
           }
           style={{ width: ci.size }}
-          title={meta.title}
+          title={
+            hasMenu && onSelectColumn
+              ? `Sort by ${meta.title}. ⌘-click to select it, Shift-click to select a run`
+              : meta.title
+          }
           onPointerDown={(e) => headerHandlers.current.down(e, ci.index)}
           onContextMenu={
             hasMenu
@@ -1479,6 +1500,8 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     headerMenu,
     renderHeaderMenu,
     renderHeaderPanel,
+    selectedColumns,
+    onSelectColumn,
   ]);
 
   const histogramCells = React.useMemo(

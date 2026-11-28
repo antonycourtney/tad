@@ -586,6 +586,14 @@ export interface DataGridProps {
     items: any[][]
   ) => void;
   onSetColumnOrder?: (displayColumns: string[]) => void;
+  /** The selected columns (new UI, DomDataGrid only): their headers and cells are tinted. */
+  selectedColumns?: readonly string[];
+  /**
+   * ⌘-click (Ctrl-click) on a header adds or removes its column from the
+   * selection ("toggle"); Shift-click selects the run from the last one
+   * ("run", in the headers' order). Without it, Shift-click adds a sort key.
+   */
+  onSelectColumn?: (column: string, how: "toggle" | "run", order: string[]) => void;
   openURL: OpenURLFn;
   embedded: boolean;
 }

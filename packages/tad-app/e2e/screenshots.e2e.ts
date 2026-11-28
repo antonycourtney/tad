@@ -6,6 +6,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import { expect, GRID_IMPL, test } from "./fixtures";
+import { NewUIControls } from "./new-ui-controls";
 import { UI_IMPL } from "./view-controls";
 import {
   ensureWideTable,
@@ -177,31 +178,28 @@ test.describe("data sources", () => {
 test.describe("view sidebar", () => {
   test.skip(UI_IMPL !== "new", "for the new UI only (not TAD_UI=blueprint)");
 
-  test("layout, aggregation and format", async ({ openInTad }) => {
+  test("the Direct sidebar: at rest, one column, several, a type default", async ({ openInTad }) => {
     const { page, controls } = await openInTad(testFile(SORTED_TAD_FILE), { windowSize });
-    await controls.setPivot(["region", "country"]);
+    await controls.setPivot(["region"]);
     await controls.setShown("note", false);
     await controls.setAggregation("unit_price", "avg");
-    const sidebar = page.getByRole("complementary", { name: "View settings" });
-    const mode = (name: string) =>
-      sidebar
-        .getByRole("group", { name: "Column list shows" })
-        .getByRole("button", { name, exact: true })
-        .click();
-    await mode("Layout");
+    const nc = controls as NewUIControls;
     await page.mouse.move(700, 700);
     await page.waitForTimeout(500);
-    await page.screenshot({ path: shot("sidebar-layout") });
+    await page.screenshot({ path: shot("sidebar-rest") });
 
-    await mode("Aggregation");
+    await nc.row("revenue").locator(".tui-mname").click();
     await page.waitForTimeout(300);
-    await page.screenshot({ path: shot("sidebar-aggregation") });
+    await page.screenshot({ path: shot("sidebar-one") });
 
-    await mode("Format");
-    await sidebar.locator('[data-format="default:real"]').click();
-    await expect(page.locator(".tui-pop .tui-preview")).toBeVisible();
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: shot("sidebar-format") });
+    await nc.row("quantity").locator(".tui-mname").click();
+    await nc.row("revenue").locator(".tui-mname").click({ modifiers: ["Shift"] });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: shot("sidebar-many") });
+
+    await nc.openCard({ kind: "integer" });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: shot("sidebar-default") });
   });
 
   test("A to Z, and a wider sidebar", async ({ openInTad }) => {

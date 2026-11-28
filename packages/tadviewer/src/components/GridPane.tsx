@@ -7,6 +7,8 @@ import { AppState } from "../AppState";
 import { DataRow } from "../PagedDataView";
 import { ViewState } from "../ViewState";
 import * as actions from "../actions";
+import * as columnActions from "../columnActions";
+import * as colSel from "../columnSelection";
 import * as util from "../util";
 import { DataGrid, DataGridProps, HeaderPanel } from "./DataGrid";
 import { HeaderMenu, HeaderPanelContent } from "./ui/HeaderMenu";
@@ -265,6 +267,17 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     [viewState, stateRef]
   );
 
+  // The column selection (new UI), shared with the sidebar's list:
+  const selectedColumns = newUI ? viewState.colSel.sel : undefined;
+  const onSelectColumn = React.useCallback(
+    (column: string, how: "toggle" | "run", order: string[]) =>
+      columnActions.updateSelection(
+        (s) => (how === "toggle" ? colSel.toggleSelected(s, column) : colSel.selectRun(s, column, order)),
+        stateRef
+      ),
+    [stateRef]
+  );
+
   const dataGridProps: DataGridProps = {
     dataView,
     showColumnHistograms,
@@ -284,6 +297,8 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     onSetColumnOrder,
     renderHeaderMenu,
     renderHeaderPanel,
+    selectedColumns,
+    onSelectColumn: newUI ? onSelectColumn : undefined,
     sortKey,
     filteredColumns: filtered,
     pivotCountColumn,

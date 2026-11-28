@@ -1,13 +1,20 @@
 /*
  * A column header's menu (its ▾ button, or right-click): sort, pivot,
- * filter, format, aggregation, hide. The grid (DomDataGrid) owns the menu's
- * root and trigger; this is the menu itself.
+ * filter, format, aggregation, hide. When the column is one of several
+ * selected, the menu is for the selection instead (as on the mock-up's
+ * Direct-Many board). "Format…" opens the column's settings card in the
+ * sidebar. The grid (DomDataGrid) owns the menu's root and trigger; this is
+ * the menu itself.
  */
 import * as React from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { StateRef } from "oneref";
 import { AggFn } from "reltab";
 import * as actions from "../../actions";
+import * as columnActions from "../../columnActions";
+import { nCols } from "../../columnActions";
+import { inListOrder } from "../../columnEdits";
+import * as sel from "../../columnSelection";
 import { AppState } from "../../AppState";
 import { filteredColumns } from "../../filterChips";
 import { requestColumnFilter } from "../../uiEvents";
@@ -25,12 +32,14 @@ import {
   FormatGlyph,
   HideGlyph,
   PivotGlyph,
+  ShowGlyph,
   SortDownGlyph,
   SortUpGlyph,
   TickGlyph,
 } from "./glyphs";
+import { kindsOf } from "./ColumnCard";
 import { typeIcon } from "./typeIcon";
-import { aggChoices, aggLabel, aggTitle } from "./ViewSidebar";
+import { aggChoices, aggLabel, aggTitle, inAggOrder } from "./aggs";
 import "./ui.css";
 
 export interface HeaderMenuProps {
@@ -61,12 +70,17 @@ const Item: React.FC<{
 );
 
 /** The menu, as in the mock-up: a title, then sort, pivot, filter, format, hide, and the aggregation. */
-export const HeaderMenu: React.FC<HeaderMenuProps> = ({
-  column,
-  viewState,
-  stateRef,
-  showPanel,
-}) => {
+export const HeaderMenu: React.FC<HeaderMenuProps> = (props) => {
+  const { column, viewState } = props;
+  const { sel: selected } = viewState.colSel;
+  return selected.length > 1 && selected.includes(column) ? (
+    <SelectionMenu {...props} />
+  ) : (
+    <ColumnMenu {...props} />
+  );
+};
+
+const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) => {
   const { viewParams, baseSchema: schema } = viewState;
   const sortKey = viewParams.sortKey;
   const sortIdx = sortKey.findIndex(([c]) => c === column);
@@ -127,7 +141,10 @@ export const HeaderMenu: React.FC<HeaderMenuProps> = ({
           </Item>
         ) : null}
         <DropdownMenu.Separator className="tui-sep" />
-        <Item icon={<PivotGlyph />} onSelect={() => actions.togglePivot(column, stateRef)}>
+        <Item
+          icon={<PivotGlyph />}
+          onSelect={() => columnActions.setPivotRows([column], !pivoted, stateRef)}
+        >
           {pivoted ? "Remove from pivot" : `Pivot by ${name}`}
         </Item>
         <Item
@@ -145,15 +162,12 @@ export const HeaderMenu: React.FC<HeaderMenuProps> = ({
           <Item
             icon={<FormatGlyph />}
             aside={ownFormat ? formatSummary(format) : "Default"}
-            onSelect={() => {
-              focusElsewhere.current = true;
-              showPanel("format");
-            }}
+            onSelect={() => columnActions.openColumnCard([column], stateRef)}
           >
             Format…
           </Item>
         ) : null}
-        <Item icon={<HideGlyph />} onSelect={() => actions.toggleShown(column, stateRef)}>
+        <Item icon={<HideGlyph />} onSelect={() => columnActions.setShown([column], false, stateRef)}>
           Hide column
         </Item>
         <DropdownMenu.Separator className="tui-sep" />
@@ -178,6 +192,100 @@ export const HeaderMenu: React.FC<HeaderMenuProps> = ({
             ))}
           </DropdownMenu.RadioGroup>
         </DropdownMenu.Group>
+      </DropdownMenu.Content>
+    </DropdownMenu.Portal>
+  );
+};
+
+/** The menu for a selection of columns, from the header of one of them. */
+const SelectionMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) => {
+  const { viewParams: vp, baseSchema: schema, colSel } = viewState;
+  const cs = inListOrder(vp, schema.columns, colSel.sel as string[]);
+  const names = cs.map((c) => schema.displayName(c));
+  const allPiv = cs.every((c) => vp.vpivots.includes(c));
+  const aggs = cs.map((c) => vp.getAggFn(schema, c));
+  const common = aggs.every((a) => a === aggs[0]) ? aggs[0] : "";
+  const choices = inAggOrder(Array.from(new Set(cs.flatMap((c) => aggChoices(schema.columnType(c))))));
+  const isNum = (c: string) => ["integer", "real"].includes(schema.columnType(c).kind);
+  const texts = cs.filter((c) => schema.columnType(c).kind === "string");
+  const fmts = cs.map((c) => editableFormat({ column: c }, vp, schema));
+  const fmt0 = fmts[0] ? formatSummary(fmts[0]) : "";
+  const fmtAside = fmts.every((f) => f !== null && formatSummary(f) === fmt0) ? fmt0 : "Mixed";
+  const textAggs = texts.length > 0 ? aggChoices(schema.columnType(texts[0])).map(aggLabel) : [];
+  return (
+    <DropdownMenu.Portal>
+      <DropdownMenu.Content
+        className="tad-ui tui-menu tui-colmenu tui-setmenu"
+        align="end"
+        sideOffset={4}
+        collisionPadding={8}
+        aria-label={`The ${nCols(cs.length)} selected`}
+      >
+        <DropdownMenu.Label className="tui-mtitle">
+          <span className="tui-mtitle-name">{nCols(cs.length)}</span>
+          <span className="tui-mtitle-type">{kindsOf(schema, cs)}</span>
+        </DropdownMenu.Label>
+        <div className="tui-smnames">
+          {names.slice(0, 5).join(", ") + (names.length > 5 ? ` and ${names.length - 5} more` : "")}
+        </div>
+        <Item icon={<SortUpGlyph />} onSelect={() => columnActions.sortBy(cs, "asc", stateRef)}>
+          Sort ascending
+        </Item>
+        <Item icon={<SortDownGlyph />} onSelect={() => columnActions.sortBy(cs, "desc", stateRef)}>
+          Sort descending
+        </Item>
+        <DropdownMenu.Separator className="tui-sep" />
+        <Item icon={<PivotGlyph />} onSelect={() => columnActions.setPivotRows(cs, !allPiv, stateRef)}>
+          {allPiv ? "Remove them from pivot rows" : "Pivot rows by these, in order"}
+        </Item>
+        <DropdownMenu.Separator className="tui-sep" />
+        <Item icon={<ShowGlyph />} onSelect={() => columnActions.showOnly(cs, stateRef)}>
+          Show only these
+        </Item>
+        <Item icon={<HideGlyph />} onSelect={() => columnActions.setShown(cs, false, stateRef)}>
+          Hide these {cs.length}
+        </Item>
+        <Item
+          icon={<FormatGlyph />}
+          aside={fmtAside}
+          onSelect={() => columnActions.openColumnCard(cs, stateRef)}
+        >
+          Format…
+        </Item>
+        <DropdownMenu.Separator className="tui-sep" />
+        <DropdownMenu.Group className="tui-mgroup">
+          <DropdownMenu.Label className="tui-mgroup-label">In pivot rows, show</DropdownMenu.Label>
+          <DropdownMenu.RadioGroup
+            className="tui-seg tui-wrap"
+            value={common}
+            onValueChange={(v) => columnActions.setAggs(cs, v as AggFn, stateRef)}
+          >
+            {choices.map((fn) => (
+              <DropdownMenu.RadioItem
+                key={fn}
+                value={fn}
+                className="tui-segb"
+                title={aggTitle(fn)}
+                onSelect={(e) => e.preventDefault()}
+              >
+                {aggLabel(fn)}
+              </DropdownMenu.RadioItem>
+            ))}
+          </DropdownMenu.RadioGroup>
+          {texts.length > 0 && cs.some(isNum) ? (
+            <span className="tui-mgroup-note">
+              Text columns take {textAggs.slice(0, -1).join(", ")} or {textAggs[textAggs.length - 1]}
+            </span>
+          ) : null}
+        </DropdownMenu.Group>
+        <DropdownMenu.Separator className="tui-sep" />
+        <Item
+          onSelect={() =>
+            columnActions.updateSelection((s) => ({ ...s, sel: [column], anchor: column }), stateRef)
+          }
+        >
+          Select only {schema.displayName(column)}
+        </Item>
       </DropdownMenu.Content>
     </DropdownMenu.Portal>
   );

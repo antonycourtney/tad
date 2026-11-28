@@ -1,7 +1,9 @@
 /*
- * The new UI's view settings sidebar (TAD_UI=new): the shelves, the column
- * list's modes and dragging by mouse. Keyboard dragging, and the settings
- * themselves, are covered by view-controls.e2e.ts through the driver.
+ * The new UI's view settings sidebar (TAD_UI=new; the Direct design, see
+ * doc/direct-plan.md): the shelves, the column list, its settings cards and
+ * dragging by mouse. Keyboard dragging, and the settings themselves, are
+ * covered by view-controls.e2e.ts through the driver; selecting columns and
+ * changing several at once by journeys.e2e.ts.
  */
 import { Locator, Page } from "@playwright/test";
 import { expect, GRID_IMPL, test } from "./fixtures";
@@ -12,31 +14,28 @@ test.skip(UI_IMPL !== "new", "for the new UI");
 
 const sidebar = (page: Page) => page.getByRole("complementary", { name: "View settings" });
 
-const shelf = (page: Page, name: "Pivot" | "Sort") =>
+const shelf = (page: Page, name: "Rows" | "Sort") =>
   sidebar(page).getByRole("group", { name, exact: true });
 
-const shelfOrder = (page: Page, name: "Pivot" | "Sort") =>
+const shelfOrder = (page: Page, name: "Rows" | "Sort") =>
   shelf(page, name)
     .locator(".tui-shelfchip")
     .evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.column));
 
-const shownOrder = (page: Page) =>
+/** The column list's order (shown and hidden columns). */
+const listOrder = (page: Page) =>
   sidebar(page)
-    .locator(".tui-colrow[data-column]:not(.tui-hidden)")
+    .getByRole("list", { name: "Columns" })
+    .locator(".tui-mrow[data-column]")
     .evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.column));
+
+const row = (page: Page, c: string) => sidebar(page).locator(`.tui-mrow[data-column="${c}"]`);
 
 /** Check the pivot column's title (which only the DOM grid's header shows). */
 const expectPivotTitle = async (page: Page, text: string) => {
   if (GRID_IMPL === "dom") {
     await expect(page.locator('.tad-grid-header-cell[data-col-id="_pivot"]')).toContainText(text);
   }
-};
-
-const mode = async (page: Page, name: string) => {
-  await sidebar(page)
-    .getByRole("group", { name: "Column list shows" })
-    .getByRole("button", { name, exact: true })
-    .click();
 };
 
 /** Drag one element onto another with the mouse, in small steps (as dnd-kit needs). */
@@ -66,7 +65,7 @@ test("the shelves: remove, flip the sort, drag to reorder", async ({ openInTad }
   // The column list's boxes show each column's place in the pivot, and the
   // shelves join their chips with "›" and "then":
   await expect(sidebar(page).getByRole("button", { name: "Pivot by country" })).toHaveText("2");
-  await expect(shelf(page, "Pivot")).toContainText("region›country");
+  await expect(shelf(page, "Rows")).toContainText("region›country");
   await expect(shelf(page, "Sort").getByRole("button", { name: /^Sort quantity/ })).toHaveText(
     "desc"
   );
@@ -80,32 +79,34 @@ test("the shelves: remove, flip the sort, drag to reorder", async ({ openInTad }
   // Drag country before region:
   await drag(
     page,
-    shelf(page, "Pivot").locator('[data-column="country"] .tui-shelfchip-name'),
-    shelf(page, "Pivot").locator('[data-column="region"] .tui-shelfchip-name')
+    shelf(page, "Rows").locator('[data-column="country"] .tui-shelfchip-name'),
+    shelf(page, "Rows").locator('[data-column="region"] .tui-shelfchip-name')
   );
-  await expect.poll(() => shelfOrder(page, "Pivot")).toEqual(["country", "region"]);
+  await expect.poll(() => shelfOrder(page, "Rows")).toEqual(["country", "region"]);
   await expectPivotTitle(page, "country › region");
 
   // × removes:
-  await shelf(page, "Pivot").getByRole("button", { name: "Remove country from the pivot" }).click();
-  await expect.poll(() => shelfOrder(page, "Pivot")).toEqual(["region"]);
+  // × removes (and shows the column again, as pivoting hid it):
+  await expect(sidebar(page).getByRole("button", { name: "Show country" })).toHaveAttribute("aria-pressed", "false");
+  await shelf(page, "Rows").getByRole("button", { name: "Remove country from the rows" }).click();
+  await expect.poll(() => shelfOrder(page, "Rows")).toEqual(["region"]);
+  await expect(sidebar(page).getByRole("button", { name: "Show country" })).toHaveAttribute("aria-pressed", "true");
   await shelf(page, "Sort").getByRole("button", { name: "Remove quantity from the sort" }).click();
-  await expect(shelf(page, "Sort")).toContainText("click Sort below");
+  await expect(shelf(page, "Sort")).toContainText("Drag columns here");
   await expect.poll(() => grid.rowCount()).toBe(5);
 });
 
 test("the column list: drag to reorder, show all, search", async ({ openInTad }) => {
   const { page, controls, grid } = await openInTad(testFile(PARQUET_FILE));
   await controls.openViewSettings();
-  const before = (await shownOrder(page)) as string[];
-  const row = (c: string) => sidebar(page).locator(`.tui-colrow[data-column="${c}"]`);
+  const before = (await listOrder(page)) as string[];
 
   // Drag quantity (by its grip) above region:
-  await row("quantity").hover();
-  await drag(page, row("quantity").locator(".tui-grip"), row("region"));
+  await row(page, "quantity").hover();
+  await drag(page, row(page, "quantity").locator(".tui-grip"), row(page, "region"));
   const moved = before.filter((c) => c !== "quantity");
   moved.splice(moved.indexOf("region"), 0, "quantity");
-  await expect.poll(() => shownOrder(page)).toEqual(moved);
+  await expect.poll(() => listOrder(page)).toEqual(moved);
   await expect.poll(() => grid.columnIds()).toEqual(moved);
 
   // With one column hidden, "all" is mixed; a click shows every column:
@@ -119,7 +120,7 @@ test("the column list: drag to reorder, show all, search", async ({ openInTad })
   // Search narrows the list:
   const search = sidebar(page).getByRole("textbox", { name: "Find a column" });
   await search.fill("ord");
-  await expect.poll(() => shownOrder(page)).toEqual(["order_id", "order_url"]);
+  await expect.poll(() => listOrder(page)).toEqual(["order_id", "order_url"]);
   await search.fill("zzz");
   await expect(sidebar(page)).toContainText("No columns match");
 });
@@ -127,27 +128,26 @@ test("the column list: drag to reorder, show all, search", async ({ openInTad })
 test("drag a column onto a shelf", async ({ openInTad }) => {
   const { page, controls } = await openInTad(testFile(PARQUET_FILE));
   await controls.openViewSettings();
-  const row = (c: string) => sidebar(page).locator(`.tui-colrow[data-column="${c}"]`);
   const search = sidebar(page).getByRole("textbox", { name: "Find a column" });
 
-  // Onto the empty Pivot shelf, from a search:
+  // Onto the empty Rows shelf, from a search:
   await search.fill("coun");
-  await drag(page, row("country").locator(".tui-grip"), shelf(page, "Pivot"));
-  await expect.poll(() => shelfOrder(page, "Pivot")).toEqual(["country"]);
+  await drag(page, row(page, "country").locator(".tui-grip"), shelf(page, "Rows"));
+  await expect.poll(() => shelfOrder(page, "Rows")).toEqual(["country"]);
   await expectPivotTitle(page, "country");
   await search.fill("");
 
   // Onto a chip, which puts it before that chip:
   await drag(
     page,
-    row("region").locator(".tui-grip"),
-    shelf(page, "Pivot").locator('[data-column="country"]')
+    row(page, "region").locator(".tui-grip"),
+    shelf(page, "Rows").locator('[data-column="country"]')
   );
-  await expect.poll(() => shelfOrder(page, "Pivot")).toEqual(["region", "country"]);
+  await expect.poll(() => shelfOrder(page, "Rows")).toEqual(["region", "country"]);
   await expectPivotTitle(page, "region › country");
 
   // Onto the Sort shelf, ascending:
-  await drag(page, row("quantity").locator(".tui-grip"), shelf(page, "Sort"));
+  await drag(page, row(page, "quantity").locator(".tui-grip"), shelf(page, "Sort"));
   await expect.poll(() => shelfOrder(page, "Sort")).toEqual(["quantity"]);
   await expect(sidebar(page).getByRole("button", { name: "Sort by quantity" })).toHaveAttribute(
     "aria-pressed",
@@ -155,31 +155,50 @@ test("drag a column onto a shelf", async ({ openInTad }) => {
   );
 });
 
-test("aggregation and format modes mark what's changed", async ({ openInTad }) => {
+test("the settings card marks a column's own settings, and its row shows them", async ({ openInTad }) => {
   const { page, controls } = await openInTad(testFile(PARQUET_FILE));
   await controls.openViewSettings();
+  const tags = row(page, "quantity").locator(".tui-tag");
+  await expect(tags).toHaveCount(0);
 
-  await mode(page, "Aggregation");
-  const agg = sidebar(page).getByRole("combobox", { name: "Aggregate quantity with" });
+  // A click on a column's name selects it and opens its card under its row:
+  await row(page, "quantity").locator(".tui-mname").click();
+  const card = sidebar(page).getByRole("group", { name: "Settings for quantity" });
+  await expect(card).toBeVisible();
+  await expect(row(page, "quantity")).toHaveClass(/tui-picked/);
+  await expect(sidebar(page).locator(".tui-sellbl")).toHaveText(/1 selected/);
+  const agg = card.getByRole("combobox", { name: "Aggregate" });
   await expect(agg).toHaveValue("sum");
-  await expect(agg).not.toHaveClass(/tui-changed/);
+  await expect(agg).not.toHaveClass(/tui-own/);
   await agg.selectOption("max");
-  await expect(agg).toHaveClass(/tui-changed/);
+  // Blue: set here. The row's tag says so too:
+  await expect(agg).toHaveClass(/tui-own/);
+  await expect(tags).toHaveText(["Max"]);
+  // ↺ goes back to the type default:
+  await card.getByRole("button", { name: /^Use the Integer default/ }).click();
+  await expect(agg).toHaveValue("sum");
+  await expect(tags).toHaveCount(0);
 
-  await mode(page, "Format");
-  const revenue = sidebar(page).locator('[data-format="column:revenue"]');
-  await expect(revenue.locator(".tui-owndot")).toHaveCount(0);
+  // A format of its own is a tag too:
   await controls.setColumnNumberFormat("revenue", { method: "custom", decimals: 1 });
-  await mode(page, "Format");
-  await expect(revenue.locator(".tui-owndot")).toHaveCount(1);
-  await expect(revenue.locator(".tui-fmtsample")).toHaveText(/\.\d$/);
+  await expect(row(page, "revenue").locator(".tui-tag")).toHaveCount(1);
 
-  // The Real default is used by the other real column:
-  await sidebar(page).locator('[data-format="default:real"]').click();
-  await expect(page.locator(".tui-pop")).toContainText("Used by 1 real column");
+  // A second click on the name closes the card:
+  await row(page, "quantity").locator(".tui-mname").click();
+  await expect(card).toBeVisible();
+  await row(page, "quantity").locator(".tui-mname").click();
+  await expect(card).toHaveCount(0);
+
+  // The Real default's card says which columns use it; its link goes back:
+  await sidebar(page).locator('.tui-defchip[data-kind="real"]').click();
+  const def = sidebar(page).getByRole("group", { name: "Settings for Real columns" });
+  await expect(def).toContainText("The 2 real columns here start with these");
+  await expect(row(page, "unit_price")).toHaveClass(/tui-oftype/);
+  await page.keyboard.press("Escape");
+  await expect(def).toHaveCount(0);
 });
 
-test("leaf row labels are for pivoted views, under the Pivot shelf", async ({ openInTad }) => {
+test("leaf row labels are for pivoted views, under the shelves", async ({ openInTad }) => {
   const { page, controls } = await openInTad(testFile(PARQUET_FILE));
   await controls.openViewSettings();
   const leaf = sidebar(page).getByRole("combobox", { name: "Label leaf rows with" });
@@ -188,12 +207,13 @@ test("leaf row labels are for pivoted views, under the Pivot shelf", async ({ op
   await expect(leaf).toBeVisible();
   const box = async (l: Locator) => (await l.boundingBox())!;
   const [pivot, label, sort] = [
-    await box(shelf(page, "Pivot")),
+    await box(shelf(page, "Rows")),
     await box(leaf),
     await box(shelf(page, "Sort")),
   ];
-  expect(label.y).toBeGreaterThan(pivot.y + pivot.height);
-  expect(label.y + label.height).toBeLessThan(sort.y);
+  // (as on the mock-up's Direct boards):
+  expect(sort.y).toBeGreaterThan(pivot.y + pivot.height);
+  expect(label.y).toBeGreaterThan(sort.y + sort.height);
   await controls.setPivot([]);
   await expect(leaf).toHaveCount(0);
 });
@@ -204,7 +224,7 @@ test("the column lists can be A to Z", async ({ openInTad }) => {
   const listed = () =>
     sidebar(page)
       .getByRole("list", { name: "Columns" })
-      .locator(".tui-colrow[data-column]")
+      .locator(".tui-mrow[data-column]")
       .evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.column));
   const tableOrder = (await listed()) as string[];
   const az = [...tableOrder].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
@@ -217,7 +237,7 @@ test("the column lists can be A to Z", async ({ openInTad }) => {
   await expect.poll(listed).toEqual(az);
   // A to Z, rows go onto the shelves but don't reorder the grid's columns:
   await expect(
-    sidebar(page).getByRole("button", { name: "Drag quantity onto Pivot or Sort" })
+    sidebar(page).getByRole("button", { name: "Drag quantity onto a shelf" })
   ).toBeVisible();
   // Searching keeps the order:
   await sidebar(page).getByRole("textbox", { name: "Find a column" }).fill("r");
@@ -304,7 +324,7 @@ test("the column list stays in line with its header when it scrolls", async ({ o
   const { page, controls } = await openInTad(testFile(WIDE_PARQUET_FILE));
   await controls.openViewSettings();
   const list = sidebar(page).locator(".tui-vs-scroll");
-  await expect(list.locator(".tui-colrow").first()).toBeVisible();
+  await expect(list.locator(".tui-mrow").first()).toBeVisible();
   const centers = (selector: string) =>
     sidebar(page)
       .locator(selector)
@@ -314,24 +334,13 @@ test("the column list stays in line with its header when it scrolls", async ({ o
           return Math.round(r.left + r.width / 2);
         })
       );
-  const edges = (selector: string, edge: "left" | "right") =>
-    sidebar(page)
-      .locator(selector)
-      .evaluateAll((els, edge) => els.map((el) => Math.round(el.getBoundingClientRect()[edge])), edge);
 
-  // Layout: Show, Pivot and Sort, the All box, and a row's boxes:
+  // Show, Pivot and Sort, the All row's Show box, and a row's boxes:
   const head = await centers(".tui-mhead .tui-tgc");
   expect(head).toHaveLength(3);
-  expect(await centers(".tui-allrow .tui-tg")).toEqual([head[0]]);
-  expect(await centers(".tui-vs-scroll .tui-colrow >> nth=0 >> .tui-tg")).toEqual(head);
-
-  // Aggregation: the header over the selects:
-  await mode(page, "Aggregation");
-  const agg = await edges(".tui-mhead-agg", "left");
-  expect((await edges(".tui-vs-scroll .tui-aggwrap", "left")).slice(0, 1)).toEqual(agg);
-
-  // Format: the defaults' examples in line with the columns':
-  await mode(page, "Format");
-  const def = await edges(".tui-defs .tui-fmtbtn", "right");
-  expect((await edges(".tui-vs-scroll .tui-fmtbtn", "right")).slice(0, 1)).toEqual(def.slice(0, 1));
+  expect(await centers(".tui-allrow .tui-tgc .tui-tg")).toEqual([head[0]]);
+  expect(await centers(".tui-vs-scroll .tui-mrow >> nth=0 >> .tui-tgc")).toEqual(head);
+  // The selection boxes too:
+  const selb = await centers(".tui-allrow .tui-tg >> nth=0");
+  expect(await centers(".tui-vs-scroll .tui-mrow >> nth=0 >> .tui-selb")).toEqual(selb);
 });

@@ -80,3 +80,14 @@ export const columnListOrder = pref(
   "table" as ColumnListOrder,
   (v): v is ColumnListOrder => v === "table" || v === "az"
 );
+
+// --- how many times the "in the pivot now, so it's hidden" toast has shown ---
+
+/** The toast that says pivoting hid a column shows only the first few times. */
+export const PIVOT_HIDE_TOASTS = 3;
+
+export const pivotHideToasts = pref(
+  "pivotHideToasts",
+  0,
+  (v): v is number => typeof v === "number" && v >= 0
+);

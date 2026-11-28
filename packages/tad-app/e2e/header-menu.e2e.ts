@@ -46,13 +46,32 @@ test("sorts, and clears the sort", async ({ openInTad }) => {
 });
 
 test("pivots by a column, and stops", async ({ openInTad }) => {
-  const { grid, page } = await openInTad(testFile(PARQUET_FILE));
-  await choose(page, "region", "Pivot by region");
+  const { grid, page, controls } = await openInTad(testFile(PARQUET_FILE));
+  await choose(page, "quantity", "Pivot by quantity");
   await expect(header(page, "_pivot")).toBeVisible();
-  await expect.poll(() => grid.rowCount()).toBeLessThan(10);
+  // It's in the pivot tree, so it's hidden as a column (with a toast that
+  // says so, and offers to show it too):
+  await expect(header(page, "quantity")).toHaveCount(0);
+  const toast = page.getByRole("status").filter({ hasText: "quantity is in the pivot now" });
+  await expect(toast).toBeVisible();
+  await expect.poll(() => grid.rowCount()).toBeLessThan(25);
+
+  // Take it out of the pivot (from its chip on the Rows shelf): it's shown again.
+  await controls.openViewSettings();
+  await page
+    .getByRole("complementary", { name: "View settings" })
+    .getByRole("button", { name: "Remove quantity from the rows" })
+    .click();
+  await expect(header(page, "_pivot")).toHaveCount(0);
+  await expect(header(page, "quantity")).toBeVisible();
+  await grid.expectRowCount(N_ROWS);
+
+  // A column in the pivot and shown too has "Remove from pivot":
+  await choose(page, "region", "Pivot by region");
+  await page.getByRole("button", { name: "Show it too" }).click();
+  await expect(header(page, "region")).toBeVisible();
   await choose(page, "region", "Remove from pivot");
   await expect(header(page, "_pivot")).toHaveCount(0);
-  await grid.expectRowCount(N_ROWS);
 });
 
 test("Filter… opens the column's chip, or adds one", async ({ openInTad }) => {
@@ -88,7 +107,9 @@ test("a column's format goes back to the default", async ({ openInTad }) => {
   const revenueCol = await grid.columnIndex("revenue");
   await controls.setColumnNumberFormat("revenue", { method: "custom", decimals: 0 });
   await grid.expectCellText(revenueCol, 1, "4,351");
+  // Format… opens the column's settings card in the sidebar:
   await choose(page, "revenue", "Format…");
-  await page.getByRole("button", { name: "Reset to the Real default" }).click();
+  const card = page.getByRole("group", { name: "Settings for revenue" });
+  await card.getByRole("button", { name: /^Use the Real default/ }).click();
   await grid.expectCellText(revenueCol, 1, "4,351.32");
 });

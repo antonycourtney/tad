@@ -1,10 +1,12 @@
 /*
- * The sidebar's Pivot and Sort shelves: the columns the view pivots and
- * sorts by, in order, as chips (as in the mock-up). Drag a chip to reorder
- * it, or drag a column from the list onto a shelf to add it there. × removes
- * a chip, and a sort chip's asc/desc button flips its direction.
+ * The sidebar's shelves, as on the mock-up's Direct boards: under "Pivot and
+ * sort", a Rows row (the columns the rows are pivoted by) and a Sort row, each
+ * a line of chips. Drag a chip to reorder it, or drag a column from the list
+ * onto a shelf to add it there. A click on a chip selects its column (as in
+ * the list: ⌘-click adds it, Shift-click a run); × removes it, and a sort
+ * chip's asc/desc button flips its direction.
  *
- * Under the Pivot shelf, once there's a pivot: what labels the leaf rows.
+ * Under the shelves, once the rows are pivoted: what labels the leaf rows.
  *
  * The drag and drop itself (one DndContext for the shelves and the column
  * list) is ViewSidebar's; the helpers it uses are here.
@@ -34,8 +36,10 @@ import { CSS } from "@dnd-kit/utilities";
 import { StateRef } from "oneref";
 import { Schema } from "reltab";
 import * as actions from "../../actions";
+import * as columnActions from "../../columnActions";
 import { AppState } from "../../AppState";
 import { ViewParams } from "../../ViewParams";
+import { PivotGlyph, SortRowsGlyph } from "./glyphs";
 import { ArrowDown, ArrowUp, ChevronDown, X } from "./icons";
 
 /** Sensors for dragging by mouse (after a few pixels, so clicks work) or keyboard. */
@@ -133,9 +137,14 @@ const ShelfChip: React.FC<{
   shelf: ShelfName;
   column: string;
   label: string;
+  /** Whether its column is selected. */
+  picked: boolean;
+  onPick: (e: React.MouseEvent) => void;
+  /** Where × takes it out of: "the rows", "sort". */
+  from: string;
   extra?: React.ReactNode;
   onRemove: () => void;
-}> = ({ shelf, column, label, extra, onRemove }) => {
+}> = ({ shelf, column, label, picked, onPick, from, extra, onRemove }) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: dragId(shelf, column),
   });
@@ -144,7 +153,10 @@ const ShelfChip: React.FC<{
     <div
       ref={setNodeRef}
       className={
-        "tui-shelfchip" + (isDragging ? " tui-dragging" : "") + (dropBefore ? " tui-drop" : "")
+        "tui-shelfchip" +
+        (picked ? " tui-picked" : "") +
+        (isDragging ? " tui-dragging" : "") +
+        (dropBefore ? " tui-drop" : "")
       }
       style={{ transform: CSS.Translate.toString(transform), transition }}
       data-column={column}
@@ -155,6 +167,8 @@ const ShelfChip: React.FC<{
         {...listeners}
         aria-label={`${label} (drag to reorder)`}
         aria-roledescription="sortable"
+        title={`Select ${label}. Drag to reorder`}
+        onClick={onPick}
       >
         <span className="tui-grip">
           <Grip />
@@ -165,7 +179,7 @@ const ShelfChip: React.FC<{
       <button
         type="button"
         className="tui-chipx"
-        aria-label={`Remove ${label} from the ${shelf}`}
+        aria-label={`Remove ${label} from ${from}`}
         onClick={onRemove}
       >
         <X size={12} strokeWidth={1.8} />
@@ -177,20 +191,20 @@ const ShelfChip: React.FC<{
 const Shelf: React.FC<{
   shelf: ShelfName;
   title: string;
+  icon: React.ReactNode;
+  tip: string;
   columns: string[];
-  empty: string;
   separator: string;
   chip: (column: string) => React.ReactNode;
-  /** Settings for the shelf, under it. */
-  children?: React.ReactNode;
-}> = ({ shelf, title, columns, empty, separator, chip, children }) => {
+}> = ({ shelf, title, icon, tip, columns, separator, chip }) => {
   const { setNodeRef } = useDroppable({ id: dragId("shelf", shelf) });
   const dropping = useDropping(shelf);
   return (
-    <section className="tui-vs-shelfsec">
-      <div className="tui-lbl" aria-hidden="true">
-        {title}
-      </div>
+    <div className="tui-shrow">
+      <span className="tui-shlbl" title={tip} aria-hidden="true">
+        {icon}
+        <span>{title}</span>
+      </span>
       <div
         ref={setNodeRef}
         className={
@@ -199,7 +213,7 @@ const Shelf: React.FC<{
         role="group"
         aria-label={title}
       >
-        {columns.length === 0 ? <span className="tui-hint">{empty}</span> : null}
+        {columns.length === 0 ? <span className="tui-hint">Drag columns here</span> : null}
         <SortableContext items={columns.map((c) => dragId(shelf, c))} strategy={rectSortingStrategy}>
           {columns.map((c, i) => (
             <React.Fragment key={c}>
@@ -213,8 +227,7 @@ const Shelf: React.FC<{
           ))}
         </SortableContext>
       </div>
-      {children}
-    </section>
+    </div>
   );
 };
 
@@ -226,7 +239,7 @@ const LeafLabel: React.FC<{
 }> = ({ schema, viewParams, stateRef }) => (
   <div className="tui-opt tui-leafopt">
     <span>Label leaf rows with</span>
-    <span className="tui-aggwrap">
+    <span className="tui-aggwrap tui-flush">
       <select
         className="tui-aggsel tui-leafsel"
         value={viewParams.pivotLeafColumn ?? ""}
@@ -249,66 +262,82 @@ export const Shelves: React.FC<{
   schema: Schema;
   viewParams: ViewParams;
   stateRef: StateRef<AppState>;
-}> = ({ schema, viewParams, stateRef }) => {
+  /** The selected columns. */
+  selected: readonly string[];
+  /** A click on a chip: select its column. */
+  onPick: (column: string, e: { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean }) => void;
+}> = ({ schema, viewParams, stateRef, selected, onPick }) => {
   const sortKey = viewParams.sortKey;
   return (
     <div className="tui-vs-shelves">
-      <Shelf
-        shelf="pivot"
-        title="Pivot"
-        columns={viewParams.vpivots}
-        empty="Drag a column here, or tick Pivot below"
-        separator="›"
-        chip={(c) => (
-          <ShelfChip
-            key={c}
+      <section className="tui-vs-shelfsec" aria-label="Pivot and sort">
+        <div className="tui-lbl">Pivot and sort</div>
+        <div className="tui-shrows">
+          <Shelf
             shelf="pivot"
-            column={c}
-            label={schema.displayName(c)}
-            onRemove={() => actions.togglePivot(c, stateRef)}
+            title="Rows"
+            icon={<PivotGlyph size={12} />}
+            tip="Group the rows by these columns"
+            columns={viewParams.vpivots}
+            separator="›"
+            chip={(c) => (
+              <ShelfChip
+                key={c}
+                shelf="pivot"
+                column={c}
+                label={schema.displayName(c)}
+                picked={selected.includes(c)}
+                onPick={(e) => onPick(c, e)}
+                from="the rows"
+                onRemove={() => columnActions.setPivotRows([c], false, stateRef)}
+              />
+            )}
           />
-        )}
-      >
+          <Shelf
+            shelf="sort"
+            title="Sort"
+            icon={<SortRowsGlyph />}
+            tip="Sort the rows by these columns, in order"
+            columns={sortKey.map(([c]) => c)}
+            separator="then"
+            chip={(c) => {
+              const asc = sortKey.find(([k]) => k === c)![1];
+              const name = schema.displayName(c);
+              return (
+                <ShelfChip
+                  key={c}
+                  shelf="sort"
+                  column={c}
+                  label={name}
+                  picked={selected.includes(c)}
+                  onPick={(e) => onPick(c, e)}
+                  from="the sort"
+                  onRemove={() => actions.toggleSort(c, stateRef)}
+                  extra={
+                    <button
+                      type="button"
+                      className="tui-dirb"
+                      aria-label={`Sort ${name} ${asc ? "descending" : "ascending"}`}
+                      title={asc ? "Ascending: click for descending" : "Descending: click for ascending"}
+                      onClick={() => actions.setSortDir(c, !asc, stateRef)}
+                    >
+                      {asc ? (
+                        <ArrowUp size={11} strokeWidth={2} />
+                      ) : (
+                        <ArrowDown size={11} strokeWidth={2} />
+                      )}
+                      {asc ? "asc" : "desc"}
+                    </button>
+                  }
+                />
+              );
+            }}
+          />
+        </div>
         {viewParams.vpivots.length > 0 ? (
           <LeafLabel schema={schema} viewParams={viewParams} stateRef={stateRef} />
         ) : null}
-      </Shelf>
-      <Shelf
-        shelf="sort"
-        title="Sort"
-        columns={sortKey.map(([c]) => c)}
-        empty="Drag a column here, or click Sort below"
-        separator="then"
-        chip={(c) => {
-          const asc = sortKey.find(([k]) => k === c)![1];
-          const name = schema.displayName(c);
-          return (
-            <ShelfChip
-              key={c}
-              shelf="sort"
-              column={c}
-              label={name}
-              onRemove={() => actions.toggleSort(c, stateRef)}
-              extra={
-                <button
-                  type="button"
-                  className="tui-dirb"
-                  aria-label={`Sort ${name} ${asc ? "descending" : "ascending"}`}
-                  title={asc ? "Ascending: click for descending" : "Descending: click for ascending"}
-                  onClick={() => actions.setSortDir(c, !asc, stateRef)}
-                >
-                  {asc ? (
-                    <ArrowUp size={11} strokeWidth={2} />
-                  ) : (
-                    <ArrowDown size={11} strokeWidth={2} />
-                  )}
-                  {asc ? "asc" : "desc"}
-                </button>
-              }
-            />
-          );
-        }}
-      />
+      </section>
     </div>
   );
 };

@@ -1124,17 +1124,17 @@ body.tui-col-resize * {
   margin: 0;
 }
 
-/* Room around the column search: 10px above, 8px below. */
+/* Room around the column search. */
 .tui-vs .tui-findrow {
-  margin: 4px 0 2px;
+  margin: 2px 0 2px;
 }
 
 .tui-vs-shelves {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 14px 12px 10px;
+  gap: 6px;
+  padding: 14px 12px 4px;
 }
 
 .tui-vs-shelfsec {
@@ -1148,16 +1148,18 @@ body.tui-col-resize * {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 4px 12px 10px;
+  gap: 4px;
+  padding: 6px 12px 6px;
 }
 
-.tui-vs-colshead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.tui-vs-cols > .tui-lbl {
+  margin-top: 4px;
 }
+
+.tui-vs-cols > .tui-mhead {
+  padding-left: 58px;
+}
+
 
 .tui-vs-scroll {
   flex: 1 1 auto;
@@ -1173,14 +1175,12 @@ body.tui-col-resize * {
  */
 .tui-vs-scroll,
 .tui-vs-cols > .tui-mhead,
-.tui-vs-cols > .tui-allrow,
-.tui-vs-cols > .tui-defs {
+.tui-vs-cols > .tui-allrow {
   scrollbar-gutter: stable;
 }
 
 .tui-vs-cols > .tui-mhead,
-.tui-vs-cols > .tui-allrow,
-.tui-vs-cols > .tui-defs {
+.tui-vs-cols > .tui-allrow {
   overflow: hidden;
 }
 
@@ -1341,7 +1341,6 @@ body.tui-col-resize * {
   opacity: 0.4;
 }
 
-/* The column list: a header, then a row per column */
 
 .tui-mhead {
   flex: none;
@@ -1360,16 +1359,7 @@ body.tui-col-resize * {
   flex: 1 1 auto;
 }
 
-.tui-mhead-agg {
-  width: 92px;
-}
 
-.tui-mhead-example {
-  width: 134px;
-  padding-right: 8px;
-  box-sizing: border-box;
-  text-align: right;
-}
 
 .tui-tgc {
   width: 38px;
@@ -1379,42 +1369,11 @@ body.tui-col-resize * {
   align-items: center;
 }
 
-.tui-colrow {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 26px;
-  border-radius: 5px;
-  background: transparent;
-  box-sizing: border-box;
-}
 
-.tui-colrow:hover {
-  background: var(--tui-subtle-bg);
-}
 
-.tui-colrow.tui-allrow {
-  flex: none;
-  border-bottom: 1px solid var(--tad-grid-line);
-  border-radius: 0;
-}
 
-.tui-allcount {
-  font-weight: 400;
-  font-size: 11px;
-}
 
-.tui-colrow.tui-hidden .tui-colname {
-  color: var(--tad-grid-text-dim);
-}
 
-.tui-defs {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  padding-bottom: 2px;
-  border-bottom: 1px solid var(--tad-grid-line);
-}
 
 .tui-grip {
   flex: none;
@@ -1430,7 +1389,7 @@ body.tui-col-resize * {
   opacity: 0;
 }
 
-.tui-colrow:hover .tui-grip,
+.tui-mrow:hover .tui-grip,
 .tui-grip:focus-visible {
   opacity: 1;
 }
@@ -1439,13 +1398,6 @@ body.tui-col-resize * {
   box-shadow: 0 0 0 2px var(--tui-focus-ring);
 }
 
-.tui-colname {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* A check box: empty when off; a pale blue tint and a dark blue mark when on. */
 .tui-tg {
@@ -1526,12 +1478,6 @@ body.tui-col-resize * {
   color: var(--tad-grid-text-dim) !important;
 }
 
-.tui-aggsel.tui-changed {
-  color: var(--tui-mark) !important;
-  font-weight: 600;
-  background: var(--tui-accent-hover-bg);
-  border-color: var(--tui-pale-border);
-}
 
 .tui-aggsel.tui-leafsel {
   width: 132px;
@@ -1550,64 +1496,13 @@ body.tui-col-resize * {
   color: var(--tad-grid-text-dim);
 }
 
-/* Format: a column's example, which opens its format editor */
 
-.tui-fmtbtn {
-  flex: none;
-  width: 132px;
-  height: 22px;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-right: 2px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--tad-grid-text-dim) !important;
-  font-size: 11.5px !important;
-  cursor: pointer;
-}
 
-.tui-fmtbtn:hover,
-.tui-fmtbtn[data-state="open"] {
-  background: var(--tui-hover-strong);
-  color: var(--tad-grid-text) !important;
-}
 
-.tui-fmtbtn.tui-set {
-  color: var(--tad-grid-text) !important;
-  font-weight: 500;
-}
 
-.tui-fmtbtn.tui-static,
-.tui-fmtbtn.tui-static:hover {
-  cursor: default;
-  background: transparent;
-}
 
-.tui-fmtsample {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
-.tui-owndot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--tui-accent);
-}
 
-.tui-dothint {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
 
 /* --- the activity bar (as in the mock-up) --- */
 
@@ -2042,4 +1937,707 @@ body.tui-col-resize * {
 .tui-toast button:focus-visible {
   outline: 2px solid var(--tui-focus);
   outline-offset: 2px;
+}
+
+/* --- The Direct sidebar (doc/direct-plan.md, phase 1), as on the mock-up's
+   Direct boards: the shelves' rows, the type defaults, the column list's
+   rows and the settings card. --- */
+
+.tad-ui {
+  --tui-sel-bg: #e9f0fb;
+  --tui-own-bg: #f3f7fd;
+  --tui-card-bg: #fbfcfe;
+  --tui-card-border: #cddcf2;
+  --tui-card-sep: #e9eef6;
+  --tui-card-shadow: 0 2px 6px -2px rgba(28, 25, 23, 0.12);
+  --tui-tag-bg: #f0efed;
+  --tui-tag-text: #57534e;
+  --tui-tag-picked-bg: #d6e3f6;
+  --tui-chev: #c4bfba;
+  --tui-text-2: #57534e;
+  --tui-text-3: #44403c;
+  --tui-part-bg: rgba(41, 101, 204, 0.11);
+  --tui-selbox-border: #a8a29e;
+  --tui-list-focus: #9cc3ff;
+}
+
+.bp4-dark .tad-ui,
+.tad-ui.tui-dark {
+  --tui-sel-bg: #26364a;
+  --tui-own-bg: #243246;
+  --tui-card-bg: #282a2d;
+  --tui-card-border: #3d5373;
+  --tui-card-sep: #383d44;
+  --tui-card-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.5);
+  --tui-tag-bg: #3a3734;
+  --tui-tag-text: #cfc5bc;
+  --tui-tag-picked-bg: #33506e;
+  --tui-chev: #6b655f;
+  --tui-text-2: #cfc5bc;
+  --tui-text-3: #ddd4cb;
+  --tui-part-bg: rgba(108, 180, 255, 0.16);
+  --tui-selbox-border: #857e77;
+  --tui-list-focus: #3f6a96;
+}
+
+/* The shelves: a label with an icon, then the shelf */
+
+.tui-shrows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tui-shrow {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.tui-shrow > .tui-shelf {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 30px;
+}
+
+.tui-shlbl {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: 70px;
+  height: 30px;
+  color: var(--tui-text-2);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.tui-shlbl > svg {
+  flex: none;
+  color: var(--tui-faint);
+}
+
+.tui-shelfchip-label {
+  cursor: pointer;
+}
+
+.tui-shelfchip.tui-picked {
+  border-color: var(--tui-accent);
+  background: var(--tui-own-bg);
+  box-shadow: inset 0 0 0 1px var(--tui-accent);
+}
+
+.tui-aggwrap.tui-flush {
+  margin-right: 0;
+}
+
+/* A type's mark (123, #, A): where a row's selection box is */
+
+.tui-ticon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  flex: none;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--tad-grid-text-dim);
+}
+
+/* The Defaults row: a chip for each type default */
+
+.tui-defrow {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 0 3px;
+}
+
+.tui-deflbl {
+  flex: none;
+  margin-right: 4px;
+  color: var(--tad-grid-text-dim);
+  font-size: 11.5px;
+  cursor: default;
+}
+
+.tui-defchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px 0 3px;
+  box-sizing: border-box;
+  border: 1px solid var(--tui-border);
+  border-radius: 5px;
+  background: var(--tui-surface);
+  font-weight: 500;
+  color: var(--tui-text-3) !important;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tui-defchip:hover {
+  border-color: var(--tui-border-hover);
+}
+
+.tui-defchip .tui-ticon {
+  width: auto;
+  min-width: 14px;
+  font-size: 9.5px;
+}
+
+.tui-defchip .tui-dn {
+  margin-left: 1px;
+  color: var(--tui-faint);
+  font-weight: 400;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tui-defchip.tui-picked {
+  border-color: var(--tui-accent);
+  background: var(--tui-own-bg);
+  box-shadow: inset 0 0 0 1px var(--tui-accent);
+  color: var(--tad-grid-text) !important;
+}
+
+.tui-defchip.tui-picked .tui-dn {
+  color: var(--tui-mark);
+}
+
+/* A row of the column list (and the All row above it) */
+
+.tui-mrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  box-sizing: border-box;
+  border-radius: 5px;
+}
+
+.tui-mrow:hover {
+  background: var(--tui-subtle-bg);
+}
+
+.tui-mrow.tui-picked,
+.tui-mrow.tui-picked:hover {
+  background: var(--tui-sel-bg);
+}
+
+.tui-mrow.tui-allrow {
+  flex: none;
+  border-bottom: 1px solid var(--tad-grid-line);
+  border-radius: 0;
+}
+
+/* Shift-click selects a run of columns, not the text between them. */
+.tui-rlist,
+.tui-allrow,
+.tui-defrow {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tui-rlist {
+  outline: none;
+  border-radius: 6px;
+  padding-bottom: 4px;
+}
+
+.tui-rlist:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--tui-list-focus);
+}
+
+.tui-rlist .tui-mrow {
+  cursor: default;
+}
+
+.tui-chev {
+  width: 14px;
+  height: 18px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--tui-chev) !important;
+  cursor: pointer;
+}
+
+.tui-chev svg {
+  transition: transform 0.12s;
+}
+
+.tui-mrow:hover .tui-chev {
+  color: var(--tui-text-2) !important;
+}
+
+.tui-chev.tui-open {
+  color: var(--tui-mark) !important;
+}
+
+.tui-chev.tui-open svg {
+  transform: rotate(90deg);
+}
+
+/* The type mark, which is a selection box on hover, when selected, or
+   while anything is selected */
+.tui-selb {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tad-grid-text-dim) !important;
+  cursor: pointer;
+}
+
+.tui-selb .tui-selbox {
+  display: none;
+  width: 13px;
+  height: 13px;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--tui-selbox-border);
+  border-radius: 3px;
+  background: var(--tui-surface);
+  color: #fff;
+}
+
+.tui-selb .tui-selbox svg {
+  opacity: 0;
+}
+
+.tui-mrow:hover .tui-selb .tui-ticon,
+.tui-selb.tui-on .tui-ticon,
+.tui-selb:focus-visible .tui-ticon,
+.tui-anysel .tui-selb .tui-ticon {
+  display: none;
+}
+
+.tui-mrow:hover .tui-selb .tui-selbox,
+.tui-selb.tui-on .tui-selbox,
+.tui-selb:focus-visible .tui-selbox,
+.tui-anysel .tui-selb .tui-selbox {
+  display: inline-flex;
+}
+
+.tui-selb.tui-on .tui-selbox {
+  background: var(--tui-accent);
+  border-color: var(--tui-accent);
+}
+
+.tui-selb.tui-on .tui-selbox svg {
+  opacity: 1;
+}
+
+.tui-mname {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tui-mname:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--tui-chev);
+  text-underline-offset: 2px;
+}
+
+.tui-mname.tui-off {
+  color: var(--tad-grid-text-dim);
+}
+
+/* The columns of the type whose default card is open */
+.tui-mrow.tui-oftype .tui-selb .tui-ticon,
+.tui-mrow.tui-oftype .tui-mname {
+  color: var(--tui-mark);
+}
+
+/* Tags: a column's own settings */
+
+.tui-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  padding: 0 4px 0 6px;
+  cursor: pointer;
+}
+
+.tui-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  height: 17px;
+  min-width: 17px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  background: var(--tui-tag-bg);
+  color: var(--tui-tag-text);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tui-tag svg {
+  display: block;
+  flex: none;
+}
+
+.tui-mrow.tui-picked .tui-tag {
+  background: var(--tui-tag-picked-bg);
+  color: var(--tui-mark);
+}
+
+.tui-tg.tui-pv {
+  gap: 2px;
+}
+
+.tui-tg.tui-pv svg {
+  display: block;
+  flex: none;
+}
+
+/* The All row: the selection, its menu and its clear button */
+
+.tui-sellbl {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font-weight: 500;
+  color: var(--tad-grid-text) !important;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tui-sellbl:hover,
+.tui-sellbl[data-state="open"] {
+  background: var(--tui-hover-strong);
+}
+
+.tui-allnote {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+.tui-selact {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--tad-grid-text-dim) !important;
+  cursor: pointer;
+}
+
+.tui-selact:hover,
+.tui-selact[data-state="open"] {
+  background: var(--tui-hover-strong);
+  color: var(--tad-grid-text) !important;
+}
+
+.tui-menu.tui-selmenu,
+.tui-menu.tui-cardmenu {
+  width: 236px;
+}
+
+.tui-mhd {
+  padding: 6px 8px 2px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tui-faint);
+}
+
+.tui-mtagw {
+  width: 24px;
+  flex: none;
+  display: inline-flex;
+  justify-content: flex-start;
+}
+
+/* The settings card, under its row (or the Defaults row), with a beak */
+
+.tui-dcard {
+  container-type: inline-size;
+  position: relative;
+  margin: 3px 0 8px;
+  padding: 4px 10px 8px;
+  border: 1px solid var(--tui-card-border);
+  border-radius: 8px;
+  background: var(--tui-card-bg);
+  box-shadow: var(--tui-card-shadow);
+  cursor: default;
+}
+
+.tui-dcard::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: var(--tui-beak, 22px);
+  width: 10px;
+  height: 10px;
+  background: var(--tui-card-bg);
+  border-left: 1px solid var(--tui-card-border);
+  border-top: 1px solid var(--tui-card-border);
+  transform: rotate(45deg);
+}
+
+.tui-ihead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.tui-ititles {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+/* The title keeps its width; the sub-line gives way. */
+.tui-ititle {
+  flex: 0 0 auto;
+  max-width: 75%;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tui-isub {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--tad-grid-text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tui-iacts {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tui-irow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+}
+
+.tui-ilbl {
+  flex: none;
+  width: 62px;
+  color: var(--tui-text-2);
+  white-space: nowrap;
+}
+
+.tui-ictl {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tui-ist {
+  flex: none;
+  width: 18px;
+  display: inline-flex;
+  justify-content: center;
+}
+
+.tui-inote {
+  margin: -3px 26px 3px 70px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--tad-grid-text-dim);
+}
+
+.tui-rst {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--tui-accent) !important;
+  cursor: pointer;
+}
+
+.tui-rst:hover {
+  background: var(--tui-sel-bg);
+}
+
+.tui-dfoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin-top: 6px;
+  padding-top: 7px;
+  border-top: 1px solid var(--tui-card-sep);
+  font-size: 11px;
+  color: var(--tad-grid-text-dim);
+}
+
+.tui-dfoot .tui-link {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* Part-on: some of the selected columns have it. Blue: their own setting. */
+.tui-segb.tui-part {
+  background: var(--tui-part-bg);
+  color: var(--tui-mark) !important;
+}
+
+.tui-segb.tui-own[aria-pressed="true"] {
+  color: var(--tui-mark) !important;
+}
+
+.tui-aggsel.tui-cardsel {
+  width: 104px;
+}
+
+.tui-aggsel.tui-mixed {
+  color: var(--tad-grid-text-dim) !important;
+  font-style: italic;
+}
+
+.tui-aggsel.tui-own {
+  color: var(--tui-mark) !important;
+  font-weight: 600;
+  background: var(--tui-own-bg);
+  border-color: var(--tui-pale-border);
+}
+
+/* The decimals stepper */
+.tui-dstep {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--tui-border);
+  border-radius: 5px;
+  background: var(--tui-surface);
+}
+
+.tui-dstep > button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: var(--tui-surface);
+  color: var(--tui-text-2) !important;
+  font-size: 14px !important;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tui-dstep > button:hover:not(:disabled) {
+  background: var(--tui-subtle-bg);
+  color: var(--tad-grid-text) !important;
+}
+
+.tui-dstep > button:disabled {
+  color: var(--tui-dash) !important;
+  cursor: default;
+}
+
+.tui-dstep > output {
+  min-width: 22px;
+  text-align: center;
+  font-weight: 600;
+  line-height: 22px;
+  border-left: 1px solid var(--tui-border);
+  border-right: 1px solid var(--tui-border);
+}
+
+.tui-pushright {
+  margin-left: auto;
+}
+
+/*
+ * The decimals stepper and the 1,000s separators: one line, as on the
+ * mock-up, at its 336px sidebar. Narrower (or with a scroll bar that takes
+ * room) the word "decimals" goes, and narrower still the separators wrap.
+ */
+.tui-irow.tui-digits > .tui-ictl {
+  flex-wrap: wrap;
+  gap: 4px 5px;
+}
+
+@container (max-width: 284px) {
+  .tui-declbl {
+    display: none;
+  }
+}
+
+.tui-small {
+  font-size: 11px;
+}
+
+/* The header menu for a selection of columns */
+
+.tui-menu.tui-setmenu {
+  width: 248px;
+}
+
+.tui-smnames {
+  padding: 0 8px 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--tad-grid-text-dim);
+}
+
+.tui-mgroup-note {
+  font-size: 11px;
+  color: var(--tad-grid-text-dim);
 }

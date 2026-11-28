@@ -53,7 +53,8 @@ describe("Automatic number format", () => {
   test("is the default for real columns", () => {
     const vp = new ViewParams();
     expect(vp.defaultFormats.real.formatMethod).toBe("auto");
-    expect(vp.defaultFormats.integer.formatMethod).toBe("toLocaleString");
+    // and for integer columns (since the Direct design):
+    expect(vp.defaultFormats.integer.formatMethod).toBe("auto");
   });
 });
 
@@ -170,7 +171,7 @@ describe("loading saved ViewParams", () => {
       savedViewParams({ integer: { commas: false } }),
       VIEW_PARAMS_FORMAT_VERSION
     );
-    expect(vp.defaultFormats.integer.formatMethod).toBe("toLocaleString");
+    expect(vp.defaultFormats.integer.formatMethod).toBe("auto");
     expect(vp.defaultFormats.integer.decimalPlaces).toBe(0);
     expect(vp.defaultFormats.integer.commas).toBe(false);
     expect(vp.defaultFormats.real.formatMethod).toBe("auto");

@@ -77,6 +77,9 @@
   --tad-grid-placeholder: #eeedeb;
   --tad-grid-menu-btn-bg: #e7e5e4;
   --tad-grid-menu-btn-hover-bg: #d6d3d1;
+  --tad-grid-picked-header-bg: #e9f0fb;
+  --tad-grid-picked-mark: #2965cc;
+  --tad-grid-picked-bg: #f5f8fd;
 }
 
 .tad-grid {
@@ -117,6 +120,9 @@
   --tad-grid-placeholder: #383532;
   --tad-grid-menu-btn-bg: #46423e;
   --tad-grid-menu-btn-hover-bg: #5a5550;
+  --tad-grid-picked-header-bg: #26364a;
+  --tad-grid-picked-mark: #6cb4ff;
+  --tad-grid-picked-bg: #252b33;
 }
 
 .tad-grid-scroller {
@@ -453,6 +459,18 @@
   height: 8px;
   border-radius: 4px;
   background: var(--tad-grid-placeholder);
+}
+
+/* The selected columns (the new UI's column selection, shared with the sidebar): */
+.tad-grid .tad-grid-header-cell.tad-grid-header-picked,
+.tad-grid .tad-grid-header-cell.tad-grid-header-picked:hover {
+  background: var(--tad-grid-picked-header-bg);
+  color: var(--tad-grid-text);
+  box-shadow: inset 0 2px 0 var(--tad-grid-picked-mark);
+}
+
+.tad-grid .tad-grid-cell.tad-grid-picked {
+  background-color: var(--tad-grid-picked-bg);
 }
 
 /* selection */

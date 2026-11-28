@@ -327,3 +327,29 @@ Implementation started 2026-11-28, working autonomously. Choices made along the 
   - Undo merges repeats of the same edit less than a second apart (format steppers, typing in a filter). It doesn't record expanding or collapsing rows, and keeps the rows that are open while the pivot is the same.
   - ⌘Z in a text field is the field's own. The Edit menu gains Undo and Redo.
   - Saved sort keys on a pivoted column's key (`{column, key}`) wait for phase 4, and the date format default for phase 3. They're in version 5 too: nothing is released in between.
+
+### Phase 1: done (2026-11-28)
+
+- The Direct sidebar: the Rows and Sort shelves, the Defaults row and its type-default cards, the column list (selection boxes, chevrons, tags, the Show, Pivot and Sort boxes), the All row and its select menu, and the settings card under its row. The Layout / Aggregation / Format modes are gone.
+- Selection shared with the grid's headers (⌘-click, Shift-click; selected headers are marked); a selected column's header menu is for the selection. Keys in the list: ⌘A, Esc, H, R, S.
+- The bulk edits are pure ViewParams transforms in `columnEdits.ts` (unit tests in `test/columnEdits.test.ts`), applied by `columnActions.ts` as one undo step each, with a toast for more than one column. The selection is in `columnSelection.ts` (`test/columnSelection.test.ts`).
+- UI tests: `e2e/journeys.e2e.ts` takes journeys 1, 1b, 3 (without its colours) and 7 as `doc/cujs.md` counts them, plus the keys and header selection; `e2e/view-sidebar.e2e.ts` and the driver follow the new layout.
+- Compared with the boards using a table made by the mock-up's own data generator, in the boards' shared view (rows by region, sorted by revenue, note hidden, three own aggregations and formats): Direct, Direct-One, Direct-Many and Direct-Default match, apart from the differences below.
+- Not yet: `FormatEditor`'s popover and the header menu's panel are no longer used (Format… opens the card). Remove them, or reuse the panel, by phase 7.
+- **Decided:**
+  - Pivoting hides a column (and unpivoting shows it again if pivoting hid it) in the new UI only. The old UI is unchanged until it's removed.
+  - The pivot-hide toast ("… is in the pivot now, so it's hidden as a column", with "Show it too") shows the first 3 times (a pref). For more than one column it says so in the Undo toast instead.
+  - In the new UI, Shift-click on a grid header selects a run of columns; before, it added a sort key. Sorting by several columns is in the Sort boxes and the Sort shelf.
+  - The selection and the open card are UI state: not saved in `.tad` files and not undone.
+  - Scientific notation (which the mock-up doesn't have, and Tad's format editor did) is a fourth Format choice, Sci, after Custom. It takes decimal places but no 1,000s separators.
+  - The integer default is now Auto, as on the boards (it was Custom with 0 decimals). Whole numbers look the same; an integer column's average shows its decimals. Saved views keep the integer format they have.
+  - Decimal places go up to 10, as on the mock-up (Tad's editor allowed 20).
+  - The digits row has no ↺ of its own (Format's covers it), so its controls use that room too. The stepper's buttons are 22px (24 on the mock-up), and the word "decimals" goes when the card is narrower than the mock-up's. With scroll bars that take room (15px), it goes at the default width.
+  - A card's title keeps its width and its sub-line is cut short, so "4 columns" is never "4 co…".
+  - Tad's record count column, Rec, is in the column list and counted in the Integer chip, as it was in the old list. The mock-up has no such column.
+  - "Label leaf rows with" is under both shelves, as on the boards (it was between Pivot and Sort).
+  - The shelf "Pivot" is "Rows", as on the boards; the empty shelves say "Drag columns here".
+  - The boxes keep fixed accessible names ("Show revenue", "Pivot by region") with `aria-pressed`, and the selection boxes are "Select revenue".
+  - The header menu's Format… opens the column's card in the sidebar (opening the sidebar if it's closed).
+  - Esc on a Defaults chip closes its card, as Esc in the card does.
+  - The "New column" + button waits for phase 3, and the Columns shelf for phase 4.

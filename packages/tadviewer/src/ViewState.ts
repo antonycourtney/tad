@@ -6,6 +6,7 @@ import { Timer } from "./Timer";
 import * as reltab from "reltab";
 import { DataSourcePath } from "reltab";
 import { emptyHistory, UndoHistory } from "./undo";
+import { ColumnSelection, noSelection } from "./columnSelection";
 
 /**
  * Immutable representation of all state associated
@@ -32,6 +33,9 @@ export interface ViewStateProps {
 
   /** Changes to viewParams that ⌘Z can undo (see undo.ts). */
   undoHistory: UndoHistory;
+
+  /** The selected columns and the open settings card (see columnSelection.ts). */
+  colSel: ColumnSelection;
 }
 
 const defaultViewStateProps: ViewStateProps = {
@@ -48,6 +52,7 @@ const defaultViewStateProps: ViewStateProps = {
   dataView: null,
   delayedCalcMode: true,
   undoHistory: emptyHistory,
+  colSel: noSelection,
 };
 
 export class ViewState
@@ -67,4 +72,5 @@ export class ViewState
   public readonly dataView!: PagedDataView | undefined | null;
   public readonly delayedCalcMode!: boolean;
   public readonly undoHistory!: UndoHistory;
+  public readonly colSel!: ColumnSelection;
 }

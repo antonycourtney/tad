@@ -1,11 +1,17 @@
 /*
  * ViewControls driver for the new UI (TAD_UI=new): the view settings
- * sidebar, the column header menu (DOM grid only) and the filter bar.
+ * sidebar (the Direct design: doc/direct-plan.md), the column header menu
+ * (DOM grid only) and the filter bar.
  *
- * Column formats and aggregations are set through the header menu with the
- * DOM grid, and through the sidebar with others. Columns are moved by
- * keyboard (Space, arrow keys, Space), which also tests that dragging works
- * from the keyboard.
+ * The column list's boxes show, pivot and sort; a column's settings card
+ * (opened from its header menu's "Format…", or its row's chevron) and a type
+ * default's card (its chip in the Defaults row) set formats and
+ * aggregations. With the DOM grid, aggregations are set through the header
+ * menu. Columns are moved by keyboard (Space, arrow keys, Space), which also
+ * tests that dragging works from the keyboard.
+ *
+ * Pivoting by a column hides it as a column (it's in the pivot tree), as the
+ * Direct design does.
  *
  * The filter bar has a chip per condition: text columns pick values or match
  * text, number columns keep a range. Each reltab condition the tests ask for
@@ -34,6 +40,9 @@ const MATCH_OPS: Record<string, string> = {
   NOTENDS: "notends",
 };
 
+/** The sidebar's shelves, by their labels. */
+export type ShelfName = "Rows" | "Sort";
+
 export class NewUIControls implements ViewControls {
   constructor(readonly page: Page) {}
 
@@ -42,7 +51,7 @@ export class NewUIControls implements ViewControls {
 
   // --- the sidebar ---
 
-  private get sidebar(): Locator {
+  get sidebar(): Locator {
     return this.page.getByRole("complementary", { name: "View settings" });
   }
 
@@ -53,13 +62,9 @@ export class NewUIControls implements ViewControls {
     await expect(this.sidebar).toHaveClass(/sidebar-expanded/);
   }
 
-  private async setMode(mode: "Layout" | "Aggregation" | "Format"): Promise<void> {
-    await this.openViewSettings();
-    const button = this.sidebar
-      .getByRole("group", { name: "Column list shows" })
-      .getByRole("button", { name: mode, exact: true });
-    await button.click();
-    await expect(button).toHaveAttribute("aria-pressed", "true");
+  /** A column's row in the column list. */
+  row(column: string): Locator {
+    return this.sidebar.locator(`.tui-mrow[data-column="${column}"]`);
   }
 
   private async toggle(name: string, on: boolean): Promise<void> {
@@ -71,12 +76,12 @@ export class NewUIControls implements ViewControls {
   }
 
   async setShown(column: string, shown: boolean): Promise<void> {
-    await this.setMode("Layout");
+    await this.openViewSettings();
     await this.toggle(`Show ${column}`, shown);
   }
 
   async setAllShown(shown: boolean): Promise<void> {
-    await this.setMode("Layout");
+    await this.openViewSettings();
     const all = this.sidebar.getByRole("button", { name: "Show all columns" });
     // Some shown ("mixed"): a click shows them all.
     if ((await all.getAttribute("aria-pressed")) !== "true") {
@@ -89,9 +94,11 @@ export class NewUIControls implements ViewControls {
     }
   }
 
-  private async shownOrder(): Promise<string[]> {
+  /** The column list's order (shown and hidden columns). */
+  listOrder(): Promise<string[]> {
     return this.sidebar
-      .locator(".tui-colrow[data-column]:not(.tui-hidden)")
+      .getByRole("list", { name: "Columns" })
+      .locator(".tui-mrow[data-column]")
       .evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.column!));
   }
 
@@ -109,14 +116,14 @@ export class NewUIControls implements ViewControls {
   }
 
   async moveColumnBefore(column: string, before: string): Promise<void> {
-    await this.setMode("Layout");
-    const order = await this.shownOrder();
+    await this.openViewSettings();
+    // The list has the hidden columns too, in their places:
+    const order = await this.listOrder();
     const from = order.indexOf(column);
     const target = order.indexOf(before);
     const to = from < target ? target - 1 : target;
-    const handle = this.sidebar.locator(`.tui-colrow[data-column="${column}"] .tui-grip`);
-    await this.keyboardMove(handle, to - from, true);
-    await expect.poll(() => this.shownOrder()).toEqual(
+    await this.keyboardMove(this.row(column).locator(".tui-grip"), to - from, true);
+    await expect.poll(() => this.listOrder()).toEqual(
       (() => {
         const next = order.filter((c) => c !== column);
         next.splice(next.indexOf(before), 0, column);
@@ -125,12 +132,20 @@ export class NewUIControls implements ViewControls {
     );
   }
 
-  private shelfChips(shelf: "Pivot" | "Sort"): Locator {
-    return this.sidebar.getByRole("group", { name: shelf, exact: true }).locator(".tui-shelfchip");
+  shelf(name: ShelfName): Locator {
+    return this.sidebar.getByRole("group", { name, exact: true });
   }
 
-  private async clearShelf(shelf: "Pivot" | "Sort"): Promise<void> {
-    const chips = this.shelfChips(shelf);
+  private shelfChips(name: ShelfName): Locator {
+    return this.shelf(name).locator(".tui-shelfchip");
+  }
+
+  shelfOrder(name: ShelfName): Promise<(string | undefined)[]> {
+    return this.shelfChips(name).evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.column));
+  }
+
+  private async clearShelf(name: ShelfName): Promise<void> {
+    const chips = this.shelfChips(name);
     for (let n = await chips.count(); n > 0; n--) {
       await chips.first().getByRole("button", { name: /^Remove / }).click();
       await expect(chips).toHaveCount(n - 1);
@@ -138,18 +153,16 @@ export class NewUIControls implements ViewControls {
   }
 
   async setPivot(columns: string[]): Promise<void> {
-    await this.setMode("Layout");
-    await this.clearShelf("Pivot");
+    await this.openViewSettings();
+    await this.clearShelf("Rows");
     for (const c of columns) {
       await this.toggle(`Pivot by ${c}`, true);
     }
-    await expect
-      .poll(() => this.shelfChips("Pivot").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.column)))
-      .toEqual(columns);
+    await expect.poll(() => this.shelfOrder("Rows")).toEqual(columns);
   }
 
   async setSort(keys: [string, SortDir][]): Promise<void> {
-    await this.setMode("Layout");
+    await this.openViewSettings();
     await this.clearShelf("Sort");
     for (const [c, dir] of keys) {
       // Ascending, then descending:
@@ -179,29 +192,44 @@ export class NewUIControls implements ViewControls {
     await this.setSwitch(this.sidebar, "Totals as top row", on);
   }
 
-  // --- formats ---
+  // --- the settings cards: formats and aggregations ---
 
-  private get formatEditor(): Locator {
-    return this.page.locator(".tui-pop", { has: this.page.locator(".tui-preview") });
+  /** The open settings card (a column's, the selection's, or a type default's). */
+  get card(): Locator {
+    return this.sidebar.locator(".tui-dcard");
   }
 
-  /** The format editor for a column (from its header menu, or the sidebar), or a default. */
-  private async openFormatEditor(target: { column: string } | { kind: string }): Promise<Locator> {
-    if ("column" in target && this.headerMenus) {
-      await this.openHeaderMenu(target.column);
-      await this.page.getByRole("menuitem", { name: "Format…" }).click();
+  /**
+   * Open the settings card for a column (from its header menu's "Format…",
+   * or its row's chevron), or for a type default (its chip).
+   */
+  async openCard(target: { column: string } | { kind: string }, via: "menu" | "row" = "menu"): Promise<Locator> {
+    if ("column" in target) {
+      if (via === "menu" && this.headerMenus) {
+        await this.openHeaderMenu(target.column);
+        await this.page.getByRole("menuitem", { name: "Format…" }).click();
+      } else {
+        await this.openViewSettings();
+        const chev = this.row(target.column).locator(".tui-chev");
+        if ((await chev.getAttribute("aria-expanded")) !== "true") {
+          await chev.click();
+        }
+      }
+      await expect(this.card).toHaveAttribute("aria-label", `Settings for ${target.column}`);
     } else {
-      await this.setMode("Format");
-      const key = "column" in target ? `column:${target.column}` : `default:${target.kind}`;
-      await this.sidebar.locator(`[data-format="${key}"]`).click();
+      await this.openViewSettings();
+      const chip = this.sidebar.locator(`.tui-defchip[data-kind="${target.kind}"]`);
+      if ((await chip.getAttribute("aria-pressed")) !== "true") {
+        await chip.click();
+      }
+      await expect(this.card).toBeVisible();
     }
-    await expect(this.formatEditor).toBeVisible();
-    return this.formatEditor;
+    return this.card;
   }
 
-  private async closeFormatEditor(editor: Locator): Promise<void> {
-    await editor.getByRole("button", { name: "Close" }).click();
-    await expect(editor).toBeHidden();
+  async closeCard(): Promise<void> {
+    await this.card.getByRole("button", { name: "Close the settings" }).click();
+    await expect(this.card).toHaveCount(0);
   }
 
   private async setSwitch(within: Locator, name: string, on: boolean): Promise<void> {
@@ -212,53 +240,68 @@ export class NewUIControls implements ViewControls {
     await expect(sw).toHaveAttribute("aria-checked", String(on));
   }
 
-  private async editNumberFormat(editor: Locator, format: NumberFormat): Promise<void> {
-    if (format.method) {
-      const button = editor.getByRole("button", { name: METHOD_LABELS[format.method], exact: true });
+  /** Press a segmented button in the card (if it isn't already). */
+  private async press(card: Locator, label: string): Promise<void> {
+    const button = card.getByRole("button", { name: label, exact: true });
+    if ((await button.getAttribute("aria-pressed")) !== "true") {
       await button.click();
-      await expect(button).toHaveAttribute("aria-pressed", "true");
     }
-    if (format.decimals !== undefined) {
-      const input = editor.getByRole("spinbutton", { name: "Decimal places" });
-      await input.fill(String(format.decimals));
-      await expect(input).toHaveValue(String(format.decimals));
-    }
-    if (format.exponential !== undefined) {
-      await this.setSwitch(editor, "Scientific notation", format.exponential);
-    }
-    if (format.commas !== undefined) {
-      await this.setSwitch(editor, "1,000s separator", format.commas);
-    }
-    await this.closeFormatEditor(editor);
+    await expect(button).toHaveAttribute("aria-pressed", "true");
   }
 
-  private async editTextFormat(editor: Locator, format: TextFormat): Promise<void> {
-    if (format.urlsAsLinks !== undefined) {
-      await this.setSwitch(editor, "Show URLs as links", format.urlsAsLinks);
+  private async editNumberFormat(card: Locator, format: NumberFormat): Promise<void> {
+    if (format.exponential) {
+      await this.press(card, "Sci");
+    } else if (format.method) {
+      await this.press(card, METHOD_LABELS[format.method]);
+    } else if (format.exponential === false && (await card.getByRole("button", { name: "Sci", exact: true }).getAttribute("aria-pressed")) === "true") {
+      await this.press(card, "Custom");
     }
-    await this.closeFormatEditor(editor);
+    if (format.decimals !== undefined) {
+      const output = card.locator('output[aria-label="Decimal places"]');
+      for (let i = 0; i < 25; i++) {
+        const now = Number(await output.textContent());
+        if (now === format.decimals) {
+          break;
+        }
+        await card
+          .getByRole("button", { name: now < format.decimals ? "One more decimal place" : "One fewer decimal place" })
+          .click();
+        await expect(output).not.toHaveText(String(now));
+      }
+      await expect(output).toHaveText(String(format.decimals));
+    }
+    if (format.commas !== undefined) {
+      await this.press(card, format.commas ? "1,234" : "1234");
+    }
+    await this.closeCard();
+  }
+
+  private async editTextFormat(card: Locator, format: TextFormat): Promise<void> {
+    if (format.urlsAsLinks !== undefined) {
+      await this.press(card, format.urlsAsLinks ? "Links" : "Plain");
+    }
+    await this.closeCard();
   }
 
   async setDefaultNumberFormat(kind: "integer" | "real", format: NumberFormat): Promise<void> {
-    await this.editNumberFormat(await this.openFormatEditor({ kind }), format);
+    await this.editNumberFormat(await this.openCard({ kind }), format);
   }
 
   async setColumnNumberFormat(column: string, format: NumberFormat): Promise<void> {
-    await this.editNumberFormat(await this.openFormatEditor({ column }), format);
+    await this.editNumberFormat(await this.openCard({ column }), format);
   }
 
   async setDefaultTextFormat(format: TextFormat): Promise<void> {
-    await this.editTextFormat(await this.openFormatEditor({ kind: "string" }), format);
+    await this.editTextFormat(await this.openCard({ kind: "string" }), format);
   }
 
   async setColumnTextFormat(column: string, format: TextFormat): Promise<void> {
-    await this.editTextFormat(await this.openFormatEditor({ column }), format);
+    await this.editTextFormat(await this.openCard({ column }), format);
   }
 
-  // --- aggregations ---
-
   async setAggregation(column: string, agg: string): Promise<void> {
-    const label = agg === "null" ? "None" : agg.charAt(0).toUpperCase() + agg.slice(1);
+    const label = agg === "null" ? "None" : agg === "countDistinct" ? "Distinct" : agg.charAt(0).toUpperCase() + agg.slice(1);
     if (this.headerMenus) {
       // The menu's "In pivot rows, show" buttons, which leave the menu open:
       await this.openHeaderMenu(column);
@@ -268,8 +311,11 @@ export class NewUIControls implements ViewControls {
       await this.page.keyboard.press("Escape");
       await expect(this.page.getByRole("menu")).toHaveCount(0);
     } else {
-      await this.setMode("Aggregation");
-      await this.sidebar.getByRole("combobox", { name: `Aggregate ${column} with` }).selectOption(agg);
+      const card = await this.openCard({ column }, "row");
+      const select = card.getByRole("combobox", { name: "Aggregate" });
+      await select.selectOption(agg);
+      await expect(select).toHaveValue(agg);
+      await this.closeCard();
     }
   }
 

@@ -24,6 +24,7 @@ import { QueryView } from "./QueryView";
 import { chipsToFilterExp, filterExpToChips, RangeChip } from "./filterChips";
 import { newUI } from "./uiImpl";
 import * as undoHistory from "./undo";
+import { reorderShown } from "./columnEdits";
 
 export async function initAppState(
   rtc: reltab.ReltabConnection,
@@ -545,16 +546,21 @@ export const setSortKey = (
   });
 };
 
+/**
+ * The shown columns in a new order (e.g. dragged in the grid). In the new UI
+ * the column list's order (columnOrder) follows: they take the places of the
+ * shown columns in it, and hidden columns stay where they are.
+ */
 export const setColumnOrder = (
   displayColumns: Array<string>,
   stateRef: StateRef<AppState>
 ) => {
-  update(
-    stateRef,
-    vpUpdate(
-      (viewParams) =>
-        viewParams.set("displayColumns", displayColumns) as ViewParams
-    )
+  update(stateRef, (s) =>
+    vpUpdate((viewParams) =>
+      newUI
+        ? reorderShown(viewParams, s.viewState.baseSchema.columns, displayColumns)
+        : (viewParams.set("displayColumns", displayColumns) as ViewParams)
+    )(s)
   );
 };
 
