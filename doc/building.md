@@ -107,7 +107,11 @@ Tests drive the grid through the `GridDriver` interface (`e2e/grid-driver.ts`). 
 
 ## Choosing the grid
 
-The desktop and web apps use `DomDataGrid` by default. While it replaces the older grids, they can still be selected for comparison with `TAD_GRID=slickgrid` or `TAD_GRID=glide` in the environment (desktop app), or `localStorage.tadGrid = "slickgrid"` (web app).
+The desktop and web apps use `DomDataGrid` by default. Until the older grids are removed (before the next release; see `doc/ui-todo.md`, step 8), they can still be selected for comparison with `TAD_GRID=slickgrid` or `TAD_GRID=glide` in the environment (desktop app), or `localStorage.tadGrid = "slickgrid"` (web app).
+
+## Choosing the UI
+
+The new UI (the filter bar, the header menu, the view settings sidebar and the data sources panel) is the default. Until it's removed before the next release, the old Blueprint UI can be selected for comparison with `TAD_UI=blueprint` in the environment (desktop app, and the UI tests: `TAD_UI=blueprint npm run test:e2e`), or `localStorage.tadUI = "blueprint"` (web app).
 
 # Additional Info
 

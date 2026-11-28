@@ -9,7 +9,7 @@ import { expect, GRID_IMPL, test } from "./fixtures";
 import { countOrders, N_ROWS, PARQUET_FILE, tadFile, testFile } from "./test-data";
 import { UI_IMPL } from "./view-controls";
 
-test.skip(UI_IMPL !== "new", "for the new UI: set TAD_UI=new");
+test.skip(UI_IMPL !== "new", "for the new UI only (not TAD_UI=blueprint)");
 
 const bar = (page: Page) => page.locator(".tui-filterbar");
 const chip = (page: Page, column: string) =>

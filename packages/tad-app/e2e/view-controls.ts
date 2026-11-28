@@ -4,15 +4,15 @@
  *
  * Tests describe what to do ("pivot by region, then country") and check the
  * result in the grid, so the same tests run against each UI. The UI comes
- * from TAD_UI: "blueprint" (the current sidebar and filter dialog, the
- * default) has a driver in blueprint-controls.ts, and "new" (the filter bar,
- * so far) in new-ui-controls.ts.
+ * from TAD_UI: "new" (the default) has a driver in new-ui-controls.ts, and
+ * "blueprint" (the old sidebar and filter dialog, until it's removed before
+ * the next release) in blueprint-controls.ts.
  */
 import { Page } from "@playwright/test";
 import { BlueprintControls } from "./blueprint-controls";
 import { NewUIControls } from "./new-ui-controls";
 
-export const UI_IMPL = process.env.TAD_UI ?? "blueprint";
+export const UI_IMPL = process.env.TAD_UI ?? "new";
 
 export type SortDir = "asc" | "desc";
 export type Match = "all" | "any";

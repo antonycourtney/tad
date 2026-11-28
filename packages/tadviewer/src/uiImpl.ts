@@ -1,13 +1,14 @@
 /*
- * Which UI to show around the grid while the new one (see doc/ui-todo.md)
- * replaces the Blueprint one: "blueprint" (the default) or "new". Chosen
- * with TAD_UI in the environment (Electron, where the renderer can read
- * process.env) or localStorage.tadUI (e.g. the web app), like TAD_GRID for
- * the grid (see GridPane.tsx).
+ * Which UI to show around the grid: "new" (the default) or "blueprint", the
+ * old UI, kept for comparisons and debugging until it's removed before the
+ * next release (doc/ui-todo.md, step 8). Chosen with TAD_UI in the
+ * environment (Electron, where the renderer can read process.env) or
+ * localStorage.tadUI (e.g. the web app), like TAD_GRID for the grid (see
+ * GridPane.tsx).
  */
 export type UIImpl = "blueprint" | "new";
 
-const DEFAULT_UI: UIImpl = "blueprint";
+const DEFAULT_UI: UIImpl = "new";
 
 const known = (s: string | null | undefined): UIImpl | null =>
   s === "blueprint" || s === "new" ? s : null;

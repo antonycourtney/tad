@@ -1,8 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
-// The new UI's results (TAD_UI=new) go in their own directory, so that CI can
-// run the tests with each UI and keep both sets of results:
-const RESULTS = process.env.TAD_UI === "new" ? "e2e-results-new-ui" : "e2e-results";
+// The old UI's results (TAD_UI=blueprint, until it's removed) go in their own
+// directory, so that CI can run the tests with each UI and keep both sets:
+const RESULTS = process.env.TAD_UI === "blueprint" ? "e2e-results-blueprint" : "e2e-results";
 
 /*
  * UI tests for the Tad desktop app; see e2e/ and doc/building.md.

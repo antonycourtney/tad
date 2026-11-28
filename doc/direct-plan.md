@@ -265,9 +265,9 @@ The goal is Direct as on its boards, apart from colours, calculated columns and 
 - **Comparing pivoted columns,** such as growth from one year to the next (journey 8).
 - **Spotting repeated rows** (journey 8).
 
-### Phase 7: the new UI by default, and the old one removed
+### Phase 7: the old UI and grids removed, before the next release
 
-This is Step 8 of `doc/ui-todo.md`. It waits for your decision.
+The new UI has been the default since 2026-11-28. The old UI and the old grids stay behind `TAD_UI=blueprint` and `TAD_GRID` for comparisons and debugging during phases 0–6. Step 8 of `doc/ui-todo.md` removes them and their dependencies, and it has to be done before the next release, whichever phase that falls in.
 
 ## Testing
 
@@ -294,7 +294,9 @@ This is Step 8 of `doc/ui-todo.md`. It waits for your decision.
   - The Blueprint UI can't show the new features. It must keep the new fields when it saves; it writes `viewParams.toJS()`, so they survive.
   - Calculated columns and column pivots still reach the grid through `PivotRequester`.
 
-## Decisions needed
+## Decisions
+
+Adopted 2026-11-28: the recommendations below. Decision 8: the new UI is the default now, and the old one goes before the next release.
 
 1. **The formula editor:** CodeMirror 6 with its SQL mode, or a small editor using the mock-up's tokenizer. Recommendation: CodeMirror. It handles undo, selection, IME and accessibility.
 2. **Safety for SQL in shared files:** an allow-list of functions (recommended; safer, but needs upkeep) or a deny-list. And whether opening a file should first show its expressions.

@@ -180,11 +180,13 @@ On 2026-11-26 the sidebar turned out to differ from the mock-up in many details 
 - [x] The filter bar and its chip editors: these were close already. The filter icon, the type marks (# for real columns) and the popover widths (288px, 220px for "+ Filter") now match, and "+ Filter" marks columns that already have a chip "filtered".
 - [x] The dialogs and the loading overlay: not in the mock-up. They already use its popover surface, labels, segmented buttons and footer rule, so they're unchanged.
 
-### 8. Remove the old UI
+### 8. Remove the old UI and the old grids: before the next release
 
-Not started: it waits on the question of when the new UI becomes the default (see "Questions to revisit"). Removing the old UI also removes the way back to it.
+Decided 2026-11-28: the new UI is the default from now on. The old UI (`TAD_UI=blueprint`) and the old grids (`TAD_GRID=slickgrid`, `TAD_GRID=glide`) stay for comparisons and debugging while the Direct design is built (`doc/direct-plan.md`). **They and their dependencies must be gone before the next release.**
 
+- [x] The new UI is the default (2026-11-28): `uiImpl.ts`, the UI tests' default (`e2e/view-controls.ts`), and CI. The UI tests run against the new UI on Windows and Linux, and against the old one once more on Linux.
 - [ ] Remove Blueprint (core, popover2, icons), react-dnd, the Less styles, normalize.css, the old components and the switch.
+- [ ] Remove the old grids and `TAD_GRID`: SlickGrid (`DataGrid.tsx`, `slickgrid-es6`, `@types/slickgrid`, `slickgrid.scss`) and the Glide spike (`GlideDataGrid.tsx`, `@glideapps/glide-data-grid`), with their UI-test drivers (`e2e/glide-grid.ts`) and the old UI's (`e2e/blueprint-controls.ts`), and CI's run of the old UI.
   - Also uses Blueprint: the SlickGrid `DataGrid.tsx` (its `ResizeSensor`), `FocusStyleManager` in `AppPane.tsx`, and the dark mode selectors (`.bp4-dark`) in `DomDataGrid.css` and `ui.css`.
 - [ ] Release notes: the NULL behaviour change, and that alphabetical comparisons on text are now read-only. A draft is below ("Release notes draft"), for the site's Release Notes once there's a version and date.
 
@@ -203,7 +205,7 @@ Choices made while working on this alone, to check:
 - Quitting Tad while a DuckDB query ran crashed it (or hung it, for a long query). Tad now interrupts running queries when quitting. The web app's server (tadweb-server) may need the same on shutdown; not done.
 - The old filter dialog's All/Any select doesn't show the saved choice. Not fixed, as the dialog is being replaced.
 - The old Columns table lists columns alphabetically; the new column list follows the display order. Is a sort-by-name option wanted?
-- Should the switch default to the new UI as soon as it does everything the old one does, or after a release with both?
+- ~~Should the switch default to the new UI as soon as it does everything the old one does, or after a release with both?~~ Decided 2026-11-28: the default now, and the old UI removed before the next release (step 8).
 - The value list compares values as text: a date or boolean column's values are cast to VARCHAR, and the filter's `IN` list matches them as text. This works in DuckDB; other engines are untested.
 - Text matching uses `ILIKE` without escaping `%` and `_` (as the old dialog did), so searching for "50%" also matches "500". Escape them in reltab?
 - The value list's total ("Search 5 values") is an exact count of distinct values, not an approximate one. Check what it costs on large tables, and on Snowflake and BigQuery.
@@ -297,3 +299,4 @@ For `doc/site/index.html`, when the new UI ships:
 - 2026-11-28: the Direct design's card picks colours with the header menu's swatches (an empty one for none), not an Off / On switch and a Palette row.
 - 2026-11-28: colouring by another column, mocked up on the Direct design and walked through the journeys.
 - 2026-11-28: `doc/direct-plan.md`, the implementation plan for the Direct design. The journeys now use a distinct count, not Uniq, for journey 8's stores; Uniq doesn't count.
+- 2026-11-28: the new UI is the default. The old UI and grids stay behind `TAD_UI=blueprint` and `TAD_GRID` until step 8 removes them, before the next release. The Direct plan's recommendations are adopted.

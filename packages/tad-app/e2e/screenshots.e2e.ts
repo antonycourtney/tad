@@ -101,7 +101,7 @@ test("rows loading", async ({ openInTad }) => {
 // --- the new UI (TAD_UI=new) ---
 
 test.describe("filter bar", () => {
-  test.skip(UI_IMPL !== "new", "for the new UI: set TAD_UI=new");
+  test.skip(UI_IMPL !== "new", "for the new UI only (not TAD_UI=blueprint)");
 
   const popover = ".tui-pop:not(.tui-narrow)";
 
@@ -160,7 +160,7 @@ test.describe("header menu", () => {
 });
 
 test.describe("data sources", () => {
-  test.skip(UI_IMPL !== "new", "for the new UI: set TAD_UI=new");
+  test.skip(UI_IMPL !== "new", "for the new UI only (not TAD_UI=blueprint)");
 
   test("panel", async ({ openInTad }) => {
     const dir = path.dirname(testFile(PARQUET_FILE));
@@ -175,7 +175,7 @@ test.describe("data sources", () => {
 });
 
 test.describe("view sidebar", () => {
-  test.skip(UI_IMPL !== "new", "for the new UI: set TAD_UI=new");
+  test.skip(UI_IMPL !== "new", "for the new UI only (not TAD_UI=blueprint)");
 
   test("layout, aggregation and format", async ({ openInTad }) => {
     const { page, controls } = await openInTad(testFile(SORTED_TAD_FILE), { windowSize });
@@ -229,7 +229,7 @@ test.describe("view sidebar", () => {
 });
 
 test.describe("dialogs", () => {
-  test.skip(UI_IMPL !== "new", "for the new UI: set TAD_UI=new");
+  test.skip(UI_IMPL !== "new", "for the new UI only (not TAD_UI=blueprint)");
 
   test("export", async ({ openInTad }, testInfo) => {
     const { app, page, controls } = await openInTad(testFile(SORTED_TAD_FILE), { windowSize });
