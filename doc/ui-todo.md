@@ -289,3 +289,4 @@ For `doc/site/index.html`, when the new UI ships:
 - 2026-11-27: a sidebar redesign study added to the mock-up (see Ideas).
 - 2026-11-28: the redesign reviewed; critical user journeys written (`doc/cujs.md`), with the current UI, the study and the redesign walked through three of them.
 - 2026-11-28: journey 8 (Iowa liquor sales) added; the Direct design mocked up and walked through every journey next to the new UI.
+- 2026-11-28: the Direct design, from review: "Columns" has a row of its own, above the search; type defaults have a row of chips of their own, and their card opens there.

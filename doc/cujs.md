@@ -467,7 +467,7 @@ Hypotheses for the next design, to be walked through every journey before anythi
    - Each row shows its non-default settings as compact tags, as in the redesign, so no Layout / Aggregation / Format switch is needed to see them.
    - Clicking a tag opens that setting.
 4. **Pivoting hides the column,** and un-pivoting shows it again. This removes a step that journeys 1 and 3 repeat for every pivot.
-5. **Type defaults:** reached from a column's popover ("Use for all Real columns"), or kept as a short list of their own. This is an open question.
+5. **Type defaults:** reached from a column's popover ("Use for all Real columns"), or kept as a short list of their own. This is an open question. *(Settled in review: a row of their own. A default belongs to a type, and has to be there even when the table has no column of that type.)*
 
 ## The Direct design (round 2)
 
@@ -481,8 +481,12 @@ This design follows the hypotheses above. It's in the mock-up as the "Direct" bo
 - **A column's settings open as a card under its row,** from a click on its name or its chevron.
   - The card has the redesign's rows (Aggregate, Format, Colors, Palette, Low → high), with Mixed, blue for the column's own settings, and ↺.
   - ⌘-click and Shift-click add columns, and the card then sets them all.
-  - The card's footer says where the other settings come from. It leads to that type default, and from there back to the column.
+  - The card's footer says where the other settings come from, and links to that type default. From there a link leads back to the column.
   - The header menu's "Format…" and a click on a shelf chip open the same card.
+- **Type defaults have a row of their own,** above the column list: a chip for each type that has settings (Integer, Real, Text), with how many columns of that type the table has.
+  - Clicking a chip opens the same card under that row, and the columns of that type turn blue in the list.
+  - A chip is there even when the table has no column of its type ("None in this table yet. New ones start with these").
+  - A default belongs to the whole type, so it isn't reached only through one of its columns. (An earlier version of this design did that; the review rejected it.)
 - **No Layout / Aggregation / Format switch.** Each row shows tags for its own aggregation, format and colours.
 - **Options** (histograms, totals) are back at the bottom, where B has them.
 
@@ -505,6 +509,7 @@ What D costs, and open questions:
    - Queries could wait for a pause, as the filter bar's do (300 ms), or Option-click could go straight to Columns. Dragging to the Columns shelf avoids the problem.
 4. **A toast after every pivot would grow tiresome.** It could stop once a user has seen it a few times.
 5. **The card pushes the rows below it down.** That's the price of keeping the grid uncovered while formats and colours change. In a long list, the card may need to be scrolled into view.
+6. **Date and true/false columns have no defaults** in this design, as in Tad today. If they gain settings (date formats, say), they would get chips too, and the Defaults row may then need to wrap.
 
 ## Gaps the journeys expose
 
