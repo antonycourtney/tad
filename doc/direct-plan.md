@@ -309,3 +309,21 @@ Adopted 2026-11-28: the recommendations below. Decision 8: the new UI is the def
    - Recommendation: the flat rows, as now. Export Filtered writes the filtered table and ignores row pivots too (`baseQuery.filter(viewParams.filterExp)`, `tad-app/src/electronRenderMain.tsx:209`). Add calculated columns to it. Exporting what's shown, with row and column pivots, would be a feature of its own.
 7. **The order of phases 3 and 4.** Calculated columns come first here, because most journeys make the column (year, quarter, decade) that they then pivot by.
 8. **When the new UI becomes the default** (phase 7).
+
+## Progress
+
+Implementation started 2026-11-28, working autonomously. Choices made along the way that you may want to revisit are marked **Decided**.
+
+### Phase 0: done (2026-11-28)
+
+- reltab: the distinct count (`countDistinct`), averages typed real and counts integer in a groupBy's schema, DuckDB's DATE as the date kind (c06ccf0).
+- ViewParams version 5 and `.tad` format 5, with round-trip tests (62f6564).
+- Undo and redo, the toast, stale results dropped and changes settled (f0e9bf4). UI tests: `e2e/undo.e2e.ts`.
+- Not yet: interrupting DuckDB queries whose results are no longer wanted (they're dropped, but still run).
+- **Decided:**
+  - The distinct count is labelled "Distinct" in the menus, after Count. The menus' choices now have tooltips.
+  - The toast goes after 8 seconds (not while the pointer is over it), or with the next change. The mock-up's stays until dismissed.
+  - Settling: a change after a pause of 150 ms is queried at once; changes within 150 ms of the last wait until they stop. A pure 150 ms delay would slow every single click.
+  - Undo merges repeats of the same edit less than a second apart (format steppers, typing in a filter). It doesn't record expanding or collapsing rows, and keeps the rows that are open while the pivot is the same.
+  - ⌘Z in a text field is the field's own. The Edit menu gains Undo and Redo.
+  - Saved sort keys on a pivoted column's key (`{column, key}`) wait for phase 4, and the date format default for phase 3. They're in version 5 too: nothing is released in between.
