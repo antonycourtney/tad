@@ -108,6 +108,10 @@ export function formatSummary(opts: NumFormatOptions | TextFormatOptions | DateF
   if (opts.rangeStep) {
     return "Ranges of " + opts.rangeStep.toLocaleString("en-US");
   }
+  if (opts.percent) {
+    const dp = opts.decimalPlaces ?? 0;
+    return `Percent, ${dp} decimal${dp === 1 ? "" : "s"}`;
+  }
   switch (opts.formatMethod) {
     case "auto":
       return "Automatic" + (opts.commas ? "" : ", no 1,000s");
@@ -259,7 +263,7 @@ const NumberFormat: React.FC<{
               className="tui-segb"
               aria-pressed={method === m}
               title={title}
-              onClick={() => set(opts.set("formatMethod", m) as NumFormatOptions)}
+              onClick={() => set(opts.set("formatMethod", m).set("percent", false) as NumFormatOptions)}
             >
               {label}
             </button>
@@ -314,7 +318,14 @@ const NumberFormat: React.FC<{
         <Switch
           label="Scientific notation"
           on={opts.exponential}
-          onChange={(on) => set(opts.set("exponential", on) as NumFormatOptions)}
+          onChange={(on) => set(opts.set("exponential", on).set("percent", false) as NumFormatOptions)}
+        />
+      ) : null}
+      {custom ? (
+        <Switch
+          label="Percent"
+          on={opts.percent}
+          onChange={(on) => set(opts.set("percent", on).set("exponential", false) as NumFormatOptions)}
         />
       ) : null}
     </>

@@ -11,6 +11,9 @@ import { CellFormatter, ClickHandler, FormatOptions } from "./FormatOptions";
  * - "toString" (Full Precision): JavaScript's toString(), i.e. the shortest
  *   representation that round trips.
  * - "toLocaleString" (Custom): `decimalPlaces`, `commas` and `exponential`.
+ *
+ * With `percent` (phase 6), a value shows as a percentage with
+ * `decimalPlaces` (0.125 as 12.5%), whatever the method.
  */
 export type FormatMethod = "auto" | "toLocaleString" | "toString";
 
@@ -27,6 +30,8 @@ export interface NumFormatOptionsProps {
    */
   names: boolean;
   rangeStep: number | null;
+  /** As a percentage: the value × 100, with `decimalPlaces`, and "%". */
+  percent: boolean;
 }
 
 const defaultNumFormatOptionsProps: NumFormatOptionsProps = {
@@ -37,6 +42,7 @@ const defaultNumFormatOptionsProps: NumFormatOptionsProps = {
   formatMethod: "auto",
   names: false,
   rangeStep: null,
+  percent: false,
 };
 
 const AUTO_SIGNIFICANT_DIGITS = 12;
@@ -81,6 +87,7 @@ export class NumFormatOptions
   public readonly exponential!: boolean;
   public readonly names!: boolean;
   public readonly rangeStep!: number | null;
+  public readonly percent!: boolean;
 
   getFormatter(): CellFormatter {
     const fmtOpts = {
@@ -96,7 +103,10 @@ export class NumFormatOptions
 
       let ret: string;
 
-      if (this.formatMethod === "auto") {
+      if (this.percent) {
+        const n = typeof val === "bigint" ? Number(val) : val;
+        ret = typeof n === "number" ? (n * 100).toLocaleString(undefined, fmtOpts) + "%" : String(val);
+      } else if (this.formatMethod === "auto") {
         ret = autoFormat(val, this.commas);
       } else if (this.formatMethod === "toString") {
         ret = val.toString();

@@ -182,12 +182,12 @@ const AggSelect: React.FC<{
  * and (beyond the mock-up, which has no scientific notation) Sci: Custom's
  * fixed decimal places in scientific notation.
  */
-type Method = FormatMethod | "sci";
+type Method = FormatMethod | "sci" | "pct";
 
 const methodOf = (f: NumFormatOptions): Method =>
-  f.formatMethod === "toLocaleString" && f.exponential ? "sci" : f.formatMethod;
+  f.percent ? "pct" : f.formatMethod === "toLocaleString" && f.exponential ? "sci" : f.formatMethod;
 
-/** Custom and Sci have a number of decimal places. */
+/** Custom, Sci and % have a number of decimal places. */
 const hasDecimals = (f: NumFormatOptions) => f.formatMethod === "toLocaleString";
 
 const METHODS: SegOption<Method>[] = [
@@ -195,6 +195,7 @@ const METHODS: SegOption<Method>[] = [
   { v: "toString", label: "Full", title: "Every digit, as stored" },
   { v: "toLocaleString", label: "Custom", title: "A fixed number of decimal places" },
   { v: "sci", label: "Sci", title: "Scientific notation, with a fixed number of decimal places" },
+  { v: "pct", label: "%", title: "A percentage, with a fixed number of decimal places: 0.125 shows as 12.5%" },
 ];
 
 const METHOD_WHAT: Record<Method, string> = {
@@ -202,26 +203,35 @@ const METHOD_WHAT: Record<Method, string> = {
   toString: "Full precision",
   toLocaleString: "Custom decimals",
   sci: "Scientific notation",
+  pct: "Percentages",
 };
 
 /**
  * The format change for choosing method `m`: Custom starts at 0 decimal
- * places for whole numbers and 2 for the rest, Sci at 2; both keep the
- * decimal places of a format that has them.
+ * places for whole numbers and 2 for the rest, Sci at 2 and % at 1; each
+ * keeps the decimal places of a format that has them.
  */
 const methodPatch = (m: Method, f: NumFormatOptions, kind: string): Record<string, any> => {
-  const decimalPlaces = hasDecimals(f) ? f.decimalPlaces : m === "sci" || kind !== "integer" ? 2 : 0;
-  return m === "sci"
-    ? { formatMethod: "toLocaleString", exponential: true, decimalPlaces }
+  const decimalPlaces = hasDecimals(f)
+    ? f.decimalPlaces
+    : m === "pct"
+    ? 1
+    : m === "sci" || kind !== "integer"
+    ? 2
+    : 0;
+  return m === "pct"
+    ? { formatMethod: "toLocaleString", exponential: false, percent: true, decimalPlaces }
+    : m === "sci"
+    ? { formatMethod: "toLocaleString", exponential: true, percent: false, decimalPlaces }
     : m === "toLocaleString"
-    ? { formatMethod: m, exponential: false, decimalPlaces }
-    : { formatMethod: m, exponential: false };
+    ? { formatMethod: m, exponential: false, percent: false, decimalPlaces }
+    : { formatMethod: m, exponential: false, percent: false };
 };
 
 const methodLabel = (m: Method) => String(METHODS.find((o) => o.v === m)?.label);
 
 /** 1,000s separators, for Auto and Custom. */
-const takesCommas = (f: NumFormatOptions) => methodOf(f) === "auto" || methodOf(f) === "toLocaleString";
+const takesCommas = (f: NumFormatOptions) => ["auto", "toLocaleString", "pct"].includes(methodOf(f));
 
 const COMMAS: SegOption<boolean>[] = [
   { v: true, label: "1,234", title: "With 1,000s separators" },

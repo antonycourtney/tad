@@ -485,3 +485,11 @@ Implementation started 2026-11-28, working autonomously. Choices made along the 
 - PivotRequester tags each change's queries (the keys, tree, counts, ranges and rows). When the settings change again, it interrupts the old tag's queries, whose results it would drop anyway. The histograms' column stats aren't tagged.
 - CI on Windows (builds 412 and 413) ran in a smaller window, where the grid doesn't render the columns out of view. The e2e helpers now scroll to them: `DomGrid.cellText`, `revealColumn` and `leafTitles`. `TAD_E2E_NARROW=1` runs the tests in 900 × 700 windows to check this locally.
 - Export said it was done when the last rows were handed to the CSV stream, before the file was written (its last progress message was already 100%). It now says so once the file is written.
+
+### Phase 6, a percentage format: done (2026-11-28)
+
+- **Decided:** a percentage is a number format, `percent` on NumFormatOptions: the value × 100, with the format's decimal places and 1,000s separators, and "%". It applies to the value as stored, so 0.125 shows as 12.5%; there's no "already a percentage" choice (a column of 12.5s would need a calculated column, value / 100).
+- **Decided:** the card's Format row has a fifth choice, "%", after Sci, as doc/cujs.md's count assumed (name, then Percent). It starts at 1 decimal place, or keeps the places of a format that has them, and the decimals and 1,000s row works as for Custom. The mock-up has no percentage, so this follows the row's existing pattern; please review.
+- **Decided:** the Format panel (header menu, and the defaults) shows it as a Percent switch under Custom, like Scientific notation; the two are exclusive.
+- Saved views keep it; views saved before it load without it.
+- e2e: journey 2's survival rate shows as a percentage (col-pivots.e2e.ts).

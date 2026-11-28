@@ -166,7 +166,29 @@ test("journey 2: Pclass down the side, Sex across the top, survival and passenge
       })
       .toBe(true);
   }
+
+  // The survival rate as a percentage (phase 6): click its name, then %.
+  await row(page, "Survived").locator(".tui-mname").click();
+  const card = (controls as NewUIControls).card;
+  await card.getByRole("group", { name: "Format" }).getByRole("button", { name: "%", exact: true }).click();
+  const first = TITANIC.filter((t) => t[2] === num(TITANIC_FIRST_CLASS) && t[3] === "female");
+  const rate = first.reduce((a, t) => a + t[1], 0) / first.length;
+  const r1 = await rowOf(grid as DomGrid, TITANIC_FIRST_CLASS);
+  const femaleCol = await grid.columnIndex("_cp0_0");
+  await expect.poll(() => grid.cellText(femaleCol, r1)).toBe(`${(rate * 100).toFixed(1)}%`);
+  await expect(card).toContainText(/Shows \d+\.\d%/);
 });
+
+const TITANIC_FIRST_CLASS = "1";
+/** The row whose pivot label is `label`. */
+const rowOf = async (grid: DomGrid, label: string): Promise<number> => {
+  for (let r = 0; r < 10; r++) {
+    if ((await grid.cellText(0, r)) === label) {
+      return r;
+    }
+  }
+  throw new Error(`no row ${label}`);
+};
 
 // --- Journey 4: Superstore, where the profit is ---
 

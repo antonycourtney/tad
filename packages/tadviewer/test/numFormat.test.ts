@@ -95,6 +95,33 @@ const savedViewParams = (defaultFormats: any, columnFormats: any = {}) => ({
   columnFormats,
 });
 
+describe("percentages", () => {
+  const pct = (props: object = {}) =>
+    new NumFormatOptions({ formatMethod: "toLocaleString", decimalPlaces: 1, percent: true, ...props }).getFormatter();
+
+  localeTest("the value × 100, with the decimal places, and %", () => {
+    expect(pct()(0.125)).toBe("12.5%");
+    expect(pct()(0.38383838)).toBe("38.4%");
+    expect(pct()(-0.05)).toBe("-5.0%");
+    expect(pct({ decimalPlaces: 0 })(12.3456)).toBe("1,235%");
+    expect(pct({ decimalPlaces: 0, commas: false })(12.3456)).toBe("1235%");
+    expect(pct()(BigInt(2))).toBe("200.0%");
+    expect(pct()(null)).toBeNull();
+  });
+
+  test("saved and loaded with the view", () => {
+    const score = { ...v2DefaultFormats().real, formatMethod: "toLocaleString", decimalPlaces: 1, percent: true };
+    const vp = ViewParams.deserialize(savedViewParams(v2DefaultFormats(), { score }), VIEW_PARAMS_FORMAT_VERSION);
+    const f = vp.columnFormats.get("score") as NumFormatOptions;
+    expect(f.percent).toBe(true);
+    const again = ViewParams.deserialize(JSON.parse(JSON.stringify(vp.toJS())), VIEW_PARAMS_FORMAT_VERSION);
+    expect((again.columnFormats.get("score") as NumFormatOptions).percent).toBe(true);
+    // (Formats saved before percentages aren't percentages.)
+    const old = ViewParams.deserialize(savedViewParams(v2DefaultFormats()), 3);
+    expect(old.defaultFormats.real.percent).toBe(false);
+  });
+});
+
 describe("loading saved ViewParams", () => {
   test("version 2: the old default real format becomes Automatic", () => {
     const vp = ViewParams.deserialize(savedViewParams(v2DefaultFormats()), 2);
