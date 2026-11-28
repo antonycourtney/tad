@@ -26,7 +26,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { StateRef } from "oneref";
-import { AggFn, aggFns, ColumnKind, ColumnType, defaultAggFn, Schema } from "reltab";
+import { AggFn, aggFns, ColumnKind, ColumnType, Schema } from "reltab";
 import * as actions from "../../actions";
 import { AppState } from "../../AppState";
 import { ViewParams } from "../../ViewParams";
@@ -488,7 +488,7 @@ const AggregationList: React.FC<{
       {columns.map((c) => {
         const ct = schema.columnType(c);
         const agg = viewParams.getAggFn(schema, c);
-        const changed = agg !== defaultAggFn(ct);
+        const changed = agg !== viewParams.getDefaultAggFn(ct);
         const name = schema.displayName(c);
         return (
           <div key={c} role="listitem" className="tui-colrow" data-column={c}>

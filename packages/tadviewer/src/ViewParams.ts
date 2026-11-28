@@ -22,6 +22,63 @@ type AggMap = {
   [cid: string]: reltab.AggFn;
 };
 
+/** Aggregation functions by column kind (the type defaults). */
+export type KindAggMap = Partial<Record<reltab.ColumnKind, reltab.AggFn>>;
+
+/**
+ * Colours by value, for a column or a type default. Each field set on a
+ * column overrides the type default's on its own.
+ */
+export interface ColorSettings {
+  /** Whether the cells are coloured. */
+  on?: boolean;
+  /** The palette's id (see colorScales.ts). */
+  palette?: string;
+  /** High values get the palette's light end. */
+  reversed?: boolean;
+  /** A diverging palette's centre: zero, or the average. */
+  center?: "zero" | "mean";
+  /** Colour by another column's values. */
+  by?: string;
+}
+
+/** A calculated column: a SQL expression over the table's columns. */
+export interface CalcColumn {
+  /** The column's name, which other expressions use. */
+  id: string;
+  /** The expression, in the data source's SQL. */
+  sql: string;
+  /** The SQL type of its result, as the data source last described it. */
+  type: string;
+  /** For dates truncated to a grain (year, quarter, …), the grain. */
+  grain?: string;
+}
+
+/** How a column pivot's headers look. */
+export interface ColPivotOptions {
+  /** The value names in a row above the keys, or below them. */
+  valuesAt: "top" | "bottom";
+  /** A total for each group of keys, in a multi-level column pivot. */
+  subtotals: boolean;
+  /** A total of each value over all the keys. */
+  totals: boolean;
+  /** The keys in descending order. */
+  newestFirst: boolean;
+  /** Names to show for the values, instead of their column names. */
+  valueNames: { [cid: string]: string };
+  /** The aggregation in the value names ("revenue · Sum"). */
+  aggInNames: boolean;
+}
+
+export const defaultColPivotOptions: ColPivotOptions = {
+  valuesAt: "top",
+  subtotals: true,
+  totals: true,
+  newestFirst: false,
+  valueNames: {},
+  aggInNames: true,
+};
+
 type FormatsMap = Immutable.Map<string, FormatOptions>; // deserialize a formatter by examining its type member:
 
 const deserializeFormatOptions = (
@@ -94,8 +151,14 @@ class FormatDefaults extends Immutable.Record(defaultFormatDefaultProps) {
  * 3: "auto" number format for real columns.
  * 4: filters can be nested (a FilterExp's opArgs can include FilterExps),
  *    which earlier versions of Tad can't load.
+ * 5: the Direct design (doc/direct-plan.md): the column list's order,
+ *    columns hidden by pivoting, calculated columns, column pivots, type
+ *    defaults for aggregation and colours, and colours by value. All are new
+ *    fields with defaults, so version 4 files need no migration; displayColumns
+ *    is still written, so version 4 can open version 5 files (without the new
+ *    features).
  */
-export const VIEW_PARAMS_FORMAT_VERSION = 4;
+export const VIEW_PARAMS_FORMAT_VERSION = 5;
 
 // The built-in default format for real (floating point) columns before
 // version 3: "toString", or no formatMethod at all in files saved before
@@ -119,7 +182,8 @@ const migrateNumFormat = (f: any): any =>
  * `fileFormatVersion` to the current form.
  */
 export function migrateSavedViewParams(js: any, fileFormatVersion: number): any {
-  // Version 4 added nested filters, which needs no migration.
+  // Versions 4 (nested filters) and 5 (new fields, with defaults) need no
+  // migration.
   return fileFormatVersion < 3 ? migrateFormatsToV3(js) : js;
 }
 
@@ -162,6 +226,28 @@ export interface ViewParamsProps {
   columnFormats: FormatsMap;
   showHiddenCols: boolean;
   filterExp: reltab.FilterExp; // toggle element membership in array:
+
+  // Version 5:
+  /**
+   * Every column, calculated ones included, in the column list's order.
+   * Empty until the order is changed: until then the order is displayColumns,
+   * then the rest in table order (see orderedColumns).
+   */
+  columnOrder: Array<string>;
+  /** Columns that pivoting hid; they're shown again when unpivoted. */
+  pivotHidden: Array<string>;
+  calcColumns: Array<CalcColumn>;
+  /** The column pivot (the Columns shelf). */
+  colPivot: Array<string>;
+  /** The columns spread under the column pivot's keys (the Values shelf). */
+  values: Array<string>;
+  colPivotOptions: ColPivotOptions;
+  /** Aggregation by column kind, where it isn't reltab's default. */
+  defaultAggs: KindAggMap;
+  /** Colours by value, by column kind. */
+  defaultColors: Partial<Record<reltab.ColumnKind, ColorSettings>>;
+  /** Each column's own colour settings. */
+  columnColors: { [cid: string]: ColorSettings };
 }
 
 const defaultViewParamsProps: ViewParamsProps = {
@@ -178,6 +264,15 @@ const defaultViewParamsProps: ViewParamsProps = {
   columnFormats: Immutable.Map<string, FormatOptions>(),
   showHiddenCols: false,
   filterExp: new reltab.FilterExp(),
+  columnOrder: [],
+  pivotHidden: [],
+  calcColumns: [],
+  colPivot: [],
+  values: [],
+  colPivotOptions: defaultColPivotOptions,
+  defaultAggs: {},
+  defaultColors: {},
+  columnColors: {},
 };
 
 const defaultCellFormatter =
@@ -211,6 +306,40 @@ export class ViewParams
   public readonly columnFormats!: FormatsMap;
   public readonly showHiddenCols!: boolean;
   public readonly filterExp!: reltab.FilterExp; // toggle element membership in array:
+  public readonly columnOrder!: Array<string>;
+  public readonly pivotHidden!: Array<string>;
+  public readonly calcColumns!: Array<CalcColumn>;
+  public readonly colPivot!: Array<string>;
+  public readonly values!: Array<string>;
+  public readonly colPivotOptions!: ColPivotOptions;
+  public readonly defaultAggs!: KindAggMap;
+  public readonly defaultColors!: Partial<Record<reltab.ColumnKind, ColorSettings>>;
+  public readonly columnColors!: { [cid: string]: ColorSettings };
+
+  /**
+   * `columns` (the table's columns and the calculated ones) in the column
+   * list's order: columnOrder, or before it's set, displayColumns. Columns
+   * missing from it follow in the order given.
+   */
+  orderedColumns(columns: Array<string>): Array<string> {
+    const order = this.columnOrder.length > 0 ? this.columnOrder : this.displayColumns;
+    const known = new Set(columns);
+    const placed = new Set<string>();
+    const ret: string[] = [];
+    for (const c of order) {
+      if (known.has(c) && !placed.has(c)) {
+        ret.push(c);
+        placed.add(c);
+      }
+    }
+    for (const c of columns) {
+      if (!placed.has(c)) {
+        ret.push(c);
+        placed.add(c);
+      }
+    }
+    return ret;
+  }
 
   toggleArrElem(propName: string, cid: string): ViewParams {
     const arr = this.get(propName as keyof ViewParamsProps) as any[];
@@ -303,13 +432,36 @@ export class ViewParams
   }
 
   getAggFn(schema: reltab.Schema, cid: string): reltab.AggFn {
-    let aggFn = this.aggMap[cid];
+    const aggFn = this.aggMap[cid];
+    return aggFn != null ? aggFn : this.getDefaultAggFn(schema.columnType(cid));
+  }
 
-    if (aggFn == null) {
-      aggFn = reltab.defaultAggFn(schema.columnType(cid));
+  /** The aggregation function a column of this type gets by default. */
+  getDefaultAggFn(ct: reltab.ColumnType): reltab.AggFn {
+    const kindAgg = this.defaultAggs[ct.kind];
+    return kindAgg != null && reltab.aggFns(ct).includes(kindAgg)
+      ? kindAgg
+      : reltab.defaultAggFn(ct);
+  }
+
+  /** The column follows its type's default aggregation again. */
+  clearAggFn(cid: string): ViewParams {
+    if (!(cid in this.aggMap)) {
+      return this;
     }
+    const { [cid]: _removed, ...rest } = this.aggMap;
+    return this.set("aggMap", rest) as ViewParams;
+  }
 
-    return aggFn;
+  /** The aggregation for a column kind; null for reltab's default. */
+  setDefaultAggFn(kind: reltab.ColumnKind, aggFn: reltab.AggFn | null): ViewParams {
+    const next: KindAggMap = { ...this.defaultAggs };
+    if (aggFn == null) {
+      delete next[kind];
+    } else {
+      next[kind] = aggFn;
+    }
+    return this.set("defaultAggs", next) as ViewParams;
   }
 
   setAggFn(cid: string, cidAgg: reltab.AggFn): ViewParams {
@@ -368,7 +520,8 @@ export class ViewParams
     fileFormatVersion: number = VIEW_PARAMS_FORMAT_VERSION
   ): ViewParams {
     const js = migrateSavedViewParams(savedJS, fileFormatVersion);
-    const { defaultFormats, openPaths, filterExp, columnFormats, ...rest } = js;
+    const { defaultFormats, openPaths, filterExp, columnFormats, colPivotOptions, ...rest } =
+      js;
     const defaultFormatsObj = FormatDefaults.deserialize(defaultFormats);
     const openPathsObj = new PathTree(openPaths._rep);
     let filterExpObj;
@@ -394,7 +547,9 @@ export class ViewParams
       .set("defaultFormats", defaultFormatsObj)
       .set("openPaths", openPathsObj)
       .set("filterExp", filterExpObj)
-      .set("columnFormats", columnFormatsMap as FormatsMap);
+      .set("columnFormats", columnFormatsMap as FormatsMap)
+      // Options missing from the file (e.g. ones added since) get defaults:
+      .set("colPivotOptions", { ...defaultColPivotOptions, ...(colPivotOptions ?? {}) });
     return retVP as ViewParams;
   }
 }
