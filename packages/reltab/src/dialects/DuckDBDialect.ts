@@ -103,7 +103,7 @@ const timestampTZCT = new ColumnType(
 
 const dateCT = new ColumnType(
   "DATE",
-  "timestamp",
+  "date",
   createTimestampStringRenderer(true)
 );
 

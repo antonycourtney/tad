@@ -40,6 +40,12 @@ const ppAggNullStr = (
   subExpStr: string,
   colType: ColumnType
 ) => ppValExp(dialect, asString(constVal(null)), colType);
+const ppAggCountDistinct = (
+  dialect: SQLDialect,
+  aggStr: string,
+  subExpStr: string,
+  colType: ColumnType
+) => `count(DISTINCT ${subExpStr})`;
 const ppAggDefault = (
   dialect: SQLDialect,
   aggStr: string,
@@ -51,6 +57,7 @@ const ppAggMap: { [aggStr: string]: PPAggFn } = {
   uniq: ppAggUniq,
   null: ppAggNull,
   nullstr: ppAggNullStr,
+  countDistinct: ppAggCountDistinct,
 };
 
 const getPPAggFn = (fnm: string): PPAggFn => {

@@ -84,9 +84,26 @@ const TypeIcon: React.FC<{ schema: Schema; column: string }> = ({ schema, column
 
 /** An aggregation function's name, as the menus show it. */
 export const aggLabel = (fn: AggFn) =>
-  fn === "null" ? "None" : fn.charAt(0).toUpperCase() + fn.slice(1);
+  fn === "null"
+    ? "None"
+    : fn === "countDistinct"
+    ? "Distinct"
+    : fn.charAt(0).toUpperCase() + fn.slice(1);
 
-const AGG_ORDER: AggFn[] = ["sum", "avg", "min", "max", "count", "uniq", "null"];
+/** What an aggregation function does, for its tooltip. */
+export const aggTitle = (fn: AggFn): string | undefined =>
+  ({
+    sum: "The total",
+    avg: "The average",
+    min: "The smallest value",
+    max: "The largest value",
+    count: "How many values there are",
+    countDistinct: "How many different values there are",
+    uniq: "The value, when every row has the same one",
+    null: "Nothing, in pivot rows",
+  } as Partial<Record<AggFn, string>>)[fn];
+
+const AGG_ORDER: AggFn[] = ["sum", "avg", "min", "max", "count", "countDistinct", "uniq", "null"];
 
 /** A column type's aggregation functions, in the mock-up's order. */
 export const aggChoices = (ct: ColumnType): AggFn[] => {

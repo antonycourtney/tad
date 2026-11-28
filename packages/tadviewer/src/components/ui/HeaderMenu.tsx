@@ -30,7 +30,7 @@ import {
   TickGlyph,
 } from "./glyphs";
 import { typeIcon } from "./typeIcon";
-import { aggChoices, aggLabel } from "./ViewSidebar";
+import { aggChoices, aggLabel, aggTitle } from "./ViewSidebar";
 import "./ui.css";
 
 export interface HeaderMenuProps {
@@ -169,6 +169,7 @@ export const HeaderMenu: React.FC<HeaderMenuProps> = ({
                 key={fn}
                 value={fn}
                 className="tui-segb"
+                title={aggTitle(fn)}
                 // Picking one keeps the menu open, as in the mock-up:
                 onSelect={(e) => e.preventDefault()}
               >

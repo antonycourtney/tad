@@ -19,6 +19,7 @@ import { Schema, ColumnMetadata } from "./Schema";
 import { ColumnExtendExp } from "./defs";
 import { LeafSchemaMap } from "./TableRep";
 import { ColumnType } from "./ColumnType";
+import { aggResultKind } from "./AggFn";
 import _ = require("lodash");
 
 const sqlGetSchema = (
@@ -71,7 +72,27 @@ const groupByGetSchema = (
     typeof aggSpec === "string" ? aggSpec : aggSpec[1]
   );
   const inSchema = queryGetSchema(dialect, tableMap, query.from);
-  const rs = new Schema(dialect, cols.concat(aggCols), inSchema.columnMetadata);
+  // An aggregation keeps its column's type, except for averages (real) and
+  // counts (integer):
+  let columnMetadata = inSchema.columnMetadata;
+  for (const aggSpec of aggs) {
+    const resultKind =
+      typeof aggSpec === "string" ? null : aggResultKind(aggSpec[0]);
+    if (resultKind != null) {
+      const cid = aggSpec[1];
+      const resultType = dialect.coreColumnTypes[resultKind];
+      if (inSchema.columnType(cid).kind !== resultType.kind) {
+        if (columnMetadata === inSchema.columnMetadata) {
+          columnMetadata = { ...columnMetadata };
+        }
+        columnMetadata[cid] = {
+          ...columnMetadata[cid],
+          columnType: resultType.sqlTypeName,
+        };
+      }
+    }
+  }
+  const rs = new Schema(dialect, cols.concat(aggCols), columnMetadata);
   return rs;
 };
 

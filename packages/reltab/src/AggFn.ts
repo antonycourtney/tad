@@ -14,10 +14,13 @@ export type AggFn =
   | "max"
   | "sum"
   | "uniq"
+  | "countDistinct"
   | "null"
   | "nullstr";
 
-export const basicAggFns: AggFn[] = ["min", "max", "uniq", "null"];
+// "uniq" gives the group's value when every row has the same one, and NULL
+// otherwise; "countDistinct" is the number of distinct (non-NULL) values.
+export const basicAggFns: AggFn[] = ["min", "max", "uniq", "countDistinct", "null"];
 export const numericAggFns: AggFn[] = [
   "avg",
   "count",
@@ -25,5 +28,22 @@ export const numericAggFns: AggFn[] = [
   "max",
   "sum",
   "uniq",
+  "countDistinct",
   "null",
 ];
+
+/**
+ * The kind of value an aggregation gives, when it isn't the kind of the column
+ * it aggregates: averages are real, and counts are integers.
+ */
+export const aggResultKind = (fn: AggFn): "real" | "integer" | null => {
+  switch (fn) {
+    case "avg":
+      return "real";
+    case "count":
+    case "countDistinct":
+      return "integer";
+    default:
+      return null;
+  }
+};

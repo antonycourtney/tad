@@ -377,6 +377,29 @@ test("DuckDb date type", async () => {
   `);
 });
 
+test("DuckDb DATE columns are of the date kind", async () => {
+  const q0res = await testCtx.evalQuery(tableQuery("date_ttest"));
+  const ct = q0res.schema.columnType("d");
+  expect(ct.kind).toBe("date");
+  expect(ct.stringRender(q0res.rowData[0].d)).toBe("1991-07-21");
+});
+
+test("DuckDb distinct count and average types", async () => {
+  const q = tableQuery("barttest").groupBy(
+    [],
+    [
+      ["countDistinct", "Title"],
+      ["avg", "Base"],
+    ]
+  );
+  const qres = await testCtx.evalQuery(q);
+  expect(qres.schema.columnType("Title").kind).toBe("integer");
+  expect(qres.schema.columnType("Base").kind).toBe("real");
+  const all = await testCtx.evalQuery(tableQuery("barttest"));
+  const titles = new Set(all.rowData.map((r: any) => r.Title));
+  expect(Number(qres.rowData[0].Title)).toBe(titles.size);
+});
+
 test("DuckDb timestamp types", async () => {
   const dbc = testCtx;
   const dbds = dbc as DbDataSource;

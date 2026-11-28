@@ -81,11 +81,7 @@ interface ColumnMeta {
 
 const DATE_KINDS = new Set(["date", "time", "datetime", "timestamp"]);
 
-// reltab gives DuckDB's DATE the kind "timestamp"; show it as a date:
-const displayKind = (ct: reltab.ColumnType): string =>
-  ct.kind === "timestamp" && ct.sqlTypeName.toUpperCase() === "DATE"
-    ? "date"
-    : ct.kind;
+const displayKind = (ct: reltab.ColumnType): string => ct.kind;
 
 /*
  * Column width estimates, from text measured in the grid's font.

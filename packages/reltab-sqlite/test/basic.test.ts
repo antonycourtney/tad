@@ -122,6 +122,46 @@ test("basic groupBy", async () => {
   expect(qres).toMatchSnapshot();
 });
 
+test("groupBy result types and the distinct count", async () => {
+  const q = bartTableQuery.groupBy(
+    ["JobFamily"],
+    [
+      ["avg", "Base"],
+      ["count", "Name"],
+      ["countDistinct", "Title"],
+      ["sum", "TCOE"],
+      ["uniq", "Union"],
+    ]
+  );
+  const qres = await testCtx.evalQuery(q);
+  const kind = (cid: string) => qres.schema.columnType(cid).kind;
+  // averages are real, counts integers; the rest keep their column's type:
+  expect(kind("Base")).toBe("real");
+  expect(kind("Name")).toBe("integer");
+  expect(kind("Title")).toBe("integer");
+  expect(kind("TCOE")).toBe("integer");
+  expect(kind("Union")).toBe("string");
+  // ...and the base table's schema is unchanged:
+  const baseRes = await testCtx.evalQuery(bartTableQuery);
+  expect(baseRes.schema.columnType("Base").kind).toBe("integer");
+  expect(baseRes.schema.columnType("Title").kind).toBe("string");
+
+  // The distinct count matches a count of the distinct values, per group:
+  const expected = _.mapValues(
+    _.groupBy(baseRes.rowData, (r: any) => r.JobFamily),
+    (rows: any[]) => new Set(rows.map((r) => r.Title).filter((t) => t != null)).size
+  );
+  for (const row of qres.rowData as any[]) {
+    expect(Number(row.Title)).toBe(expected[row.JobFamily]);
+  }
+  const total = await testCtx.evalQuery(
+    bartTableQuery.groupBy([], [["countDistinct", "Title"]])
+  );
+  expect(Number((total.rowData[0] as any).Title)).toBe(
+    new Set(baseRes.rowData.map((r: any) => r.Title)).size
+  );
+});
+
 const q5 = bartTableQuery.filter(
   reltab.and().eq(col("JobFamily"), constVal("Executive Management"))
 );
