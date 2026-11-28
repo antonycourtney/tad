@@ -500,3 +500,37 @@ Implementation started 2026-11-28, working autonomously. Choices made along the 
 - **Fixed:** row pivots sorted numbers as text (hours as 0, 10, 2, 23, 9), since the tree sorts on its text `_path` columns. aggtree now sorts a number pivot's level by its value, cast back (`_pathOrd` columns). This was in the old UI too.
 - e2e: journey 5 (col-pivots.e2e.ts): hours down the side and weekdays across the top, from the templates.
 - **Not done:** an order of your own for text values (Low, Medium, High). It needs a design: perhaps dragging a pivot's values into order, or sorting the pivot by another column. Please say if it's wanted.
+
+### Phase 6, the rest: designs for review (2026-11-28)
+
+These items change what the UI offers, and the mock-up doesn't cover them, so they're proposals; nothing is built yet. Each has a recommendation.
+
+**1. Formulas over aggregates** (journeys 4, 5 and 8).
+- **Proposed:** a calculated column gets one more aggregation, "Of the totals". The formula is worked out from its inputs' totals, rather than totalling the formula, as Excel's calculated fields do. So Margin = Profit / Sales shows sum(Profit) / sum(Sales) in each group.
+  - It goes in the existing Aggregate menus (the card, the Values chip and the header menu), with the formula it stands for beside it: "sum(Profit) / sum(Sales)".
+  - Each input is summed. Each input by its own aggregation would be more flexible, but harder to explain.
+  - Journey 5's tip percentage then offers both: Avg (the average trip's percentage) or Of the totals (all tips ÷ all fares).
+- **Alternative:** aggregate functions in the formula itself, `sum(Profit) / sum(Sales)`, as in Tableau. It's more general, but such a column has no value on a single row: leaf rows would be blank, it couldn't be filtered, and the formula bar would need a second kind of column.
+- **Work:**
+  - reltab's AggColSpec gets an expression form (the plan's note).
+  - aggtree's groupings, sort queries and level ranges use it, and so do column pivots (each input inside its CASE).
+  - calcColumns' tokenizer already finds the references to rewrite.
+  - Medium to large.
+
+**2. Sorting by a column's colours.**
+- **Proposed:** when a column is coloured by another, its header menu's sort items gain "Sort by Profit (the colors)", high to low and low to high. This puts the source on the Sort shelf, aggregated as the colours are, since phase 5's By aggregation is the source's own.
+- **Work:** small.
+
+**3. Comparing pivoted columns** (journey 8: a vendor's growth from one year to the next).
+- **Proposed:** a "Show as" choice on a Values chip under a column pivot, like Excel's "Show values as". It has three options: the values (as now), the change from the previous column, and the % change from the previous column.
+  - The leaf headers keep their keys, and the block's title says "Sales · Sum · % change".
+  - The first key's column is blank, and Total stays a total.
+  - The shown numbers are computed in SQL over the spread, so they sort and colour like any other.
+- **Work:** medium. It's an outer query over the spread's columns.
+
+**4. Spotting repeated rows** (journey 8 repeats two months).
+- **Proposed:** a New column template, "Times this row appears": a count over every column, as a window. Filtering it > 1 shows the repeats, and pivoting by it counts them. This uses what's there, and it costs one query only when it's asked for.
+- **Alternative:** a Filter menu item, "Only rows that appear more than once", plus "· N repeated" in the footer.
+- **Work:** small to medium. A table with many columns makes a long formula, so the template might write it as `count(*) OVER (PARTITION BY COLUMNS(*))` if DuckDB allows that.
+
+**5. An order of your own for a text pivot** (Low, Medium, High), from the item above. Perhaps drag a pivot's values into order in its chip, or sort the pivot by another column. It's needed less than 1–4.
