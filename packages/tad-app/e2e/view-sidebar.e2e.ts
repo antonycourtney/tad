@@ -347,11 +347,15 @@ test("the column lists can be A to Z", async ({ openInTad }) => {
   // "Filter by column" lists the columns the same way, and can switch back:
   await page.locator(".tui-filterbar .tui-addbtn").click();
   const pop = page.getByRole("dialog", { name: "Filter by column" });
+  // (After "Any column", the table's own columns: not Rec, which counts the rows.)
   const offered = () =>
-    pop.getByRole("menuitem").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.column));
-  await expect.poll(offered).toEqual(az);
+    pop
+      .getByRole("menuitem")
+      .evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.column).filter((c) => c !== undefined));
+  const own = (cs: string[]) => cs.filter((c) => c !== "Rec");
+  await expect.poll(offered).toEqual(own(az));
   await pop.getByRole("button", { name: "List columns A to Z" }).click();
-  await expect.poll(offered).toEqual(tableOrder);
+  await expect.poll(offered).toEqual(own(tableOrder));
   await page.keyboard.press("Escape");
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect.poll(listed).toEqual(tableOrder);
