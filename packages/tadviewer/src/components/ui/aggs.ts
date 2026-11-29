@@ -17,6 +17,10 @@ export const aggTitle = (fn: AggFn): string | undefined =>
   ({
     sum: "The total",
     avg: "The average",
+    median: "The middle value: half are at or below it",
+    p75: "75% of the values are at or below it",
+    p95: "95% of the values are at or below it",
+    p99: "99% of the values are at or below it",
     min: "The smallest value",
     max: "The largest value",
     count: "How many values there are",
@@ -25,7 +29,20 @@ export const aggTitle = (fn: AggFn): string | undefined =>
     null: "Nothing, in pivot rows",
   } as Partial<Record<AggFn, string>>)[fn];
 
-export const AGG_ORDER: AggFn[] = ["sum", "avg", "min", "max", "count", "countDistinct", "uniq", "null"];
+export const AGG_ORDER: AggFn[] = [
+  "sum",
+  "avg",
+  "median",
+  "min",
+  "max",
+  "p75",
+  "p95",
+  "p99",
+  "count",
+  "countDistinct",
+  "uniq",
+  "null",
+];
 
 /** Aggregation functions in the mock-up's order. */
 export const inAggOrder = (fns: AggFn[]): AggFn[] => [

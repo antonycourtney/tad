@@ -301,6 +301,7 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
 - #221: timestamps keep their micro- and nanoseconds (2024-05-01T12:00:00.123456Z). Values without them are unchanged.
 - #286: a single file is read with `hive_partitioning=false`, so a folder named `date=2024-01-01` above it doesn't retype its `date` column. Folders and globs still get the partition columns.
 - #268: pivot labels use the pivoted column's format. A real number's key is formatted as its cells are, so 0.30000000000000004 reads as they do. A date's key follows the column's date format.
+- #297: Median, P75, P95 and P99 aggregations, for number columns. DuckDB uses `quantile_cont`; the other dialects use their own percentile functions.
 - #9: the record count column, Rec, is hidden when a table opens. It's still in the column list, where it can be shown, and the pivot column's counts come from it. A table with its own column named Rec gets no record count column, so the two don't clash.
 
 **Decided:**
@@ -309,6 +310,7 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
 - **#9:** the column list's All box means the table's own columns: its "show all" leaves Rec hidden, and the "· N hidden" note doesn't count it. "Hide all" hides Rec too. Saved views keep the columns they show, Rec included. The id stays `Rec`, so saved views still find it; a table's own `Rec` column takes its place.
 - **#265:** a file that isn't UTF-8 is read as Latin-1 without asking: any bytes are valid Latin-1, and the usual culprit, Windows-1252, matches it for letters. The import options (#241) can offer other encodings.
 - **#268:** an integer key is formatted only when its column has a format of its own, so a `year` pivot stays 2024, not 2,024. Two real keys that format alike (0.3 and 0.30000001) show the same label in separate rows, as in a spreadsheet's pivot table.
+- **#297:** the percentiles are the issue's (P50 as Median, P75, P95, P99), interpolated. As with averages, an integer column's show as whole numbers under Automatic. They go after Avg in the menus: Sum, Avg, Median, Min, Max, P75, P95, P99, Count… The header menu wraps them onto three rows. The "By rank" colour scale doesn't use them yet.
 - **#292:** aggtree's names changed, so code outside Tad that read `_depth` or `_pivot` from aggtree's rows needs `_tad_depth` and `_tad_pivot`. `aggtree.isInternalColumn` tells the two kinds apart.
 
 **Not verified:**

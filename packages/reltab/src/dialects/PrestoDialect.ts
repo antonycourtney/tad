@@ -24,6 +24,10 @@ const dateCT = new ColumnType("DATE", "date");
 const timestampCT = new ColumnType("TIMESTAMP", "timestamp");
 
 class PrestoDialectClass extends BaseSQLDialect {
+  ppAggQuantile(q: number, subExpStr: string): string {
+    return `approx_percentile(${subExpStr}, ${q})`;
+  }
+
   private static instance: PrestoDialectClass;
   readonly dialectName: string = "presto";
   readonly coreColumnTypes: CoreColumnTypes = {

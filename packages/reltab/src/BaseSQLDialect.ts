@@ -23,6 +23,11 @@ export abstract class BaseSQLDialect implements SQLDialect {
     return "null";
   }
 
+  // (Standard SQL's ordered-set aggregate.)
+  ppAggQuantile(q: number, subExpStr: string): string {
+    return `percentile_cont(${q}) WITHIN GROUP (ORDER BY ${subExpStr})`;
+  }
+
   queryToSql(
     tableMap: LeafSchemaMap,
     query: QueryRep,

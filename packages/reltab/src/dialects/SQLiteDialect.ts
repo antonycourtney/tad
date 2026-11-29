@@ -7,6 +7,11 @@ const realCT = new ColumnType("REAL", "real");
 const textCT = new ColumnType("TEXT", "string");
 
 export class SQLiteDialectClass extends BaseSQLDialect {
+  // (SQLite has no percentile function.)
+  ppAggQuantile(q: number, subExpStr: string): string {
+    return "null";
+  }
+
   private static instance: SQLiteDialectClass;
   readonly dialectName: string = "sqlite";
   readonly nullSafeEq: string = "IS";

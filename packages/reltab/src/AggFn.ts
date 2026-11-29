@@ -9,6 +9,10 @@
 // during toSql elaboration step.
 export type AggFn =
   | "avg"
+  | "median"
+  | "p75"
+  | "p95"
+  | "p99"
   | "count"
   | "min"
   | "max"
@@ -20,9 +24,18 @@ export type AggFn =
 
 // "uniq" gives the group's value when every row has the same one, and NULL
 // otherwise; "countDistinct" is the number of distinct (non-NULL) values.
+// "median" and "p75", "p95", "p99" are percentiles, interpolated (#297).
+
+/** The fraction a percentile aggregation is at, or null for the others. */
+export const aggQuantile = (fn: AggFn): number | null =>
+  ({ median: 0.5, p75: 0.75, p95: 0.95, p99: 0.99 } as Partial<Record<AggFn, number>>)[fn] ?? null;
 export const basicAggFns: AggFn[] = ["min", "max", "uniq", "countDistinct", "null"];
 export const numericAggFns: AggFn[] = [
   "avg",
+  "median",
+  "p75",
+  "p95",
+  "p99",
   "count",
   "min",
   "max",
@@ -39,6 +52,10 @@ export const numericAggFns: AggFn[] = [
 export const aggResultKind = (fn: AggFn): "real" | "integer" | null => {
   switch (fn) {
     case "avg":
+    case "median":
+    case "p75":
+    case "p95":
+    case "p99":
       return "real";
     case "count":
     case "countDistinct":

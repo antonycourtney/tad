@@ -53,7 +53,16 @@ const ppAggDefault = (
   colType: ColumnType
 ) => aggStr + "(" + subExpStr + ")";
 
+const ppAggQuantile =
+  (q: number): PPAggFn =>
+  (dialect, aggStr, subExpStr) =>
+    dialect.ppAggQuantile(q, subExpStr);
+
 const ppAggMap: { [aggStr: string]: PPAggFn } = {
+  median: ppAggQuantile(0.5),
+  p75: ppAggQuantile(0.75),
+  p95: ppAggQuantile(0.95),
+  p99: ppAggQuantile(0.99),
   uniq: ppAggUniq,
   null: ppAggNull,
   nullstr: ppAggNullStr,

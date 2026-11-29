@@ -16,6 +16,8 @@ export interface SQLDialect {
   readonly nullSafeEq: string;
   quoteCol(cid: string): string;
   ppAggNull(aggStr: string, subExpStr: string, expType: ColumnType): string;
+  /** The `q` percentile (0 to 1, interpolated) of an expression's values. */
+  ppAggQuantile(q: number, subExpStr: string): string;
 
   queryToSql(
     tableMap: LeafSchemaMap,

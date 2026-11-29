@@ -16,6 +16,11 @@ const timestampCT = new ColumnType("TIMESTAMP", "timestamp", {
 });
 
 class BigQueryDialectClass extends BaseSQLDialect {
+  // (BigQuery's PERCENTILE_CONT is only a window function.)
+  ppAggQuantile(q: number, subExpStr: string): string {
+    return `APPROX_QUANTILES(${subExpStr}, 100)[OFFSET(${Math.round(q * 100)})]`;
+  }
+
   private static instance: BigQueryDialectClass;
   readonly dialectName: string = "bigquery";
   readonly coreColumnTypes: CoreColumnTypes = {

@@ -131,6 +131,10 @@ const blobCT = new ColumnType("BLOB", "blob", {
 });
 
 export class DuckDBDialectClass extends BaseSQLDialect {
+  ppAggQuantile(q: number, subExpStr: string): string {
+    return `quantile_cont(${subExpStr}, ${q})`;
+  }
+
   private static instance: DuckDBDialectClass;
   readonly dialectName: string = "duckdb";
   readonly requireSubqueryAlias: boolean = false;
