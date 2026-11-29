@@ -35,54 +35,54 @@ describe("the stacked header", () => {
     const sp = spreadOf(["revenue"], ["quarter"], [["Q1"], ["Q2"]]);
     const h = stackedHeader(sp, false, keyText, (v) => v, () => "Sum");
     expect(h.rows).toBe(2);
-    expect(cellsAt(h, 0)).toEqual(["revenue:_cp0_0-revenue"]);
+    expect(cellsAt(h, 0)).toEqual(["revenue:_tad_cp0_0-revenue"]);
     expect(h.cells[0]).toMatchObject({ value: true, leaf: false, agg: "Sum", sortId: "revenue" });
-    expect(cellsAt(h, 1)).toEqual(["Q1:_cp0_0-_cp0_0", "Q2:_cp0_1-_cp0_1", "Total:revenue-revenue"]);
+    expect(cellsAt(h, 1)).toEqual(["Q1:_tad_cp0_0-_tad_cp0_0", "Q2:_tad_cp0_1-_tad_cp0_1", "Total:revenue-revenue"]);
     expect(h.cells.filter((c) => c.leaf).map((c) => c.sortId)).toEqual(['revenue@["Q1"]', 'revenue@["Q2"]', "revenue"]);
     expect(h.totals).toEqual(["revenue"]);
     expect(h.blockEnds).toEqual(["revenue"]);
-    expect(h.valueOf["_cp0_1"]).toBe("revenue");
+    expect(h.valueOf["_tad_cp0_1"]).toBe("revenue");
   });
 
   test("two column pivot columns: groups, a total for each, and the total over two rows", () => {
     const sp = spreadOf(["revenue"], ["region", "quarter"], [["East", "Q1"], ["East", "Q2"], ["West", "Q1"]]);
     const h = stackedHeader(sp, false, keyText, (v) => v);
     expect(h.rows).toBe(3);
-    expect(cellsAt(h, 1)).toEqual(["East:_cp0_0-_cp0_2", "West:_cp0_3-_cp0_4", "Total:revenue-revenue/2"]);
+    expect(cellsAt(h, 1)).toEqual(["East:_tad_cp0_0-_tad_cp0_2", "West:_tad_cp0_3-_tad_cp0_4", "Total:revenue-revenue/2"]);
     expect(cellsAt(h, 2)).toEqual([
-      "Q1:_cp0_0-_cp0_0",
-      "Q2:_cp0_1-_cp0_1",
-      "Total:_cp0_2-_cp0_2",
-      "Q1:_cp0_3-_cp0_3",
-      "Total:_cp0_4-_cp0_4",
+      "Q1:_tad_cp0_0-_tad_cp0_0",
+      "Q2:_tad_cp0_1-_tad_cp0_1",
+      "Total:_tad_cp0_2-_tad_cp0_2",
+      "Q1:_tad_cp0_3-_tad_cp0_3",
+      "Total:_tad_cp0_4-_tad_cp0_4",
     ]);
-    const sub = h.cells.find((c) => c.from === "_cp0_2")!;
+    const sub = h.cells.find((c) => c.from === "_tad_cp0_2")!;
     expect(sub).toMatchObject({ leaf: true, total: true, sortId: 'revenue@Σ["East"]', title: "Sort by revenue in East total" });
     // The grand total is a leaf too (it reaches the bottom):
     expect(h.cells.find((c) => c.from === "revenue")).toMatchObject({ leaf: true, rows: 2 });
-    expect(h.totals).toEqual(["_cp0_2", "_cp0_4", "revenue"]);
+    expect(h.totals).toEqual(["_tad_cp0_2", "_tad_cp0_4", "revenue"]);
   });
 
   test("the values below: the keys over them, with the aggregation in the names", () => {
     const sp = spreadOf(["revenue", "quantity"], ["quarter"], [["Q1"], ["Q2"]], true);
     const h = stackedHeader(sp, true, keyText, (v) => v, () => "Sum");
-    expect(cellsAt(h, 0)).toEqual(["Q1:_cp0_0-_cp1_0", "Q2:_cp0_1-_cp1_1", "Total:revenue-quantity"]);
+    expect(cellsAt(h, 0)).toEqual(["Q1:_tad_cp0_0-_tad_cp1_0", "Q2:_tad_cp0_1-_tad_cp1_1", "Total:revenue-quantity"]);
     expect(cellsAt(h, 1)).toEqual([
-      "revenue · Sum:_cp0_0-_cp0_0",
-      "quantity · Sum:_cp1_0-_cp1_0",
-      "revenue · Sum:_cp0_1-_cp0_1",
-      "quantity · Sum:_cp1_1-_cp1_1",
+      "revenue · Sum:_tad_cp0_0-_tad_cp0_0",
+      "quantity · Sum:_tad_cp1_0-_tad_cp1_0",
+      "revenue · Sum:_tad_cp0_1-_tad_cp0_1",
+      "quantity · Sum:_tad_cp1_1-_tad_cp1_1",
       "revenue · Sum:revenue-revenue",
       "quantity · Sum:quantity-quantity",
     ]);
     // Each key's columns end a block:
-    expect(h.blockEnds).toEqual(["_cp1_0", "_cp1_1", "quantity"]);
+    expect(h.blockEnds).toEqual(["_tad_cp1_0", "_tad_cp1_1", "quantity"]);
   });
 
   test("with one value, the values stay above", () => {
     const sp = spreadOf(["revenue"], ["quarter"], [["Q1"]], true);
     const h = stackedHeader(sp, true, keyText, (v) => v, () => "Sum");
-    expect(cellsAt(h, 0)).toEqual(["revenue:_cp0_0-revenue"]);
+    expect(cellsAt(h, 0)).toEqual(["revenue:_tad_cp0_0-revenue"]);
   });
 });
 
@@ -100,7 +100,7 @@ describe("sorting by a spread column", () => {
         sp.columns
       )
     ).toEqual([
-      ["_cp0_1", false],
+      ["_tad_cp0_1", false],
       ["revenue", true],
       ["note", true],
     ]);
@@ -215,12 +215,12 @@ describe("colouring by another column", () => {
   test("under a column pivot, the source is spread too, for the same keys", () => {
     const opts = { subtotals: false, totals: true, valuesBelow: false };
     const sp = makeSpread(["quarter"], ["revenue"], { revenue: "quantity" }, [["Q1"], ["Q2"]], 2, opts);
-    expect(sp.columns.map((c) => c.id)).toEqual(["_cp0_0", "_cp0_1", "revenue"]);
+    expect(sp.columns.map((c) => c.id)).toEqual(["_tad_cp0_0", "_tad_cp0_1", "revenue"]);
     expect(sp.sources.map((c) => [c.id, c.value, c.key])).toEqual([
-      ["_cp1_0", "quantity", ["Q1"]],
-      ["_cp1_1", "quantity", ["Q2"]],
+      ["_tad_cp1_0", "quantity", ["Q1"]],
+      ["_tad_cp1_1", "quantity", ["Q2"]],
     ]);
-    expect(sp.sourceOf).toEqual({ _cp0_0: "_cp1_0", _cp0_1: "_cp1_1" });
+    expect(sp.sourceOf).toEqual({ _tad_cp0_0: "_tad_cp1_0", _tad_cp0_1: "_tad_cp1_1" });
     // Subtotals take the source's subtotal for the same key; the totals take the source's plain aggregate.
     const sub = makeSpread(["region", "quarter"], ["revenue"], { revenue: "quantity" }, [["E", "Q1"], ["E", "Q2"]], 2, {
       ...opts,
@@ -237,6 +237,6 @@ describe("colouring by another column", () => {
     // A source that's a value too isn't spread twice:
     const two = makeSpread(["quarter"], ["revenue", "quantity"], { revenue: "quantity" }, [["Q1"]], 1, opts);
     expect(two.sources).toEqual([]);
-    expect(two.sourceOf).toEqual({ _cp0_0: "_cp1_0" });
+    expect(two.sourceOf).toEqual({ _tad_cp0_0: "_tad_cp1_0" });
   });
 });

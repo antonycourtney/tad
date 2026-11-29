@@ -200,7 +200,7 @@ export const spreadColumns = (
   const ids = new Map<string, number>();
   values.forEach((v, i) => ids.set(v, i));
   const make = (v: string, L: { kind: SpreadKind; key: PivotKey }, j: number): SpreadColumn => ({
-    id: L.kind === "tot" ? v : `_cp${ids.get(v)}_${j}`,
+    id: L.kind === "tot" ? v : `_tad_cp${ids.get(v)}_${j}`,
     value: v,
     kind: L.kind,
     key: L.key,

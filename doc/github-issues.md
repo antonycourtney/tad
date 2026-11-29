@@ -252,3 +252,42 @@ All 92 were closed on 2026-11-29. Each one's comment asks the reporter to reopen
 - **[#206](https://github.com/antonycourtney/tad/issues/206) conda, and [#304](https://github.com/antonycourtney/tad/issues/304) Homebrew on Linux.** Flathub ([#226](https://github.com/antonycourtney/tad/issues/226)) covers Linux, and Homebrew's cask covers the Mac. I'd close them as not planned.
 - **[#109](https://github.com/antonycourtney/tad/issues/109), 32-bit Windows.** I'd close it as not planned.
 - **[#11](https://github.com/antonycourtney/tad/issues/11) (updating the pivot incrementally) and [#12](https://github.com/antonycourtney/tad/issues/12) (reltab allows a nested sort).** These are your own notes about the internals, from 2016 and 2017. Close them, or keep them as technical debt.
+
+## 9. Progress (2026-11-29)
+
+Work on the recommendations above, in order. Outdated pull requests closed: see §6. §8's decisions are postponed.
+
+**Done:**
+- **Opening files** (22f0405):
+  - #260: SQL-keyword and quoted names;
+  - #210: no httpfs install at startup;
+  - #277 and #67: SQLite through DuckDB, with its tables;
+  - #248: every schema of a DuckDB file;
+  - #299: format sniffing, more extensions, All files;
+  - #86: JSON;
+  - #251: Excel;
+  - #261, #200 and #274: dataset folders, globs and multi-select;
+  - #119 and #117: rows with extra fields;
+  - the backend for #241 and #70: `read_csv` options and types.
+- **The app** (22f0405):
+  - #305: Retry or Close Window on an open error;
+  - #279: EPIPE;
+  - #227: Quick Start twice;
+  - #129: one copy on macOS;
+  - #85: stdin;
+  - #122: Hide and Services;
+  - #72 and #258: About and Check for Updates off the Mac;
+  - #63: Help opens GitHub issues;
+  - #217: CSV export through `COPY`.
+- tadweb-server drops node-fetch (8566760).
+- Phase 7 (d537df5): the old UI, the old grids, Blueprint, SlickGrid, Glide, react-dnd, Less and Sass are gone.
+- #292: internal columns are named `_tad_…`, so a table's own `_id`, `_depth` or `_pivot` keeps its values. The grid also stops treating every column that starts with `_` as internal: such a column now gets a header menu and can be dragged.
+
+**Decided:**
+- **#261:** instead of an "All N files" entry in every folder of the data sources panel, which cluttered it, dataset folders (a Spark `x.parquet/`, or Hive `key=value/` partitions) open as one table. The Open dialog's multi-select opens several files of one format as one table.
+- **File associations:** none were added for `.json` or `.xlsx`, so Tad doesn't take over files that other apps open by default.
+- **#292:** aggtree's names changed, so code outside Tad that read `_depth` or `_pivot` from aggtree's rows needs `_tad_depth` and `_tad_pivot`. `aggtree.isInternalColumn` tells the two kinds apart.
+
+**Not verified:**
+- #146: cancelling the first Open dialog on Linux. The current flow leaves an empty window, and closing it quits.
+- #170 and #278: closed as fixed, but not checked.

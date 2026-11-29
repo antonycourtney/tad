@@ -45,7 +45,7 @@ test("sorts, and clears the sort", async ({ openInTad }) => {
 test("pivots by a column, and stops", async ({ openInTad }) => {
   const { grid, page, controls } = await openInTad(testFile(PARQUET_FILE));
   await choose(page, "quantity", "Pivot rows by quantity");
-  await expect(header(page, "_pivot")).toBeVisible();
+  await expect(header(page, "_tad_pivot")).toBeVisible();
   // It's in the pivot tree, so it's hidden as a column (with a toast that
   // says so, and offers to show it too):
   await expect(header(page, "quantity")).toHaveCount(0);
@@ -59,7 +59,7 @@ test("pivots by a column, and stops", async ({ openInTad }) => {
     .getByRole("complementary", { name: "View settings" })
     .getByRole("button", { name: "Remove quantity from the rows" })
     .click();
-  await expect(header(page, "_pivot")).toHaveCount(0);
+  await expect(header(page, "_tad_pivot")).toHaveCount(0);
   await expect(header(page, "quantity")).toBeVisible();
   await grid.expectRowCount(N_ROWS);
 
@@ -68,7 +68,7 @@ test("pivots by a column, and stops", async ({ openInTad }) => {
   await page.getByRole("button", { name: "Show it too" }).click();
   await expect(header(page, "region")).toBeVisible();
   await choose(page, "region", "Remove from pivot rows");
-  await expect(header(page, "_pivot")).toHaveCount(0);
+  await expect(header(page, "_tad_pivot")).toHaveCount(0);
 });
 
 test("Filter… opens the column's chip, or adds one", async ({ openInTad }) => {

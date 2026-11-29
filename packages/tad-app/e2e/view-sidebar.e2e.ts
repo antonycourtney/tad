@@ -30,7 +30,7 @@ const row = (page: Page, c: string) => sidebar(page).locator(`.tui-mrow[data-col
 
 /** Check the pivot column's title. */
 const expectPivotTitle = async (page: Page, text: string) => {
-  await expect(page.locator('.tad-grid-header-cell[data-col-id="_pivot"]')).toContainText(text);
+  await expect(page.locator('.tad-grid-header-cell[data-col-id="_tad_pivot"]')).toContainText(text);
 };
 
 /** Drag one element onto another with the mouse, in small steps (as dnd-kit needs). */

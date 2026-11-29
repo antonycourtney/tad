@@ -31,6 +31,7 @@ import {
   VirtualItem,
   Virtualizer,
 } from "@tanstack/react-virtual";
+import { isInternalColumn } from "aggtree";
 import _ from "lodash";
 import * as React from "react";
 import * as reltab from "reltab";
@@ -172,12 +173,12 @@ function estimateColWidth(
       continue;
     }
     if (meta.kind === "pivot") {
-      const text = item._depth === 0 ? "Total" : item._pivot == null ? "" : String(item._pivot);
-      const count = countColumn && !item._isLeaf ? formatCount(item[countColumn]) : null;
+      const text = item._tad_depth === 0 ? "Total" : item._tad_pivot == null ? "" : String(item._tad_pivot);
+      const count = countColumn && !item._tad_isLeaf ? formatCount(item[countColumn]) : null;
       const w =
-        (item._depth ?? 0) * INDENT_PER_LEVEL +
+        (item._tad_depth ?? 0) * INDENT_PER_LEVEL +
         16 +
-        measureText(text, item._isLeaf ? fonts.cell : "600 " + fonts.cell) +
+        measureText(text, item._tad_isLeaf ? fonts.cell : "600 " + fonts.cell) +
         (count !== null ? 6 + measureText(count, fonts.cell.replace(/[\d.]+px/, "10.5px")) : 0);
       width = Math.max(width, w);
       hasValues = true;
@@ -286,18 +287,18 @@ const formatCount = (v: unknown): string | null =>
   typeof v === "number" || typeof v === "bigint" ? v.toLocaleString("en-US") : null;
 
 const PivotCellContent = ({ item, countColumn }: { item: DataRow; countColumn?: string }) => {
-  const count = countColumn && !item._isLeaf ? formatCount(item[countColumn]) : null;
+  const count = countColumn && !item._tad_isLeaf ? formatCount(item[countColumn]) : null;
   return (
     <>
       <span
         className="tad-grid-indent"
-        style={{ width: (item._depth ?? 0) * INDENT_PER_LEVEL }}
+        style={{ width: (item._tad_depth ?? 0) * INDENT_PER_LEVEL }}
       />
       <span className="tad-grid-toggle">
-        {item._isLeaf || item._depth === 0 ? null : item._isOpen ? <ChevronDownGlyph /> : <ChevronRightGlyph />}
+        {item._tad_isLeaf || item._tad_depth === 0 ? null : item._tad_isOpen ? <ChevronDownGlyph /> : <ChevronRightGlyph />}
       </span>
       <span className="tad-grid-pivot-text">
-        {item._depth === 0 ? "Total" : item._pivot == null ? "" : String(item._pivot)}
+        {item._tad_depth === 0 ? "Total" : item._tad_pivot == null ? "" : String(item._tad_pivot)}
       </span>
       {count !== null ? (
         <span className="tad-grid-pivot-count" title={`${count} rows`}>
@@ -369,8 +370,8 @@ const GridRow = React.memo(function GridRow({
   selTo,
   focusCol,
 }: GridRowProps) {
-  const isAggregate = item != null && isPivoted && !item._isLeaf;
-  const isLeafRow = !isPivoted || (item?._isLeaf ?? true);
+  const isAggregate = item != null && isPivoted && !item._tad_isLeaf;
+  const isLeafRow = !isPivoted || (item?._tad_isLeaf ?? true);
   const cells = layoutColumns(colItems, frozenCount, (ci, frozenClass) => {
     const meta = columns[ci.index];
     let className = "tad-grid-cell" + frozenClass;
@@ -400,11 +401,11 @@ const GridRow = React.memo(function GridRow({
       // A label takes the colours of the pivoted column it shows (a leaf
       // row's, the leaf label column's): by the source's value in the row, or
       // its own key. (The totals row's label stays plain.)
-      const depth = item._depth ?? 1;
-      const lc = labelColoring && depth > 0 ? labelColoring(depth, !!item._isLeaf) : null;
-      const lv = lc ? (lc.source != null ? item[lc.source] : item._pivot) : null;
+      const depth = item._tad_depth ?? 1;
+      const lc = labelColoring && depth > 0 ? labelColoring(depth, !!item._tad_isLeaf) : null;
+      const lv = lc ? (lc.source != null ? item[lc.source] : item._tad_pivot) : null;
       const lcolor = lc ? lc.cell(lv, depth) : null;
-      const text = item._pivot == null ? "" : String(item._pivot);
+      const text = item._tad_pivot == null ? "" : String(item._tad_pivot);
       return (
         <div
           key={ci.index}
@@ -424,7 +425,7 @@ const GridRow = React.memo(function GridRow({
     // by the cell's value or, coloured by another column, that column's in the row:
     const coloring = meta.coloring;
     const srcVal = coloring?.source != null ? item[coloring.source] : item[meta.cid];
-    const color = coloring?.cell(srcVal, item._depth ?? 1) ?? null;
+    const color = coloring?.cell(srcVal, item._tad_depth ?? 1) ?? null;
     const cellStyle = color ? { ...style, background: color.bg, color: textOn(color) } : style;
     const colorClass = color ? " tad-grid-colored" : "";
     // Most cells are plain text: set it as text rather than parsing HTML.
@@ -465,7 +466,7 @@ const GridRow = React.memo(function GridRow({
       className={
         "tad-grid-row" +
         (isAggregate ? " grid-aggregate-row" : "") +
-        (item != null && item._depth === 0 ? " tad-grid-total-row" : "") +
+        (item != null && item._tad_depth === 0 ? " tad-grid-total-row" : "") +
         (item == null ? " tad-grid-loading-row" : "")
       }
       style={{ width: totalWidth }}
@@ -536,10 +537,10 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     }
     let colIds = [...displayColumns];
     if (isPivoted) {
-      colIds.unshift("_pivot");
+      colIds.unshift("_tad_pivot");
     }
     if (showHiddenColumns) {
-      const allColIds = ["_id", "_parentId", ...schema.columns];
+      const allColIds = ["_tad_id", "_tad_parentId", ...schema.columns];
       colIds = colIds.concat(_.difference(allColIds, colIds));
     }
     return colIds;
@@ -550,7 +551,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
       return [];
     }
     return gridColIds.map((cid) => {
-      if (cid === "_pivot") {
+      if (cid === "_tad_pivot") {
         return {
           cid,
           title: pivotColumnDisplayName ?? "",
@@ -616,7 +617,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
       if (userWidth != null) {
         return userWidth;
       }
-      const isPivot = meta.cid === "_pivot";
+      const isPivot = meta.cid === "_tad_pivot";
       const cached = estWidths.current[meta.cid];
       if (!hasData) {
         return cached?.width ?? DEFAULT_COL_WIDTH;
@@ -1456,7 +1457,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     const shiftKey = e.shiftKey;
     const addKey = e.metaKey || e.ctrlKey;
     const spreadSortId = stacked?.sortIds[meta.cid];
-    const movable = colIndex >= frozenCount && !meta.cid.startsWith("_") && spreadSortId === undefined;
+    const movable = colIndex >= frozenCount && !isInternalColumn(meta.cid) && spreadSortId === undefined;
     let dragging = false;
     const onMove = (me: PointerEvent) => {
       if (!movable) {
@@ -1481,18 +1482,18 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
           const colIds = [...gridColIds];
           const [moved] = colIds.splice(colIndex, 1);
           colIds.splice(to > colIndex ? to - 1 : to, 0, moved);
-          onSetColumnOrder?.(colIds.filter((cid) => !cid.startsWith("_")));
+          onSetColumnOrder?.(colIds.filter((cid) => !isInternalColumn(cid)));
         }
       } else if (spreadSortId !== undefined) {
-        // (A column pivot's column: its ids start with _ too.)
+        // (A column pivot's column: an internal column too.)
         sortBy(spreadSortId, shiftKey);
-      } else if (meta.cid.startsWith("_")) {
+      } else if (isInternalColumn(meta.cid)) {
         // (the pivot column)
       } else if (onSelectColumn && (addKey || shiftKey)) {
         onSelectColumn(
           meta.cid,
           addKey ? "toggle" : "run",
-          gridColIds.filter((cid) => !cid.startsWith("_"))
+          gridColIds.filter((cid) => !isInternalColumn(cid))
         );
       } else {
         sortBy(meta.cid, shiftKey);
@@ -1619,7 +1620,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
       }
       const si = sortInfo.get(meta.cid);
       const preview = previewColumn?.id === meta.cid;
-      const hasMenu = renderHeaderMenu != null && !meta.cid.startsWith("_") && !(preview && !previewColumn!.menu);
+      const hasMenu = renderHeaderMenu != null && !isInternalColumn(meta.cid) && !(preview && !previewColumn!.menu);
       const menuOpen = headerMenu?.cid === meta.cid;
       const calc = preview && !previewColumn!.menu ? null : calcColumn?.(meta.cid) ?? null;
       return (

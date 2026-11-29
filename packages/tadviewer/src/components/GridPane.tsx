@@ -262,20 +262,20 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
         });
       }
 
-      if (columnId === "_pivot") {
+      if (columnId === "_tad_pivot") {
         // (The totals row doesn't open or close.)
-        if (item._isLeaf || item._depth === 0) {
+        if (item._tad_isLeaf || item._tad_depth === 0) {
           return;
         }
         const vpivots = viewParams.vpivots;
-        const depth = item._depth;
+        const depth = item._tad_depth;
         let path: string[] = [];
         for (let i = 0; i < vpivots.length && i < depth; i++) {
-          let pathItem = item["_path" + i];
-          path.push(item["_path" + i] as string);
+          let pathItem = item["_tad_path" + i];
+          path.push(item["_tad_path" + i] as string);
         }
         // log.info("onGridClick: path: ", path);
-        if (item._isOpen) {
+        if (item._tad_isOpen) {
           actions.closePath(path, stateRef);
         } else {
           actions.openPath(path, stateRef);

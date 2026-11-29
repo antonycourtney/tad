@@ -142,14 +142,14 @@ test("journey 2: Pclass down the side, Sex across the top, survival and passenge
   await expect.poll(() => blockTitles(page)).toEqual(["Survived", "PassengerId"]);
   await expect(page.locator(".tad-grid-header-block .tad-grid-header-agg")).toHaveText(["· Avg", "· Count"]);
   await expect.poll(() => leafTitles(grid)).toEqual(["female", "male", "Total", "female", "male", "Total"]);
-  await expect(header(page, "_pivot")).toContainText("Pclass");
+  await expect(header(page, "_tad_pivot")).toContainText("Pclass");
   await expect(page.locator(".tad-grid-cpbtn")).toContainText("Sex");
 
   // The 3 × 2 table, checked against the data:
   await grid.expectRowCount(3);
   const ids = await grid.columnIds();
-  const spread = ids.filter((c) => c !== "_pivot");
-  expect(spread).toEqual(["_cp0_0", "_cp0_1", "Survived", "_cp1_0", "_cp1_1", "PassengerId"]);
+  const spread = ids.filter((c) => c !== "_tad_pivot");
+  expect(spread).toEqual(["_tad_cp0_0", "_tad_cp0_1", "Survived", "_tad_cp1_0", "_tad_cp1_1", "PassengerId"]);
   for (let r = 0; r < 3; r++) {
     const pclass = num(await grid.cellText(0, r));
     const of = (sex: string | null) => TITANIC.filter((t) => t[2] === pclass && (sex === null || t[3] === sex));
@@ -174,7 +174,7 @@ test("journey 2: Pclass down the side, Sex across the top, survival and passenge
   const first = TITANIC.filter((t) => t[2] === num(TITANIC_FIRST_CLASS) && t[3] === "female");
   const rate = first.reduce((a, t) => a + t[1], 0) / first.length;
   const r1 = await rowOf(grid as DomGrid, TITANIC_FIRST_CLASS);
-  const femaleCol = await grid.columnIndex("_cp0_0");
+  const femaleCol = await grid.columnIndex("_tad_cp0_0");
   await expect.poll(() => grid.cellText(femaleCol, r1)).toBe(`${(rate * 100).toFixed(1)}%`);
   await expect(card).toContainText(/Shows \d+\.\d%/);
 });
@@ -271,7 +271,7 @@ test("journey 4: years across the top, with Sales and Profit under each", async 
   await expect(opts).toHaveCount(0);
 
   // The numbers: the totals row, each year's Sales and Profit, and the total:
-  const ids = (await grid.columnIds()).filter((c) => c !== "_pivot");
+  const ids = (await grid.columnIds()).filter((c) => c !== "_tad_pivot");
   const want: number[] = [];
   for (const y of [2024, 2023, 2022, 2021]) {
     const ys = store.filter((s) => s[0].startsWith(String(y)));
@@ -299,7 +299,7 @@ test("journey 4: years across the top, with Sales and Profit under each", async 
   await shelf(page, "Columns").getByRole("button", { name: `Remove ${year} from the columns` }).click();
   await expect(page.locator(".tad-grid-header-sub")).toHaveCount(0);
   await expect(shelf(page, "Values")).toHaveCount(0);
-  await expect.poll(() => grid.columnIds()).toEqual(["_pivot", "Sales", "Profit"]);
+  await expect.poll(() => grid.columnIds()).toEqual(["_tad_pivot", "Sales", "Profit"]);
   await expect(shelf(page, "Sort")).toContainText("Profit");
 });
 
@@ -360,7 +360,7 @@ test("journey 6: a decade for each column, formatted, coloured and sorted as one
   await card.getByRole("button", { name: "One fewer decimal place" }).click();
   await expect(card.locator('output[aria-label="Decimal places"]')).toHaveText("1");
   await card.getByRole("group", { name: "Colors" }).getByRole("button", { name: "Greens" }).click();
-  const ids = (await grid.columnIds()).filter((c) => c !== "_pivot");
+  const ids = (await grid.columnIds()).filter((c) => c !== "_tad_pivot");
   const dom = grid as DomGrid;
   for (const id of ids) {
     await expect
@@ -425,10 +425,10 @@ test("a column pivot without row pivots is one row; too many keys show a note wi
   await expect.poll(() => leafTitles(grid)).toEqual(["A", "B", "Total"]);
   await grid.expectRowCount(1);
   await expect.poll(() => grid.cellText(0, 0)).toBe("Total");
-  await expect(header(page, "_pivot")).toContainText("All rows");
+  await expect(header(page, "_tad_pivot")).toContainText("All rows");
   const sum = (k: string | null) => days.filter((d) => k === null || d[1] === k).reduce((a, d) => a + (d[2] as number), 0);
   await expect
-    .poll(() => rowValues(page, grid as DomGrid, ["_cp0_0", "_cp0_1", "amount"], 0))
+    .poll(() => rowValues(page, grid as DomGrid, ["_tad_cp0_0", "_tad_cp0_1", "amount"], 0))
     .toEqual([sum("A"), sum("B"), sum(null)]);
 
   // By day: 40 days, so the first 24 get columns, and a note says so:
@@ -496,7 +496,7 @@ test("journey 5: the hours down the side and the days across the top, each in it
   };
   await expect.poll(labels).toEqual(HOURS.map(String));
   // Friday at 10:
-  const fri = (await grid.columnIds()).filter((c) => c.startsWith("_cp"))[4];
+  const fri = (await grid.columnIds()).filter((c) => c.startsWith("_tad_cp"))[4];
   const [, , tip] = TRIPS.find(([p]) => p === "2026-03-06 10:15:00")!;
   await expect.poll(async () => num(await grid.cellText(await grid.columnIndex(fri), HOURS.indexOf(10)))).toBe(tip);
 });

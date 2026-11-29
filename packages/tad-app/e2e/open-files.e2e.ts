@@ -1,6 +1,7 @@
 /*
  * Opening files Tad used to trip over: names that are SQL keywords (#260),
- * SQLite databases (#277), and dataset folders (#261).
+ * SQLite databases (#277), dataset folders (#261), and columns named like
+ * Tad's own (#292).
  */
 import * as fs from "fs";
 import * as path from "path";
@@ -59,4 +60,19 @@ test("a SQLite file lists its tables, and opens them", async ({ openInTad }, tes
   await people.click();
   await grid.waitForData();
   await grid.expectRowCount(5);
+});
+
+test("columns named _id and _depth keep their values, and pivot (#292)", async ({ openInTad }, testInfo) => {
+  const file = testInfo.outputPath("mongo.csv");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(
+    file,
+    "_id,_depth,kind\n66d6ac24d5ae08a3e5345804,7,a\n66d6ac24d5ae08a3e5345805,8,b\n66d6ac24d5ae08a3e5345806,9,a\n"
+  );
+  const { grid, controls } = await openInTad(file);
+  await grid.expectCellText(await grid.columnIndex("_id"), 1, "66d6ac24d5ae08a3e5345805");
+  await grid.expectCellText(await grid.columnIndex("_depth"), 1, "8");
+  await controls.setPivot(["kind"]);
+  await grid.expectRowCount(2); // a and b (the totals are in the footer)
+  await grid.expectCellText(0, 0, "a");
 });

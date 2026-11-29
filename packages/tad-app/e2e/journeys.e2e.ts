@@ -71,7 +71,7 @@ test("journey 1: the top-grossing directors in each country", async ({ openInTad
 
   // Only gross and movie_imdb_link are columns (pivoting by country and
   // director_name didn't show them: step 1 had hidden them already):
-  await expect.poll(() => grid.columnIds()).toEqual(["_pivot", "gross", "movie_imdb_link"]);
+  await expect.poll(() => grid.columnIds()).toEqual(["_tad_pivot", "gross", "movie_imdb_link"]);
   // 6. Open USA (the biggest), Steven Spielberg (the biggest there) and Tim Burton:
   const usa = await findRow(grid, "USA");
   await grid.clickCell(0, usa);
@@ -88,7 +88,7 @@ test("journey 1b: with budget, and a filter of three conditions", async ({ openI
   const nc = controls as NewUIControls;
   await journey1(page, nc);
   await button(page, "Show budget").click();
-  await expect.poll(() => grid.columnIds()).toEqual(["_pivot", "gross", "movie_imdb_link", "budget"]);
+  await expect.poll(() => grid.columnIds()).toEqual(["_tad_pivot", "gross", "movie_imdb_link", "budget"]);
   await controls.setFilter("all", [
     { column: "gross", op: "NOTNULL" },
     { column: "budget", op: "NOTNULL" },

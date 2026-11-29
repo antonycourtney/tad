@@ -23,7 +23,7 @@ export class SimpleDataView {
     let ret: any = {};
     const item = this.getItem(index);
 
-    if (!item._isLeaf) {
+    if (!item._tad_isLeaf) {
       ret.cssClasses = "grid-aggregate-row";
     }
 

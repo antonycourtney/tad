@@ -47,7 +47,7 @@ const mkDataView = (
     let path: Array<string | null> = [];
 
     for (let i = 0; i < depth; i++) {
-      let pathElem = rowMap["_path" + i] as string | null;
+      let pathElem = rowMap["_tad_path" + i] as string | null;
       path.push(pathElem);
     }
 
@@ -61,15 +61,15 @@ const mkDataView = (
   for (var i = 0; i < tableData.rowData.length; i++) {
     // ?? shouldn't we just be constructing the rowMap once and re-use it for every row??
     var rowMap: DataRow = tableData.rowData[i] as DataRow;
-    var depth: number = rowMap._depth;
+    var depth: number = rowMap._tad_depth;
     var path = getPath(rowMap, depth);
-    rowMap._isOpen = viewParams.openPaths.isOpen(path);
-    // console.log('mkDataView: row: ', i, ', depth: ', depth, ' path: ', path, ', isOpen: ', rowMap._isOpen)
-    rowMap._isLeaf = depth > nPivots;
-    rowMap._id = i;
+    rowMap._tad_isOpen = viewParams.openPaths.isOpen(path);
+    // console.log('mkDataView: row: ', i, ', depth: ', depth, ' path: ', path, ', isOpen: ', rowMap._tad_isOpen)
+    rowMap._tad_isLeaf = depth > nPivots;
+    rowMap._tad_id = i;
     parentIdStack[depth] = i;
     var parentId = depth > 0 ? parentIdStack[depth - 1] : null;
-    rowMap._parentId = parentId;
+    rowMap._tad_parentId = parentId;
     rowData.push(rowMap);
   }
 
@@ -77,21 +77,21 @@ const mkDataView = (
   // a schema that didn't have these columns already.
   const outSchema = tableData.schema;
   /*
-    .extend("_id", {
+    .extend("_tad_id", {
       type: "integer",
-      displayName: "_id",
+      displayName: "_tad_id",
     })
-    .extend("_parentId", {
+    .extend("_tad_parentId", {
       type: "integer",
-      displayName: "_parentId",
+      displayName: "_tad_parentId",
     })
-    .extend("_isOpen", {
+    .extend("_tad_isOpen", {
       type: "integer",
-      displayName: "_isOpen",
+      displayName: "_tad_isOpen",
     })
-    .extend("_isLeaf", {
+    .extend("_tad_isLeaf", {
       type: "integer",
-      displayName: "_isLeaf",
+      displayName: "_tad_isLeaf",
     });
   */
   const dataView = new PagedDataView(outSchema, rowCount, offset, rowData);

@@ -87,14 +87,14 @@ test("initial applyPath operations", async () => {
     "Base",
     "TCOE",
     "Rec",
-    "_depth",
-    "_pivot",
-    "_isRoot",
-    "_sortVal_0",
-    "_sortVal_1",
-    "_sortVal_2",
-    "_path0",
-    "_path1",
+    "_tad_depth",
+    "_tad_pivot",
+    "_tad_isRoot",
+    "_tad_sortVal_0",
+    "_tad_sortVal_1",
+    "_tad_sortVal_2",
+    "_tad_path0",
+    "_tad_path1",
   ];
 
   expect(res1.schema.columns).toEqual(expCols);
@@ -169,7 +169,7 @@ test("basic sorted aggTree test", async () => {
   const q1 = tree0.applyPath([]);
 
   // console.log("got depth 1 query and sortQuery, joining...: ");
-  const jq1 = q1.join(sq1, "_path0");
+  const jq1 = q1.join(sq1, "_tad_path0");
   const jres = await testCtx.evalQuery(jq1);
 
   // console.log("result of join query: ");
@@ -218,7 +218,7 @@ test("async aggTree sortedTreeQuery test", async () => {
   // util.logTable(res2);
   expect(res2).toMatchSnapshot();
 
-  const jq4 = q4.join(sq1, ["_path0"]).join(sq2, ["_path0", "_path1"]);
+  const jq4 = q4.join(sq1, ["_tad_path0"]).join(sq2, ["_tad_path0", "_tad_path1"]);
   const jres4 = await rtc.evalQuery(jq4);
   // This join has no ORDER BY, so its row order is unspecified (and varies
   // across SQLite versions); sort the rows so the snapshot is deterministic:
@@ -324,7 +324,7 @@ test("a number pivot's rows are in numeric order, not text order", async () => {
   expect(schema.columnType("n").kind).toBe("integer");
   const tree = aggtree.vpivot(testCtx, q, schema, ["n"], null, false, []);
   const res = await testCtx.evalQuery(tree.getSortedTreeQuery(new PathTree({})));
-  const keys = res.rowData.filter((r: any) => r._depth === 1).map((r: any) => Number(r._pivot));
+  const keys = res.rowData.filter((r: any) => r._tad_depth === 1).map((r: any) => Number(r._tad_pivot));
   expect(keys).toEqual([-1, 2, 9, 10, 23, 100]);
 });
 
@@ -344,7 +344,7 @@ test("a group whose pivot key is NULL is sorted with the others", async () => {
     aggMap.v = "avg";
     const tree = aggtree.vpivot(testCtx, q, schema, ["k"], null, false, [["v", !desc]], aggMap);
     const res = await testCtx.evalQuery(tree.getSortedTreeQuery(new PathTree({})));
-    return res.rowData.filter((r: any) => r._depth === 1).map((r: any) => r._pivot);
+    return res.rowData.filter((r: any) => r._tad_depth === 1).map((r: any) => r._tad_pivot);
   };
   // Averages: NULL 55, b 10, c 5, a 1.5.
   expect(await keys(true)).toEqual([null, "b", "c", "a"]);

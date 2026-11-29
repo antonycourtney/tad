@@ -180,7 +180,7 @@ test("any column: a text column, and the pivot column's labels, coloured by a nu
   await row(page, "Region").locator(".tui-mname").click(); // (closes the card)
   await sidebar(page).getByRole("button", { name: "Pivot by Region" }).click();
   await grid.expectRowCount(REGIONS.length);
-  const pivotHead = page.locator('.tad-grid-header-cell[data-col-id="_pivot"]');
+  const pivotHead = page.locator('.tad-grid-header-cell[data-col-id="_tad_pivot"]');
   await expect(pivotHead.locator(".tad-grid-bytag")).toHaveText("by Sales");
   const regionRow = async (r: string) => {
     for (let i = 0; i < 6; i++) {

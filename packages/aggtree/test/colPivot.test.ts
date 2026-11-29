@@ -67,7 +67,7 @@ const crosstab = async (
     keys,
     cols,
     rows: res.rowData.map((r) => {
-      const out: any = { label: r._depth === 0 ? "Total" : r._pivot };
+      const out: any = { label: r._tad_depth === 0 ? "Total" : r._tad_pivot };
       cols.forEach((c) => (out[c.sortId] = r[c.id]));
       return out;
     }),

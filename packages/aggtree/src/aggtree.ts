@@ -17,6 +17,16 @@ export * from "./PathTree";
 export * from "./colPivot";
 
 /**
+ * The columns aggtree and the viewer add to a table's (pivot paths, depth,
+ * row ids, column pivots' columns) are named with this prefix, so that they
+ * don't collide with the table's own, such as a MongoDB export's `_id` (#292).
+ */
+export const internalColumnPrefix = "_tad_";
+
+/** Whether `cid` is one of the internal columns, not one of the table's. */
+export const isInternalColumn = (cid: string): boolean => cid.startsWith(internalColumnPrefix);
+
+/**
  * The range of a column's values at one level of a pivot tree (for colours
  * by value): the lowest, the highest and the mean of the non-null values,
  * and how many there are. lo, hi and mean are null if there are none.
@@ -73,7 +83,7 @@ const addPathCols = (
   let retQuery = baseQuery;
 
   for (let i = baseDepth; i < maxDepth - 1; i++) {
-    retQuery = retQuery.extend("_path" + i, asString(constVal(null)));
+    retQuery = retQuery.extend("_tad_path" + i, asString(constVal(null)));
   }
 
   return retQuery;
@@ -151,8 +161,8 @@ export class VPivotTree {
     }
 
     const pivotColumnInfo: ColumnMapInfo = {
-      id: "_pivot",
-      displayName: "_pivot",
+      id: "_tad_pivot",
+      displayName: "_tad_pivot",
     };
     const aggCols = this.baseSchema.columns;
     const aggMap = this.aggMap;
@@ -167,32 +177,32 @@ export class VPivotTree {
           "0": pivotColumnInfo,
         });
         ...but this leads to ambiguity in the use of the pivot column name, that some SQL engines (BigQuery) don't like,
-        so we'll push the definition of _pivot column inside the GroupBy:
+        so we'll push the definition of _tad_pivot column inside the GroupBy:
       */
       pathQuery = pathQuery
-        .extend("_pivot", asString(col(this.pivotColumns[path.length])), {
-          displayName: "_pivot",
+        .extend("_tad_pivot", asString(col(this.pivotColumns[path.length])), {
+          displayName: "_tad_pivot",
         })
-        .groupBy(["_pivot"], gbAggs);
+        .groupBy(["_tad_pivot"], gbAggs);
     } else {
       // leaf level
       const leafExp =
         this.pivotLeafColumn == null
           ? constVal("")
           : asString(col(this.pivotLeafColumn!));
-      pathQuery = pathQuery.extend("_pivot", leafExp);
+      pathQuery = pathQuery.extend("_tad_pivot", leafExp);
     }
 
     const depth = path.length + 1;
     pathQuery = pathQuery
-      .extend("_depth", constVal(depth))
-      .extend("_isRoot", constVal(false))
+      .extend("_tad_depth", constVal(depth))
+      .extend("_tad_isRoot", constVal(false))
       .project(this.outCols);
     /*
-     * The point of the '_sortVal_<i>' column is that it will be 1 for all rows of
+     * The point of the '_tad_sortVal_<i>' column is that it will be 1 for all rows of
      * depth >= i, 0 for rows where depth < i (which are higher in the pivot tree).
      * We do an ascending sort on this before
-     * adding the '_sortVal_<i>_<j>' cols to ensure that parents always come
+     * adding the '_tad_sortVal_<i>_<j>' cols to ensure that parents always come
      * before their children; without this we'd end up putting parent row
      * immediately after children when sorted descending by some column
      */
@@ -201,7 +211,7 @@ export class VPivotTree {
 
     for (let i = 0; i < maxDepth; i++) {
       const depthVal = depth > i ? 1 : 0;
-      pathQuery = pathQuery.extend("_sortVal_" + i, constVal(depthVal));
+      pathQuery = pathQuery.extend("_tad_sortVal_" + i, constVal(depthVal));
     }
 
     for (let i = 0; i < this.pivotColumns.length; i++) {
@@ -211,10 +221,10 @@ export class VPivotTree {
         let colType = this.baseSchema.columnType(this.pivotColumns[i]);
         pathElemExp = constVal(path[i]);
       } else if (i === path.length) {
-        pathElemExp = col("_pivot"); // SQL expression referring to _pivot column
+        pathElemExp = col("_tad_pivot"); // SQL expression referring to _tad_pivot column
       }
 
-      pathQuery = pathQuery.extend("_path" + i, asString(pathElemExp));
+      pathQuery = pathQuery.extend("_tad_path" + i, asString(pathElemExp));
     }
 
     // TODO: Should we optionally also insert _childCount and _leafCount ?
@@ -249,11 +259,11 @@ export class VPivotTree {
     const stats: AggColSpec[] = [];
     cols.forEach((cid, i) => {
       query = query
-        .extend(`_lo_${i}`, col(cid))
-        .extend(`_hi_${i}`, col(cid))
-        .extend(`_mean_${i}`, col(cid))
-        .extend(`_n_${i}`, col(cid));
-      stats.push(["min", `_lo_${i}`], ["max", `_hi_${i}`], ["avg", `_mean_${i}`], ["count", `_n_${i}`]);
+        .extend(`_tad_lo_${i}`, col(cid))
+        .extend(`_tad_hi_${i}`, col(cid))
+        .extend(`_tad_mean_${i}`, col(cid))
+        .extend(`_tad_n_${i}`, col(cid));
+      stats.push(["min", `_tad_lo_${i}`], ["max", `_tad_hi_${i}`], ["avg", `_tad_mean_${i}`], ["count", `_tad_n_${i}`]);
     });
     return query.groupBy([], stats);
   }
@@ -276,10 +286,10 @@ export class VPivotTree {
     const row: any = res.rowData[0] ?? {};
     cols.forEach((cid, i) => {
       ret[cid] = {
-        lo: toNumber(row[`_lo_${i}`]),
-        hi: toNumber(row[`_hi_${i}`]),
-        mean: toNumber(row[`_mean_${i}`]),
-        count: toNumber(row[`_n_${i}`]) ?? 0,
+        lo: toNumber(row[`_tad_lo_${i}`]),
+        hi: toNumber(row[`_tad_hi_${i}`]),
+        mean: toNumber(row[`_tad_mean_${i}`]),
+        count: toNumber(row[`_tad_n_${i}`]) ?? 0,
       };
     });
     return ret;
@@ -301,7 +311,7 @@ export class VPivotTree {
     let colMap: { [cid: string]: { id: string } } = {};
 
     for (let i = 0; i < gbCols.length; i++) {
-      const pathColName = "_path" + i;
+      const pathColName = "_tad_path" + i;
       colMap[gbCols[i]] = {
         id: pathColName,
       };
@@ -313,7 +323,7 @@ export class VPivotTree {
 
     for (let i = 0; i < sortCols.length; i++) {
       let colIndex = gbCols.length + i;
-      let colName = "_sortVal_" + pathLevel.toString() + "_" + i.toString();
+      let colName = "_tad_sortVal_" + pathLevel.toString() + "_" + i.toString();
       sortColMap[colIndex.toString()] = {
         id: colName,
       };
@@ -334,7 +344,7 @@ export class VPivotTree {
       resQuery = this.rootQuery;
 
       for (let i = 0; i < maxDepth; i++) {
-        resQuery = resQuery.extend("_sortVal_" + i, constVal(0));
+        resQuery = resQuery.extend("_tad_sortVal_" + i, constVal(0));
       }
 
       resQuery = addPathCols(resQuery, 0, maxDepth);
@@ -356,7 +366,7 @@ export class VPivotTree {
     const sortArg: [string, boolean][] = [];
 
     for (let i = 0; i < maxDepth - 1; i++) {
-      sortArg.push(["_path" + i, true]);
+      sortArg.push(["_tad_path" + i, true]);
     }
 
     resQuery = resQuery.sort(sortArg);
@@ -376,22 +386,22 @@ export class VPivotTree {
       let depth = i + 1;
       let sq = this.getSortQuery(depth);
 
-      let joinKey = _.range(0, depth).map((j) => "_path" + j);
+      let joinKey = _.range(0, depth).map((j) => "_tad_path" + j);
 
       // (Null-safe: a NULL pivot key is a group, and needs its sort values.)
       jtq = jtq.join(sq, joinKey, "LeftOuterNullSafe");
     }
 
-    // Each level is in its pivot column's order: the _path columns are text,
+    // Each level is in its pivot column's order: the _tad_path columns are text,
     // so a number pivot's are cast back, to sort 2 before 10.
     const pathOrder: string[] = [];
     for (let i = 0; i < this.pivotColumns.length; i++) {
       const ct = this.baseSchema.columnType(this.pivotColumns[i]);
       if (ct.kind === "integer" || ct.kind === "real") {
-        jtq = jtq.extend("_pathOrd" + i, cast(col("_path" + i), ct));
-        pathOrder.push("_pathOrd" + i);
+        jtq = jtq.extend("_tad_pathOrd" + i, cast(col("_tad_path" + i), ct));
+        pathOrder.push("_tad_pathOrd" + i);
       } else {
-        pathOrder.push("_path" + i);
+        pathOrder.push("_tad_path" + i);
       }
     }
 
@@ -401,17 +411,17 @@ export class VPivotTree {
     let tsortKey: [string, boolean][] = [];
 
     if (this.rootQuery !== null) {
-      tsortKey.push(["_isRoot", false]);
+      tsortKey.push(["_tad_isRoot", false]);
     }
     let stq: reltab.QueryExp = jtq;
 
     if (this.pivotColumns.length > 0 || this.sortKey.length > 0) {
       for (let i = 0; i < this.pivotColumns.length; i++) {
-        tsortKey.push(["_sortVal_" + i.toString(), true]);
+        tsortKey.push(["_tad_sortVal_" + i.toString(), true]);
 
         // sort keys for this depth:
         let dsortKey: [string, boolean][] = _.range(0, this.sortKey.length).map(
-          (j) => ["_sortVal_" + i + "_" + j, this.sortKey[j][1]]
+          (j) => ["_tad_sortVal_" + i + "_" + j, this.sortKey[j][1]]
         );
 
         tsortKey = tsortKey.concat(dsortKey); // splice in path at this depth:
@@ -421,7 +431,7 @@ export class VPivotTree {
 
       // Add the final _sortVal_i:
       const maxDepth = this.pivotColumns.length;
-      tsortKey.push(["_sortVal_" + maxDepth.toString(), true]); // Finally, add the sort key columns itself for leaf level:
+      tsortKey.push(["_tad_sortVal_" + maxDepth.toString(), true]); // Finally, add the sort key columns itself for leaf level:
 
       tsortKey = tsortKey.concat(this.sortKey);
     }
@@ -468,7 +478,7 @@ export function vpivot(
   if (showRecordCount) {
     baseQuery = baseQuery.extend("Rec", constVal(1));
   }
-  const hiddenCols = ["_depth", "_pivot", "_isRoot"];
+  const hiddenCols = ["_tad_depth", "_tad_pivot", "_tad_isRoot"];
   const outCols = baseSchema.columns.concat(hiddenCols);
   const gbCols = baseSchema.columns.slice();
   const gbAggs: AggColSpec[] =
@@ -478,9 +488,9 @@ export function vpivot(
   if (showRoot) {
     rootQuery = baseQuery
       .groupBy([], gbAggs)
-      .extend("_pivot", asString(constVal(null)))
-      .extend("_depth", constVal(0))
-      .extend("_isRoot", constVal(true))
+      .extend("_tad_pivot", asString(constVal(null)))
+      .extend("_tad_depth", constVal(0))
+      .extend("_tad_isRoot", constVal(true))
       .project(outCols);
   }
 

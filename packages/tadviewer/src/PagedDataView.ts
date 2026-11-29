@@ -5,12 +5,12 @@ import * as reltab from "reltab";
  * some offset
  */
 
-// Note: This doesn't explicitly include the '_path' or "_sortVal_X_Y" columns
+// Note: This doesn't explicitly include the '_tad_path' or "_sortVal_X_Y" columns
 export interface DataRow {
-  _isLeaf: boolean;
-  _depth: number;
-  _pivot: string;
-  _isOpen: boolean;
+  _tad_isLeaf: boolean;
+  _tad_depth: number;
+  _tad_pivot: string;
+  _tad_isOpen: boolean;
   [columnId: string]: reltab.Scalar;
 }
 
@@ -59,7 +59,7 @@ export class PagedDataView {
     let ret: any = {};
     const item = this.getItem(index);
 
-    if (item && !item._isLeaf) {
+    if (item && !item._tad_isLeaf) {
       ret.cssClasses = "grid-aggregate-row";
     }
 

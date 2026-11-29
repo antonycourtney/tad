@@ -453,11 +453,11 @@ export const numberStats = async (
 ): Promise<NumberStats | null> => {
   const q = base
     .extend("_lo", col(c))
-    .extend("_hi", col(c))
+    .extend("_tad_hi", col(c))
     .extend("_mid", col(c))
-    .groupBy([], [["min", "_lo"], ["max", "_hi"], ["avg", "_mid"]]);
+    .groupBy([], [["min", "_lo"], ["max", "_tad_hi"], ["avg", "_mid"]]);
   const r = (await dbc.evalQuery(q)).rowData[0];
-  const [lo, hi, mid] = [num(r?.["_lo"]), num(r?.["_hi"]), num(r?.["_mid"])];
+  const [lo, hi, mid] = [num(r?.["_lo"]), num(r?.["_tad_hi"]), num(r?.["_mid"])];
   return lo === null || hi === null || mid === null ? null : { lo, hi, mid };
 };
 
@@ -488,11 +488,11 @@ export const templateExamples = async (
   const ok = sqls.filter((_, i) => described[i].error === undefined);
   const types = described.filter((d) => d.error === undefined).map((d) => d.sqlType!);
   let q = withVal.sort([[c, true]]);
-  ok.forEach((sql, i) => (q = q.extend(`_t${i}`, sqlExp(sql, types[i]))));
-  q = q.project(ok.map((_, i) => `_t${i}`));
+  ok.forEach((sql, i) => (q = q.extend(`_tad_t${i}`, sqlExp(sql, types[i]))));
+  q = q.project(ok.map((_, i) => `_tad_t${i}`));
   const res = await dbc.evalQuery(q, Math.floor(n / 2), 1);
   const row = res.rowData[0] ?? {};
-  return { values: Object.fromEntries(ok.map((sql, i) => [sql, row[`_t${i}`]])), schema: res.schema };
+  return { values: Object.fromEntries(ok.map((sql, i) => [sql, row[`_tad_t${i}`]])), schema: res.schema };
 };
 
 /** What a draft column holds, for the formula bar's status line. */
@@ -510,36 +510,36 @@ export const summarizeExpr = async (
   type: string,
   kind: reltab.ColumnKind
 ): Promise<ExprSummary> => {
-  const q = base.extend("_v", sqlExp(sql, type));
+  const q = base.extend("_tad_v", sqlExp(sql, type));
   if (kind === "boolean") {
-    const rows = (await dbc.evalQuery(q.extend("_n", constVal(1)).groupBy(["_v"], [["sum", "_n"]]))).rowData;
+    const rows = (await dbc.evalQuery(q.extend("_tad_n", constVal(1)).groupBy(["_tad_v"], [["sum", "_tad_n"]]))).rowData;
     const count = (v: boolean | null) =>
-      rows.filter((r) => (v === null ? r["_v"] == null : r["_v"] === v)).reduce((s, r) => s + (num(r["_n"]) ?? 0), 0);
+      rows.filter((r) => (v === null ? r["_tad_v"] == null : r["_tad_v"] === v)).reduce((s, r) => s + (num(r["_tad_n"]) ?? 0), 0);
     const [nTrue, nFalse, nNull] = [count(true), count(false), count(null)];
     return nTrue + nFalse === 0 ? { kind: "empty", nNull } : { kind: "bool", nTrue, nFalse, nNull };
   }
   const counts = q
-    .extend("_n", col("_v"))
-    .extend("_d", col("_v"))
-    .extend("_hi", col("_v"))
-    .extend("_rows", constVal(1));
+    .extend("_tad_n", col("_tad_v"))
+    .extend("_tad_d", col("_tad_v"))
+    .extend("_tad_hi", col("_tad_v"))
+    .extend("_tad_rows", constVal(1));
   const aggs: reltab.AggColSpec[] =
     kind === "string"
-      ? [["count", "_n"], ["countDistinct", "_d"], ["sum", "_rows"]]
-      : [["count", "_n"], ["min", "_v"], ["max", "_hi"], ["sum", "_rows"]];
+      ? [["count", "_tad_n"], ["countDistinct", "_tad_d"], ["sum", "_tad_rows"]]
+      : [["count", "_tad_n"], ["min", "_tad_v"], ["max", "_tad_hi"], ["sum", "_tad_rows"]];
   const r = (await dbc.evalQuery(counts.groupBy([], aggs))).rowData[0] ?? {};
-  const nVal = num(r["_n"]) ?? 0;
-  const nNull = (num(r["_rows"]) ?? 0) - nVal;
+  const nVal = num(r["_tad_n"]) ?? 0;
+  const nNull = (num(r["_tad_rows"]) ?? 0) - nVal;
   if (nVal === 0) {
     return { kind: "empty", nNull };
   }
   if (kind === "string") {
     const samples = (
-      await dbc.evalQuery(q.filter(reltab.and().isNotNull(col("_v"))).distinct("_v").sort([["_v", true]]), 0, 3)
-    ).rowData.map((x) => x["_v"]);
-    return { kind: "text", nDistinct: num(r["_d"]) ?? 0, samples, nNull };
+      await dbc.evalQuery(q.filter(reltab.and().isNotNull(col("_tad_v"))).distinct("_tad_v").sort([["_tad_v", true]]), 0, 3)
+    ).rowData.map((x) => x["_tad_v"]);
+    return { kind: "text", nDistinct: num(r["_tad_d"]) ?? 0, samples, nNull };
   }
-  return { kind: "range", lo: r["_v"], hi: r["_hi"], nNull };
+  return { kind: "range", lo: r["_tad_v"], hi: r["_tad_hi"], nNull };
 };
 
 /** The status line's words for a summary; `show` formats a value as the column does. */
