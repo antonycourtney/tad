@@ -1,7 +1,7 @@
 import * as reltab from "reltab";
 import { BrowserWindow, dialog } from "electron";
 import { DbDataSource } from "reltab";
-import { ExportFormat, ParquetExportOptions } from "tadviewer";
+import { ExportColumn, ExportFormat, ParquetExportOptions } from "tadviewer";
 import path from "path";
 
 export const openExportBeginDialog = async (
@@ -21,12 +21,13 @@ export const exportFile = async (
   exportPath: string,
   filterRowCount: number,
   query: reltab.QueryExp,
-  parquetExportOptions: ParquetExportOptions
+  parquetExportOptions: ParquetExportOptions,
+  columns?: ExportColumn[]
 ) => {
   if (exportFormat === "csv") {
-    return exportCSV(win, exportPath, filterRowCount, query);
+    return copyTo(win, exportPath, query, "FORMAT csv, HEADER true", columns);
   } else if (exportFormat === "parquet") {
-    return exportParquet(win, exportPath, query, parquetExportOptions);
+    return exportParquet(win, exportPath, query, parquetExportOptions, columns);
   } else {
     console.error("Unsupported export format: ", exportFormat);
   }
@@ -39,13 +40,16 @@ const PARQUET_COMPRESSIONS = ["snappy", "zstd", "gzip", "lz4", "brotli", "uncomp
 
 /**
  * Write a query's rows to a file with DuckDB's COPY (#217): the columns
- * under their display names (made unique), the path quoted.
+ * under their display names (made unique), the path quoted. With `columns`
+ * (the view as shown, #144), those columns, in that order, by those names;
+ * a pivot's column only on rows at least its depth.
  */
 const copyTo = async (
   win: BrowserWindow,
   saveFilename: string,
   query: reltab.QueryExp,
-  formatOptions: string
+  formatOptions: string,
+  columns?: ExportColumn[]
 ) => {
   const exportPathBaseName = path.basename(saveFilename);
   win.webContents.send("open-export-progress-dialog", {
@@ -58,15 +62,25 @@ const copyTo = async (
     const schema = await appRtc.getSchema(query);
     const baseQuery = await appRtc.getSqlForQuery(query);
     const used = new Set<string>();
-    const selectCols = schema.columns.map((cid) => {
-      const base = schema.displayName(cid) || cid;
+    const unique = (base: string) => {
       let name = base;
       for (let i = 2; used.has(name.toLowerCase()); i++) {
         name = `${base} (${i})`;
       }
       used.add(name.toLowerCase());
-      return `${quoteIdent(cid)} AS ${quoteIdent(name)}`;
-    });
+      return name;
+    };
+    const specs: ExportColumn[] =
+      columns ?? schema.columns.map((cid) => ({ id: cid, name: schema.displayName(cid) || cid }));
+    const selectCols = specs
+      .filter((c) => schema.columns.includes(c.id))
+      .map((c) => {
+        const value =
+          c.minDepth != null
+            ? `CASE WHEN "_tad_depth" >= ${Number(c.minDepth)} THEN ${quoteIdent(c.id)} END`
+            : quoteIdent(c.id);
+        return `${value} AS ${quoteIdent(unique(c.name || c.id))}`;
+      });
     const copyQuery = `COPY (SELECT ${selectCols.join(", ")} FROM (${baseQuery})) TO ${sqlString(
       saveFilename
     )} (${formatOptions})`;
@@ -86,16 +100,10 @@ const exportParquet = (
   win: BrowserWindow,
   saveFilename: string,
   query: reltab.QueryExp,
-  parquetExportOptions: ParquetExportOptions
+  parquetExportOptions: ParquetExportOptions,
+  columns?: ExportColumn[]
 ) => {
   const requested = String(parquetExportOptions.compression ?? "snappy").toLowerCase();
   const compression = PARQUET_COMPRESSIONS.includes(requested) ? requested : "snappy";
-  return copyTo(win, saveFilename, query, `FORMAT parquet, COMPRESSION ${compression}`);
+  return copyTo(win, saveFilename, query, `FORMAT parquet, COMPRESSION ${compression}`, columns);
 };
-
-const exportCSV = (
-  win: BrowserWindow,
-  saveFilename: string,
-  filterRowCount: number,
-  query: reltab.QueryExp
-) => copyTo(win, saveFilename, query, "FORMAT csv, HEADER true");

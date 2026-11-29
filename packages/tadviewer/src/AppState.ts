@@ -4,6 +4,7 @@ import * as reltab from "reltab";
 import { DataSourcePath, DataSourceId } from "reltab";
 import { Timer } from "./Timer";
 import { Activity } from "./components/defs";
+import type { ExportWhat } from "./viewExport";
 /**
  * Immutable representation of application state
  *
@@ -47,6 +48,8 @@ export interface AppStateProps {
   exportBeginDialogOpen: boolean;
   exportProgressDialogOpen: boolean;
   exportFormat: ExportFormat;
+  /** The filtered rows (every column), or the view as shown (#144). */
+  exportWhat: ExportWhat;
   exportPath: string;
   exportPathBaseName: string;
   exportPercent: number;
@@ -70,6 +73,7 @@ const defaultAppStateProps: AppStateProps = {
   exportBeginDialogOpen: false,
   exportProgressDialogOpen: false,
   exportFormat: "parquet",
+  exportWhat: "rows",
   exportPath: "",
   exportPathBaseName: "",
   exportPercent: 0,
@@ -93,6 +97,7 @@ export class AppState extends Immutable.Record(defaultAppStateProps) {
   public readonly exportBeginDialogOpen!: boolean;
   public readonly exportProgressDialogOpen!: boolean;
   public readonly exportFormat!: ExportFormat;
+  public readonly exportWhat!: ExportWhat;
   public readonly exportPath!: string;
   public readonly exportPathBaseName!: string;
   public readonly exportPercent!: number;

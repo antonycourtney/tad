@@ -19,10 +19,9 @@ import {
   subtotalRangeId,
   totalRangeId,
 } from "../colorScales";
-import { stackedHeader } from "../colPivots";
+import { viewStackedHeader } from "../colPivots";
 import { ColPivotOptionsPanel } from "./ui/ColPivotOptions";
 import { labelColumns, RowLabelsPanel } from "./ui/RowLabels";
-import { aggLabel } from "./ui/aggs";
 import * as util from "../util";
 import { DataGridProps, HeaderPanel, OpenURLFn } from "./gridTypes";
 import { HeaderMenu, HeaderPanelContent } from "./ui/HeaderMenu";
@@ -77,23 +76,10 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
   // A column pivot: the columns the last query spread, and their stacked
   // header. Each spread column shows its value as the value would be.
   const spread = viewState.queryView?.spread ?? null;
-  const stacked = React.useMemo(() => {
-    if (spread === null) {
-      return null;
-    }
-    const opts = viewParams.colPivotOptions;
-    const keyFormatters = spread.colPivot.map((c) => viewParams.getColumnFormatter(baseSchema, c));
-    const keyText = (i: number, v: reltab.Scalar) => {
-      if (v === null) {
-        return "NULL";
-      }
-      const s = keyFormatters[i](v);
-      return s == null || s === "" ? String(v) : String(s);
-    };
-    const valueName = (v: string) => opts.valueNames[v] || baseSchema.displayName(v);
-    const aggTag = (v: string) => (opts.aggInNames ? aggLabel(viewParams.getAggFn(baseSchema, v)) : "");
-    return stackedHeader(spread, opts.valuesAt === "bottom", keyText, valueName, aggTag);
-  }, [spread, viewParams, baseSchema]);
+  const stacked = React.useMemo(
+    () => (spread === null ? null : viewStackedHeader(spread, viewParams, baseSchema)),
+    [spread, viewParams, baseSchema]
+  );
 
   const getColumnFormatter = React.useCallback(
     (schema: reltab.Schema, cid: string) => {

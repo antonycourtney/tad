@@ -16,6 +16,7 @@ import {
 import { FolderOpen, X } from "./icons";
 import "./ui.css";
 import { getNumberLocale } from "../../numberLocale";
+import type { ExportWhat } from "../../viewExport";
 
 const TadDialog: React.FC<{
   open: boolean;
@@ -58,11 +59,21 @@ const TadDialog: React.FC<{
   </Dialog.Root>
 );
 
-/** The number of rows the view's filter keeps, as text. */
-const filteredRows = (appState: AppState): string => {
-  const n = appState.viewState?.queryView?.filterRowCount;
+/** The number of rows to export, as text: those the filter keeps, or the grid's (#144). */
+const exportRows = (appState: AppState): string => {
+  const qv = appState.viewState?.queryView;
+  const n = appState.exportWhat === "view" ? qv?.rowCount : qv?.filterRowCount;
   return n == null ? "" : n.toLocaleString(getNumberLocale(), { useGrouping: true });
 };
+
+const WHATS: [ExportWhat, string, string][] = [
+  ["rows", "Filtered rows", "Every column of the rows that pass the filter."],
+  [
+    "view",
+    "The view as shown",
+    "The grid's rows and columns, in its order: a pivot's rows as they are open.",
+  ],
+];
 
 const FORMATS: [ExportFormat, string][] = [
   ["parquet", "Parquet"],
@@ -78,10 +89,11 @@ export const ExportDialog: React.FC<{
   onExportFile?: (
     exportFormat: ExportFormat,
     exportPath: string,
-    parquetExportOptions: ParquetExportOptions
+    parquetExportOptions: ParquetExportOptions,
+    what: ExportWhat
   ) => void;
 }> = ({ appState, stateRef, onBrowseExportPath, onExportFile }) => {
-  const { exportBeginDialogOpen, exportPath, exportFormat } = appState;
+  const { exportBeginDialogOpen, exportPath, exportFormat, exportWhat } = appState;
   const [parquetOptions, setParquetOptions] = useState(defaultParquetExportOptions);
   const browseRef = React.useRef<HTMLButtonElement>(null);
   const exportRef = React.useRef<HTMLButtonElement>(null);
@@ -98,13 +110,13 @@ export const ExportDialog: React.FC<{
   const doExport = () => {
     if (hasPath) {
       close();
-      onExportFile?.(exportFormat, exportPath, parquetOptions);
+      onExportFile?.(exportFormat, exportPath, parquetOptions, exportWhat);
     }
   };
   return (
     <TadDialog
       open={exportBeginDialogOpen}
-      title={`Export ${filteredRows(appState)} rows`}
+      title={`Export ${exportRows(appState)} rows`}
       onClose={close}
       initialFocus={hasPath ? exportRef : browseRef}
       footer={
@@ -124,6 +136,26 @@ export const ExportDialog: React.FC<{
         </>
       }
     >
+      <div className="tui-field">
+        <span className="tui-field-label" id="tui-export-what">
+          Export
+        </span>
+        <div className="tui-seg" role="group" aria-labelledby="tui-export-what">
+          {WHATS.map(([w, label, tip]) => (
+            <button
+              key={w}
+              type="button"
+              className="tui-segb"
+              aria-pressed={exportWhat === w}
+              title={tip}
+              onClick={() => actions.setExportWhat(w, stateRef)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="tui-hint">{WHATS.find(([w]) => w === exportWhat)?.[2]}</span>
+      </div>
       <div className="tui-field">
         <span className="tui-field-label" id="tui-export-format">
           File format
@@ -221,7 +253,7 @@ export const ExportProgressDialog: React.FC<{
       }
     >
       <p className="tui-dialog-text" role="status">
-        {busy ? "Exporting" : "Exported"} {filteredRows(appState)} rows to{" "}
+        {busy ? "Exporting" : "Exported"} {exportRows(appState)} rows to{" "}
         <b>{exportPathBaseName}</b>
         {busy ? "…" : "."}
       </p>

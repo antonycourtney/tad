@@ -27,6 +27,7 @@ import { QueryView } from "./QueryView";
 import { chipsToFilterExp, filterExpToChips, RangeChip } from "./filterChips";
 import * as undoHistory from "./undo";
 import { reorderShown } from "./columnEdits";
+import type { ExportWhat } from "./viewExport";
 
 export async function initAppState(
   rtc: reltab.ReltabConnection,
@@ -762,6 +763,10 @@ export const setExportFormat = (
   stateRef: StateRef<AppState>
 ) => {
   update(stateRef, (s) => s.set("exportFormat", exportFormat));
+};
+
+export const setExportWhat = (exportWhat: ExportWhat, stateRef: StateRef<AppState>) => {
+  update(stateRef, (s) => s.set("exportWhat", exportWhat));
 };
 
 export const setExportPath = (

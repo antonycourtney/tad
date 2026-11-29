@@ -7,6 +7,7 @@ import * as reltab from "reltab";
 import * as aggtree from "aggtree";
 import type { LevelStats, PivotKey, SpreadColumn, SpreadOptions } from "aggtree";
 import { ViewParams } from "./ViewParams";
+import { aggLabel } from "./components/ui/aggs";
 
 /** How many keys get columns, at first (as in the mock-up). */
 export const CP_CAP = 24;
@@ -283,4 +284,24 @@ export const stackedHeader = (
     totals: cols.filter((sc) => sc.kind !== "key").map((sc) => sc.id),
     blockEnds,
   };
+};
+
+/** The stacked header for the view's spread, with its keys formatted as the view's columns are. */
+export const viewStackedHeader = (
+  spread: Spread,
+  viewParams: ViewParams,
+  baseSchema: reltab.Schema
+): StackedHeader => {
+  const opts = viewParams.colPivotOptions;
+  const keyFormatters = spread.colPivot.map((c) => viewParams.getColumnFormatter(baseSchema, c));
+  const keyText = (i: number, v: reltab.Scalar) => {
+    if (v === null) {
+      return "NULL";
+    }
+    const s = keyFormatters[i](v);
+    return s == null || s === "" ? String(v) : String(s);
+  };
+  const valueName = (v: string) => opts.valueNames[v] || baseSchema.displayName(v);
+  const aggTag = (v: string) => (opts.aggInNames ? aggLabel(viewParams.getAggFn(baseSchema, v)) : "");
+  return stackedHeader(spread, opts.valuesAt === "bottom", keyText, valueName, aggTag);
 };

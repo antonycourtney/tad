@@ -14,7 +14,7 @@ import {
 import { PivotRequester } from "tadviewer";
 import { AppState } from "tadviewer";
 import { ViewParams, actions } from "tadviewer";
-import { COPY_WITH_HEADERS, initAppState, openErrorText, openTitle, setNumberLocale } from "tadviewer";
+import { COPY_WITH_HEADERS, ExportWhat, initAppState, openErrorText, openTitle, setNumberLocale, viewExportColumns } from "tadviewer";
 import * as reltab from "reltab";
 import log from "loglevel";
 import { ElectronTransportClient } from "./electronClient";
@@ -180,12 +180,14 @@ const init = async () => {
         onExportFile={(
           exportFormat: ExportFormat,
           exportPath: string,
-          parquetExportOptions: ParquetExportOptions
+          parquetExportOptions: ParquetExportOptions,
+          what: ExportWhat
         ) =>
           ipcRenderer.send("export-file", {
             exportFormat,
             exportPath,
             parquetExportOptions,
+            what,
           })
         }
       />
@@ -228,15 +230,15 @@ const init = async () => {
     });
     ipcRenderer.on("request-serialize-filter-query", (event, req) => {
       // console.log("got request-serialize-filter-query: ", req);
-      const { requestId } = req;
+      const { requestId, what } = req;
       const curState = mutableGet(stateRef);
-      const baseQuery = curState.viewState.baseQuery;
-      const viewParams = curState.viewState.viewParams;
-      const filterRowCount = curState.viewState.queryView!.filterRowCount;
-      const queryObj = {
-        query: baseQuery.filter(viewParams.filterExp),
-        filterRowCount,
-      };
+      const viewState = curState.viewState;
+      const queryView = viewState.queryView!;
+      // The filtered rows, or the view as shown: the grid's query, and its columns (#144).
+      const queryObj =
+        what === "view"
+          ? { query: queryView.query, filterRowCount: queryView.rowCount, columns: viewExportColumns(viewState) }
+          : { query: viewState.baseQuery.filter(viewState.viewParams.filterExp), filterRowCount: queryView.filterRowCount };
       const contents = JSON.stringify(queryObj, null, 2);
       ipcRenderer.send("response-serialize-filter-query", {
         requestId,

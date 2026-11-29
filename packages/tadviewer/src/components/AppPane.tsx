@@ -19,6 +19,7 @@ import { SimpleClipboard } from "./SimpleClipboard";
 import { CellClickData } from "./CellClickData";
 import { SelectionChangeData } from "./SelectionChangeData";
 import { listedView } from "../ViewState";
+import type { ExportWhat } from "../viewExport";
 /**
  * top level application pane
  */
@@ -40,7 +41,9 @@ export interface AppPaneBaseProps {
   onExportFile?: (
     exportFormat: ExportFormat,
     exportPath: string,
-    parquetExportOptions: ParquetExportOptions
+    parquetExportOptions: ParquetExportOptions,
+    /** The filtered rows, or the view as shown (#144). */
+    what: ExportWhat
   ) => void;
   onCellClick?: (cell: CellClickData) => void;
   onSelectionChange?: (data: SelectionChangeData) => void;

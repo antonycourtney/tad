@@ -13,5 +13,6 @@ export * from "./PivotRequester";
 export * from "./ViewParams";
 export * from "./openErrors";
 export { setNumberLocale } from "./numberLocale";
+export * from "./viewExport";
 export { COPY_WITH_HEADERS } from "./components/DomDataGrid";
 export { actions };

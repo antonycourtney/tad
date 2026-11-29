@@ -316,13 +316,15 @@ export const getAppState = async (win: BrowserWindow) => {
   });
 }; // async function to retrieve filter query from renderer process:
 
-export const getFilterQuery = async (win: BrowserWindow): Promise<string> => {
+/** The query to export: the filtered rows, or (what "view") the view as shown (#144). */
+export const getFilterQuery = async (win: BrowserWindow, what: "rows" | "view" = "rows"): Promise<string> => {
   return new Promise((resolve, reject) => {
     const requestId = stateRequestId++;
     pendingStateRequests[requestId] = resolve;
     const requestContents = {
       windowId: win.id,
       requestId,
+      what,
     };
     win.webContents.send("request-serialize-filter-query", requestContents);
   });
@@ -401,17 +403,18 @@ ipcMain.on("export-file", async (event: IpcMainEvent, exportFileReq: any) => {
   if (!win) {
     return;
   }
-  const { exportFormat, exportPath, parquetExportOptions } = exportFileReq;
-  const queryStr: string = await getFilterQuery(win);
+  const { exportFormat, exportPath, parquetExportOptions, what } = exportFileReq;
+  const queryStr: string = await getFilterQuery(win, what === "view" ? "view" : "rows");
   const req = reltab.deserializeQueryReq(queryStr);
-  const { query, filterRowCount } = req;
+  const { query, filterRowCount, columns } = req;
   await fileExport.exportFile(
     win,
     exportFormat,
     exportPath,
     filterRowCount,
     query,
-    parquetExportOptions
+    parquetExportOptions,
+    columns
   );
 });
 

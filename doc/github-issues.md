@@ -307,6 +307,7 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
 - #300: the selection's rows are tinted across the grid, so a row can be followed while scrolling sideways. Clicking a cell and Shift-clicking selects several rows.
 - #175: numbers use the system region's separators, such as 4.351,32 for pt-BR. The desktop app takes the region from `app.getSystemLocale()`, which follows the region's formats rather than the UI language. The web app uses the browser's locale.
 - #198: "+ Filter" lists "Any column" first. Its chip keeps rows that contain some text in any text column, ignoring case. It is saved as a CONTAINS on each text column, joined by OR, and reads back as the same chip. The picker no longer lists the Rec column Tad adds.
+- #144: File › Export… offers "Filtered rows" (as before: every column) or "The view as shown". The view as shown is the grid's rows in its order: a pivot's rows as they are open, with the totals row if shown. Its columns are the pivot's columns, the count of rows ("Rows"), then the grid's columns, a column pivot's under names such as "quantity in Country 00". A pivot column is blank on the rows above its level. Values are exported raw, not as formatted.
 - #9: the record count column, Rec, is hidden when a table opens. It's still in the column list, where it can be shown, and the pivot column's counts come from it. A table with its own column named Rec gets no record count column, so the two don't clash.
 
 **Decided:**
@@ -320,6 +321,7 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
 - **#300:** the tint follows the cell selection rather than adding a separate row selection. NULL and coloured cells keep their own backgrounds.
 - **#175:** every number Tad formats follows the locale: cells, counts, the filter bar, histograms and the format editor. That includes counts the mock-up shows with US separators. The UI tests pin `TAD_NUMBER_LOCALE=en-US`.
 - **#198:** a chip of the filter bar rather than a separate search box, which the mock-up doesn't have. It searches the text columns only, without DuckDB's full-text index. Numbers have ranges, and a CAST on every column would make every search scan them all. The columns are fixed when the chip is made, so a saved view searches the same columns.
+- **#144:** the dialog's default stays "Filtered rows", so Export does what it did. A pivot's levels are separate columns rather than one indented label column, so the file can be sorted and filtered elsewhere.
 - **#292:** aggtree's names changed, so code outside Tad that read `_depth` or `_pivot` from aggtree's rows needs `_tad_depth` and `_tad_pivot`. `aggtree.isInternalColumn` tells the two kinds apart.
 
 **Deferred:**
