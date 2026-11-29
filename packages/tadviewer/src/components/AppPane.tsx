@@ -7,7 +7,7 @@ import { ActivityBar } from "./ui/ActivityBar";
 import { DataSourcePanel } from "./ui/DataSourcePanel";
 import { Toast } from "./ui/Toast";
 import { FormulaBar } from "./ui/FormulaBar";
-import { ExportDialog, ExportProgressDialog, LoadingOverlay, OpenTableDialog } from "./ui/Dialogs";
+import { ErrorDialog, ExportDialog, ExportProgressDialog, LoadingOverlay, OpenTableDialog } from "./ui/Dialogs";
 import * as actions from "../actions";
 import { AppState, ExportFormat, ParquetExportOptions } from "../AppState";
 import * as oneref from "oneref";
@@ -51,7 +51,7 @@ export type AppPaneProps = AppPaneBaseProps & oneref.StateRefProps<AppState>;
 const handleViewConfirmDialogReplace = async (stateRef: StateRef<AppState>) => {
   const appState = mutableGet(stateRef);
   actions.setViewConfirmDialogOpen(false, null, stateRef);
-  actions.replaceCurrentView(appState.viewConfirmSourcePath!, stateRef);
+  actions.replaceView(appState.viewConfirmSourcePath!, stateRef);
 };
 
 const handleViewConfirmDialogNewWindow = (
@@ -200,6 +200,7 @@ export const AppPane: React.FunctionComponent<AppPaneProps> = ({
         onNewWindow={() => handleViewConfirmDialogNewWindow(newWindow, stateRef)}
         onCancel={() => handleViewConfirmDialogClose(stateRef)}
       />
+      <ErrorDialog error={appState.openError} onClose={() => actions.setOpenError(null, stateRef)} />
     </div>
   );
   return mainContents;

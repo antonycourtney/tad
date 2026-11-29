@@ -326,12 +326,21 @@ async function columnNames(conn: DuckDBConnection, tableName: string): Promise<s
   return reader.getRowObjectsJS().map((r) => String(r["column_name"]));
 }
 
+/** DuckDB's error for a file that isn't UTF-8 (#265). */
+const isEncodingError = (err: unknown): boolean =>
+  /not utf-8 encoded|invalid unicode/i.test(String((err as any)?.message ?? err));
+
 /**
- * Read a CSV file into a table. If the sample's types don't hold for the
- * whole file, read it again with a full scan. If DuckDB reads it as a single
- * column whose name has delimiters in it (rows with more fields than the
- * header do this), read it again with null_padding.
+ * Read a CSV file into a table. If it isn't UTF-8 (and no encoding was
+ * given), read it as Latin-1, which any bytes are (#265). If the sample's
+ * types don't hold for the whole file, read it again with a full scan. If
+ * DuckDB reads it as a single column whose name has delimiters in it (rows
+ * with more fields than the header do this), read it again with
+ * null_padding.
  */
+const LATIN1 = "encoding='latin-1'";
+const FULL_SCAN = "sample_size=-1";
+
 async function importCsv(
   conn: DuckDBConnection,
   tableName: string,
@@ -342,12 +351,22 @@ async function importCsv(
   const target = quoteIdent(tableName);
   const create = (params: string[]) =>
     `CREATE OR REPLACE TABLE ${target} AS SELECT * FROM ${readerSql("csv", source, isGlob, params)}`;
-  const params = csvParams(opts);
-  try {
-    await trackWork(() => conn.run(create(params)), conn);
-  } catch (err) {
-    log.warn("CSV import failed, retrying with a full scan (sample_size=-1): ", err);
-    await trackWork(() => conn.run(create([...params, "sample_size=-1"])), conn);
+  let params = csvParams(opts);
+  for (;;) {
+    try {
+      await trackWork(() => conn.run(create(params)), conn);
+      break;
+    } catch (err) {
+      if (opts.encoding === undefined && isEncodingError(err) && !params.includes(LATIN1)) {
+        log.warn("CSV import: the file isn't UTF-8; reading it as Latin-1");
+        params = [...params, LATIN1];
+      } else if (!params.includes(FULL_SCAN)) {
+        log.warn("CSV import failed, retrying with a full scan (sample_size=-1): ", err);
+        params = [...params, FULL_SCAN];
+      } else {
+        throw err;
+      }
+    }
   }
   if (opts.nullPadding === undefined && opts.delim === undefined) {
     const cols = await columnNames(conn, tableName);

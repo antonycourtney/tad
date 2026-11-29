@@ -251,7 +251,7 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
   const activate = (t: TreeNode) => {
     setFocusKey(t.key);
     if (isOpenable(t.node)) {
-      actions.openDataSourcePath(t.path, stateRef);
+      actions.openTable(t.path, stateRef);
     } else if (t.node.isContainer) {
       setExpanded(t, !open.has(t.key));
     }

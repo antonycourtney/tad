@@ -14,7 +14,7 @@ import {
 import { PivotRequester } from "tadviewer";
 import { AppState } from "tadviewer";
 import { ViewParams, actions } from "tadviewer";
-import { initAppState } from "tadviewer";
+import { initAppState, openErrorText, openTitle } from "tadviewer";
 import * as reltab from "reltab";
 import log from "loglevel";
 import { ElectronTransportClient } from "./electronClient";
@@ -114,6 +114,22 @@ async function openFromOpenParams(
     }
   }
 }
+/** What's being opened, for an error's title. */
+const openParamsName = (openParams: OpenParams | undefined): string => {
+  switch (openParams?.openType) {
+    case "fspath":
+      return openParams.path;
+    case "tad":
+      return openParams.fileBaseName;
+    case "dspath": {
+      const p = openParams.dsPath.path;
+      return p.length > 0 ? p[p.length - 1] : "the table";
+    }
+    default:
+      return "the file";
+  }
+};
+
 // TODO: figure out how to initialize based on saved views or different file / table names
 const init = async () => {
   const tStart = performance.now();
@@ -177,8 +193,15 @@ const init = async () => {
     log.debug("Time to initial render: ", (tRender - tStart) / 1000, " sec");
     pivotRequester = new PivotRequester(stateRef);
 
+    // A file that doesn't open leaves the window empty: say why, and offer
+    // Retry or Close Window (#265, #305).
     const openParams = (window as any).openParams as OpenParams | undefined;
-    await openFromOpenParams(openParams, stateRef);
+    try {
+      await openFromOpenParams(openParams, stateRef);
+    } catch (err) {
+      console.error("renderMain: couldn't open ", openParams, err);
+      remoteErrorDialog(openTitle(openParamsName(openParams)), openErrorText(err), true);
+    }
 
     ipcRenderer.on("request-serialize-app-state", (event, req) => {
       const { requestId } = req;
@@ -242,7 +265,12 @@ const init = async () => {
     });
     ipcRenderer.on("open-file", (event, req) => {
       const { openParams } = req;
-      openFromOpenParams(openParams, stateRef);
+      openFromOpenParams(openParams, stateRef).catch((err) =>
+        actions.setOpenError(
+          { title: openTitle(openParamsName(openParams)), message: openErrorText(err) },
+          stateRef
+        )
+      );
     });
 
     document.addEventListener("copy", function (e) {});

@@ -13,6 +13,11 @@ import { Activity } from "./components/defs";
 export type ExportFormat = "csv" | "parquet";
 
 /** A message at the bottom of the table, usually with an Undo button. */
+export interface OpenError {
+  title: string;
+  message: string;
+}
+
 export interface ToastState {
   /** Tells one toast from the next (a new one restarts the timer). */
   id: number;
@@ -47,6 +52,8 @@ export interface AppStateProps {
   exportPercent: number;
 
   viewConfirmDialogOpen: boolean;
+  /** Why the last table didn't open, until it's dismissed (#265). */
+  openError: OpenError | null;
   viewConfirmSourcePath: DataSourcePath | null;
 
   appLoadingTimer: Timer;
@@ -67,6 +74,7 @@ const defaultAppStateProps: AppStateProps = {
   exportPathBaseName: "",
   exportPercent: 0,
   viewConfirmDialogOpen: false,
+  openError: null,
   viewConfirmSourcePath: null,
   appLoadingTimer: new Timer(),
   activity: "None",
@@ -89,6 +97,7 @@ export class AppState extends Immutable.Record(defaultAppStateProps) {
   public readonly exportPathBaseName!: string;
   public readonly exportPercent!: number;
   public readonly viewConfirmDialogOpen!: boolean;
+  public readonly openError!: OpenError | null;
   public readonly viewConfirmSourcePath!: DataSourcePath | null;
   public readonly appLoadingTimer!: Timer;
   public readonly activity!: Activity;

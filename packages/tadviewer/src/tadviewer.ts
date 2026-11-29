@@ -11,4 +11,5 @@ export * from "./components/SelectionChangeData";
 export * from "./components/TadViewerPane";
 export * from "./PivotRequester";
 export * from "./ViewParams";
+export * from "./openErrors";
 export { actions };

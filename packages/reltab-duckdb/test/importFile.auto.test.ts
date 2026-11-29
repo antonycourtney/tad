@@ -44,7 +44,9 @@ afterAll(() => {
 });
 
 test("file names that are SQL keywords, or have quotes in them (#260)", async () => {
-  for (const name of ["all.csv", "order.csv", "left.csv", "it's here.csv", 'say "hi".csv']) {
+  // (Windows doesn't allow " in file names.)
+  const names = ["all.csv", "order.csv", "left.csv", "it's here.csv", ...(process.platform === "win32" ? [] : ['say "hi".csv'])];
+  for (const name of names) {
     const p = write(name, "a,b\n1,2\n");
     const table = await reltabDuckDB.importFile(db, p);
     expect(table).toMatch(/^[A-Za-z][A-Za-z0-9_]*$/);
@@ -74,6 +76,13 @@ test("CSV options: NULL strings (#202), header, delimiter, types (#70)", async (
   expect((await rows(`SELECT zip FROM ${table} ORDER BY zip`)).map((r) => r["zip"])).toEqual(["02139", "94110"]);
   const noHeader = await reltabDuckDB.nativeCSVImport(db, write("nohead.csv", "1,2\n3,4\n"), undefined, { header: false });
   expect(await count(noHeader)).toBe(2);
+});
+
+test("a file that isn't UTF-8 is read as Latin-1 (#265)", async () => {
+  const p = path.join(dir, "latin1.csv");
+  fs.writeFileSync(p, Buffer.from("name,city\nJos\xe9,M\xfcnchen\nAnn,Paris\n", "latin1"));
+  const table = await reltabDuckDB.importFile(db, p);
+  expect((await rows(`SELECT * FROM ${table}`)).map((r) => r["city"])).toEqual(["München", "Paris"]);
 });
 
 test("JSON and newline-delimited JSON (#86)", async () => {

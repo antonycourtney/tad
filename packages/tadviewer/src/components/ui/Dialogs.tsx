@@ -277,6 +277,29 @@ export const OpenTableDialog: React.FC<{
   );
 };
 
+/** Why something didn't work (such as opening a table, #265), with OK. */
+export const ErrorDialog: React.FC<{
+  error: { title: string; message: string } | null;
+  onClose: () => void;
+}> = ({ error, onClose }) => {
+  const okRef = React.useRef<HTMLButtonElement>(null);
+  return (
+    <TadDialog
+      open={error !== null}
+      title={error?.title ?? ""}
+      onClose={onClose}
+      initialFocus={okRef}
+      footer={
+        <button ref={okRef} type="button" className="tui-btn tui-primary" onClick={onClose}>
+          OK
+        </button>
+      }
+    >
+      <p className="tui-dialog-text tui-dialog-error">{error?.message}</p>
+    </TadDialog>
+  );
+};
+
 /** Covers the grid while a query takes a while. */
 export const LoadingOverlay: React.FC<{ embedded: boolean }> = ({ embedded }) => (
   <div className="tad-ui tui-loading" role="status" aria-label="Loading">

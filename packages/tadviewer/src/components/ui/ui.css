@@ -1781,6 +1781,13 @@ body.tui-col-resize * {
   overflow-wrap: anywhere;
 }
 
+/* An error's lines (DuckDB's have line breaks in them): */
+.tui-dialog-error {
+  white-space: pre-wrap;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
 .tui-field {
   display: flex;
   flex-direction: column;

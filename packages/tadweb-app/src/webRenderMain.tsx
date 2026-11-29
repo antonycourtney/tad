@@ -81,7 +81,7 @@ const loadSnowflakeTable = async (
     const { viewState } = appState;
 
     if (viewState === null) {
-      actions.openDataSourcePath(dsPath, stateRef);
+      actions.openTable(dsPath, stateRef);
     }
   }
 };

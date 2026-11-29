@@ -2,7 +2,8 @@ import { ViewParams } from "./ViewParams";
 import { ViewState, withViewParams } from "./ViewState";
 import { calcBaseQuery, calcBaseSchema, checkCalcColumns } from "./calcColumns";
 import { friendlyError } from "./formulaErrors";
-import { AppState, ExportFormat, ToastState } from "./AppState";
+import { AppState, ExportFormat, OpenError, ToastState } from "./AppState";
+import { openErrorText, openTitle } from "./openErrors";
 import * as reltab from "reltab";
 import { Activity } from "./components/defs";
 import { Path, PathTree } from "aggtree";
@@ -213,6 +214,45 @@ export const replaceCurrentView = async (
         : `${broken.length} calculated columns don’t work: ${names}. Their ƒx in the column list says why.`,
       stateRef
     );
+  }
+};
+
+/** Show why a table didn't open (#265), or with null, stop showing it. */
+export const setOpenError = (openError: OpenError | null, stateRef: StateRef<AppState>): void => {
+  update(stateRef, (s) => s.set("openError", openError) as AppState);
+};
+
+const reportOpenError = (path: DataSourcePath, err: unknown, stateRef: StateRef<AppState>): void => {
+  console.error("Couldn't open ", path, err);
+  const id = path.path.length > 0 ? path.path[path.path.length - 1] : path.sourceId.resourceId;
+  setOpenError({ title: openTitle(String(id)), message: openErrorText(err) }, stateRef);
+};
+
+/**
+ * Open a table, as openDataSourcePath does, but if it doesn't open, say why
+ * in the window (#265).
+ */
+export const openTable = async (
+  path: DataSourcePath,
+  stateRef: StateRef<AppState>,
+  viewParams?: ViewParams
+): Promise<void> => {
+  try {
+    await openDataSourcePath(path, stateRef, viewParams);
+  } catch (err) {
+    reportOpenError(path, err, stateRef);
+  }
+};
+
+/** Replace the view with a table's, after the unsaved-changes question. */
+export const replaceView = async (path: DataSourcePath, stateRef: StateRef<AppState>): Promise<void> => {
+  try {
+    await startAppLoadingTimer(stateRef);
+    await replaceCurrentView(path, stateRef);
+  } catch (err) {
+    reportOpenError(path, err, stateRef);
+  } finally {
+    stopAppLoadingTimer(stateRef);
   }
 };
 

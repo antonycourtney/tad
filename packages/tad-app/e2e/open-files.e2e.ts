@@ -1,12 +1,12 @@
 /*
  * Opening files Tad used to trip over: names that are SQL keywords (#260),
- * SQLite databases (#277), dataset folders (#261), and columns named like
- * Tad's own (#292).
+ * SQLite databases (#277), dataset folders (#261), columns named like Tad's
+ * own (#292), files that aren't UTF-8, and files that don't open (#265).
  */
 import * as fs from "fs";
 import * as path from "path";
 import { DuckDBInstance } from "@duckdb/node-api";
-import { Page } from "@playwright/test";
+import { ElectronApplication, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 const sqlString = (s: string) => "'" + s.replace(/'/g, "''") + "'";
@@ -22,6 +22,9 @@ async function runDuckDB(sql: string): Promise<void> {
 }
 
 const panel = (page: Page) => page.getByRole("complementary", { name: "Data sources" });
+
+/** Error dialogs Tad has shown from the main process (recorded, with TAD_TEST_HOOKS=1). */
+const errorDialogs = (app: ElectronApplication) => app.evaluate(() => (global as any).__tadErrorDialogs ?? []);
 
 test("a file named all.csv, with an apostrophe in its folder", async ({ openInTad }, testInfo) => {
   const dir = testInfo.outputPath("it's here");
@@ -87,4 +90,39 @@ test("a table's own Rec column is shown, and pivots (#9)", async ({ openInTad },
   await controls.setPivot(["kind"]);
   await grid.expectRowCount(2);
   await grid.expectCellText(await grid.columnIndex("Rec"), 0, "12"); // a's sum
+});
+
+test("a CSV that isn't UTF-8 opens as Latin-1 (#265)", async ({ openInTad }, testInfo) => {
+  const file = testInfo.outputPath("latin1.csv");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, Buffer.from("name,city\nJos\xe9,M\xfcnchen\nAnn,Paris\n", "latin1"));
+  const { grid } = await openInTad(file);
+  await grid.expectCellText(1, 0, "München");
+});
+
+test("a table that doesn't open from the panel says why, in the window (#265)", async ({ openInTad }, testInfo) => {
+  const dir = testInfo.outputPath("mixed");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "good.csv"), "a\n1\n");
+  fs.writeFileSync(path.join(dir, "broken.parquet"), "not parquet at all");
+  const { page, grid } = await openInTad(dir, { waitForData: false });
+  await panel(page).getByRole("treeitem", { name: /good/ }).click();
+  await grid.waitForData();
+  await panel(page).getByRole("treeitem", { name: /broken/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Couldn't open broken.parquet" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toContainText("Parser options");
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(dialog).toHaveCount(0);
+  await grid.expectCellText(0, 0, "1"); // the view is still good.csv's
+});
+
+test("a file that doesn't open at startup offers Retry or Close Window (#265)", async ({ openInTad }, testInfo) => {
+  const file = testInfo.outputPath("broken.parquet");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, "not parquet at all");
+  const { app } = await openInTad(file, { waitForData: false });
+  await expect
+    .poll(() => errorDialogs(app))
+    .toEqual([expect.objectContaining({ title: "Couldn't open broken.parquet", fatal: true })]);
 });
