@@ -318,6 +318,7 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
   - #282: the Mac icon is redrawn on Apple's grid: the artwork in an 824-pixel rounded square, centred on the 1024-pixel canvas, with a soft shadow.
   - #118: PNG icons from 16 to 512 pixels (`buildRes/icons`), for Linux packages and packagers, in the same new shape.
   - Windows keeps its full-bleed icon (`buildRes/winIcon.png`, the old artwork).
+  - #226: Flatpak files for a Flathub submission, in `packaging/flatpak`: a manifest that repackages the release's Linux tarball on the Electron base app, the launcher, a desktop entry and AppStream data, with the steps for each release and for submitting. **For you:** the submission, and the verification file on tadviewer.com. They weren't built here (that needs Linux).
 - #9: the record count column, Rec, is hidden when a table opens. It's still in the column list, where it can be shown, and the pivot column's counts come from it. A table with its own column named Rec gets no record count column, so the two don't clash.
 
 **Decided:**

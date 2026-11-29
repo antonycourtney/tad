@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.tadviewer.Tad</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Tad</name>
+  <summary>View CSV, Parquet and other tabular data</summary>
+  <developer id="com.tadviewer">
+    <name>Antony Courtney</name>
+  </developer>
+  <description>
+    <p>
+      Tad is a fast viewer for tabular data. It opens CSV, TSV, Parquet, JSON
+      and Excel files, SQLite and DuckDB databases, and folders of Parquet
+      files, using DuckDB, and shows millions of rows at once.
+    </p>
+    <ul>
+      <li>Sort, filter and pivot the rows, and pivot columns too</li>
+      <li>Format numbers and colour cells by their values</li>
+      <li>Add columns calculated from others</li>
+      <li>Export the filtered rows, or the view as shown, to CSV or Parquet</li>
+      <li>Save a view to open again later</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">com.tadviewer.Tad.desktop</launchable>
+  <url type="homepage">https://www.tadviewer.com</url>
+  <url type="bugtracker">https://github.com/antonycourtney/tad/issues</url>
+  <url type="vcs-browser">https://github.com/antonycourtney/tad</url>
+  <screenshots>
+    <screenshot type="default">
+      <!-- Replace with a screenshot of the release's UI. -->
+      <image>https://www.tadviewer.com/images/tad-site-screenshot.png</image>
+      <caption>A pivoted table</caption>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>tad</binary>
+  </provides>
+  <releases>
+    <release version="VERSION" date="DATE"/>
+  </releases>
+</component>

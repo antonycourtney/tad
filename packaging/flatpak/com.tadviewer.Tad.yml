@@ -1,0 +1,51 @@
+# Flatpak manifest for Tad (#226), for submission to Flathub.
+#
+# It repackages the release's Linux build (the .tar.bz2) on the Electron
+# base app. Before submitting, set the release's version, URL and sha256
+# below and in com.tadviewer.Tad.metainfo.xml; see README.md.
+app-id: com.tadviewer.Tad
+runtime: org.freedesktop.Platform
+runtime-version: "24.08"
+sdk: org.freedesktop.Sdk
+base: org.electronjs.Electron2.BaseApp
+base-version: "24.08"
+command: tad
+separate-locales: false
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=x11
+  - --device=dri
+  # Tad opens files and folders (CSV, Parquet, Spark-style dataset folders)
+  # by path, wherever they are:
+  - --filesystem=home
+  - --filesystem=/media
+  - --filesystem=/run/media
+  - --filesystem=/mnt
+modules:
+  - name: tad
+    buildsystem: simple
+    build-commands:
+      - cp -a tad /app/tad
+      - install -Dm755 tad.sh /app/bin/tad
+      - install -Dm644 com.tadviewer.Tad.desktop /app/share/applications/com.tadviewer.Tad.desktop
+      - install -Dm644 com.tadviewer.Tad.metainfo.xml /app/share/metainfo/com.tadviewer.Tad.metainfo.xml
+      - for s in 16 24 32 48 64 128 256 512; do install -Dm644 icons/${s}x${s}.png /app/share/icons/hicolor/${s}x${s}/apps/com.tadviewer.Tad.png; done
+    sources:
+      - type: archive
+        # The release's Linux build (electron-builder's tar.bz2):
+        url: https://github.com/antonycourtney/tad/releases/download/vVERSION/tad-VERSION.tar.bz2
+        sha256: SHA256
+        dest: tad
+        only-arches:
+          - x86_64
+      - type: file
+        path: tad.sh
+      - type: file
+        path: com.tadviewer.Tad.desktop
+      - type: file
+        path: com.tadviewer.Tad.metainfo.xml
+      # (In Flathub's repository, a copy of packages/tad-app/buildRes/icons.)
+      - type: dir
+        path: ../../packages/tad-app/buildRes/icons
+        dest: icons

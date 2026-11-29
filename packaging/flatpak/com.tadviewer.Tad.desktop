@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Tad
+Comment=View CSV, Parquet and other tabular data
+Exec=tad %F
+Icon=com.tadviewer.Tad
+Terminal=false
+Type=Application
+Categories=Development;Office;
+Keywords=csv;parquet;tsv;sqlite;duckdb;pivot;table;data;
+MimeType=text/csv;text/tab-separated-values;application/vnd.apache.parquet;application/x-sqlite3;
+StartupWMClass=Tad
