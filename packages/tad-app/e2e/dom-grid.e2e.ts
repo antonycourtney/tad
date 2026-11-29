@@ -177,6 +177,21 @@ test.describe("fonts and column widths", () => {
     await expect.poll(() => dom.rowCount()).toBeGreaterThan(26);
     await expect.poll(() => dom.clippedText()).toEqual([]);
   });
+
+  test("a column measured on single rows widens for a pivot's totals", async ({ openInTad }) => {
+    // Each amount is 999,999; their sums, 4,999,995,000, are twice as long:
+    const file = test.info().outputPath("totals-width.csv");
+    const rows = Array.from({ length: 10_000 }, (_, i) => `${i % 2 ? "B" : "A"},999999`);
+    fs.writeFileSync(file, ["grp,amount", ...rows].join("\n") + "\n");
+    const { grid, page, controls } = await openInTad(file);
+    const dom = grid as DomGrid;
+    const amount = await dom.columnIndex("amount");
+    await dom.expectCellText(amount, 0, "999,999");
+    await page.waitForTimeout(300); // (widths are measured again once fonts load)
+    await controls.setPivot(["grp"]);
+    await dom.expectCellText(amount, 0, "4,999,995,000");
+    await expect.poll(() => dom.clippedText()).toEqual([]);
+  });
 });
 
 test.describe("drag-selecting past an edge scrolls", () => {

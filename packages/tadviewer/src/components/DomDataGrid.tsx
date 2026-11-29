@@ -151,6 +151,12 @@ interface WidthEstimate {
    * measured again when more rows are loaded.
    */
   hasValues: boolean;
+  /**
+   * Whether the rows measured included a pivot's totals. A column measured
+   * on single rows only is measured again when totals appear, as they're
+   * usually wider (a sum of millions of rows).
+   */
+  hasTotals: boolean;
 }
 
 function estimateColWidth(
@@ -167,6 +173,7 @@ function estimateColWidth(
 ): WidthEstimate {
   let width = 0;
   let hasValues = false;
+  let hasTotals = false;
   const offset = dataView.getOffset();
   const end = offset + Math.min(dataView.getItemCount(), MAX_ROWS_MEASURED);
   for (let i = offset; i < end; i++) {
@@ -189,6 +196,9 @@ function estimateColWidth(
       if (val != null) {
         hasValues = true;
       }
+      if (item._tad_isLeaf === false) {
+        hasTotals = true;
+      }
       const [html] = cellContent(meta, val, true);
       // (bold allows for aggregate rows)
       width = Math.max(width, measureText(htmlText(html), "600 " + fonts.cell));
@@ -209,8 +219,21 @@ function estimateColWidth(
       clamp(Math.max(width + CELL_PADDING + 2, headerWidth), 60, MAX_EST_WIDTH)
     ),
     hasValues,
+    hasTotals,
   };
 }
+
+/** Whether the rows a width is measured on include a pivot's totals. */
+const showsTotals = (dataView: PagedDataView): boolean => {
+  const offset = dataView.getOffset();
+  const end = offset + Math.min(dataView.getItemCount(), MAX_ROWS_MEASURED);
+  for (let i = offset; i < end; i++) {
+    if (dataView.getItem(i)?._tad_isLeaf === false) {
+      return true;
+    }
+  }
+  return false;
+};
 
 const rawText = (val: any): string => {
   if (val == null) {
@@ -658,6 +681,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
       estFonts.current = fonts;
     }
     const hasData = dataView != null && dataView.getItemCount() > 0;
+    const totalsShown = hasData && showsTotals(dataView!);
     return columns.map((meta) => {
       const userWidth = userWidths[meta.cid];
       if (userWidth != null) {
@@ -669,9 +693,10 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
         return cached?.width ?? DEFAULT_COL_WIDTH;
       }
       // Widths are kept once measured, so they don't change as you scroll;
-      // but the pivot column is measured for each view, and a column that
-      // was blank is measured again when there are more rows:
-      if (cached != null && cached.hasValues && !isPivot) {
+      // but the pivot column is measured for each view, a column that was
+      // blank is measured again when there are more rows, and one measured
+      // on single rows is measured again when a pivot's totals appear:
+      if (cached != null && cached.hasValues && !isPivot && (cached.hasTotals || !totalsShown)) {
         return cached.width;
       }
       const est = isPivot
