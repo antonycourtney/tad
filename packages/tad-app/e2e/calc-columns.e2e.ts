@@ -172,6 +172,73 @@ test("histograms of calculated columns, one using another", async ({ openInTad }
   }
 });
 
+test("deleting a calculated column that's filtered, coloured, selected and in the histograms", async ({
+  openInTad,
+}) => {
+  const file = writeTad("calc-delete.tad", {
+    displayColumns: ["order_id", "revenue", "rev2", "rev3"],
+    calcColumns: [
+      { id: "rev2", sql: "revenue * 2", type: "DOUBLE" },
+      { id: "rev3", sql: "revenue * 3", type: "DOUBLE" },
+    ],
+    columnColors: { rev2: { palette: "blues" } },
+    showColumnHistograms: true,
+  });
+  const { page, grid, controls } = await openInTad(file);
+  const nc = controls as NewUIControls;
+  // (Deleting rev2 crashed the window: the filter bar drew its chip after its
+  // column had gone. Undoing it did too: the histograms came back before the
+  // rows.)
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  const all = await countOrders("true");
+  const filtered = await countOrders("revenue * 2 > 1000");
+  await expect(page.locator(`.tad-grid-histogram-cell[data-col-id="rev2"] svg`).first()).toBeVisible({ timeout: 30_000 });
+  await nc.setFilter("all", [{ column: "rev2", op: "GT", value: 1000 }]);
+  await grid.expectRowCount(filtered);
+  // A chip for rev3, added but not yet a condition:
+  const filterBar = page.getByRole("toolbar", { name: "Filter" });
+  const chip = (c: string) => filterBar.locator(`.tui-chip[data-column="${c}"]`);
+  await filterBar.locator(".tui-addbtn").click();
+  await page.locator(`.tui-narrow .tui-mi[data-column="rev3"]`).click();
+  await page.locator(".tui-pop:not(.tui-narrow)").getByRole("button", { name: "Close" }).click();
+  await expect(chip("rev3")).toHaveCount(1);
+  // rev2 selected, with its card open:
+  await nc.openViewSettings();
+  const sidebar = page.getByRole("complementary", { name: "View settings" });
+  await sidebar.locator('.tui-mrow[data-column="rev2"] .tui-mname').click();
+  await expect(sidebar).toContainText("1 selected");
+
+  const deleteColumn = async (c: string) => {
+    await header(page, c).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Delete column" }).click();
+    await expect(header(page, c)).toHaveCount(0);
+  };
+  // rev3, whose chip isn't in the view's filter; then rev2, whose is:
+  await deleteColumn("rev3");
+  await expect(chip("rev3")).toHaveCount(0);
+  await expect(chip("rev2")).toHaveCount(1);
+  await grid.expectRowCount(filtered);
+  await deleteColumn("rev2");
+  await expect(chip("rev2")).toHaveCount(0);
+  await grid.expectRowCount(all);
+  await expect(sidebar).not.toContainText("selected");
+  await expect(header(page, "revenue")).toHaveCount(1);
+
+  // ⌘Z twice: rev2 back with its filter, then rev3. (Focus the grid in its
+  // rows: a click higher up is in the histograms, and would brush a filter.)
+  await page.locator(".tad-grid").click({ position: { x: 5, y: 300 } });
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(header(page, "rev2")).toHaveCount(1);
+  await expect(chip("rev2")).toHaveCount(1);
+  await grid.expectRowCount(filtered);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(header(page, "rev3")).toHaveCount(1);
+  await expect(page.locator(`.tad-grid-histogram-cell[data-col-id="rev3"] svg`).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("a filter on a calculated column, and its export", async ({ openInTad }, testInfo) => {
   const file = writeTad("calc-filter.tad", {
     displayColumns: [...COLUMNS, "rev2"],

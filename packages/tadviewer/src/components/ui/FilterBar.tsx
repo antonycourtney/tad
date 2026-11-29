@@ -74,8 +74,16 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   const filterExp = viewParams.filterExp;
   const feKey = JSON.stringify(filterExp);
 
-  const [bar, setBarState] = useState<BarState>(() => load(filterExp, schema));
-  const latest = useRef(bar);
+  const [barState, setBarState] = useState<BarState>(() => load(filterExp, schema));
+  // The chips whose columns the view has. (Deleting a calculated column takes
+  // its column away before the effects below drop its chip: it's not shown,
+  // or used in the other chips' queries, meanwhile.)
+  const withColumns = (b: BarState): BarState => {
+    const chips = b.chips.filter(({ chip }) => chip.column === null || schema.columns.includes(chip.column));
+    return chips.length === b.chips.length ? b : { ...b, chips };
+  };
+  const bar = withColumns(barState);
+  const latest = useRef(barState);
   // The filter the view has, as far as the bar knows (JSON):
   const applied = useRef(feKey);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -124,6 +132,19 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       setOpenId(null);
     }
   }, [feKey]);
+
+  // A column the view no longer has (a calculated column, deleted): its chip
+  // goes too, even if it isn't in the view's filter yet.
+  useEffect(() => {
+    const next = withColumns(latest.current);
+    if (next !== latest.current) {
+      latest.current = next;
+      setBarState(next);
+      if (openId !== null && !next.chips.some((c) => c.id === openId)) {
+        setOpenId(null);
+      }
+    }
+  }, [schema]);
 
   useEffect(() => cancelPending, []);
 

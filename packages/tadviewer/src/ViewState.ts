@@ -6,7 +6,7 @@ import { Timer } from "./Timer";
 import * as reltab from "reltab";
 import { DataSourcePath } from "reltab";
 import { emptyHistory, UndoHistory } from "./undo";
-import { ColumnSelection, noSelection } from "./columnSelection";
+import { ColumnSelection, noSelection, pruneSelection } from "./columnSelection";
 import { calcBaseQuery, calcBaseSchema, FX_ID, orderCalcs } from "./calcColumns";
 import { addCalcColumn, deleteColumns, setCalcSql } from "./columnEdits";
 import { FormatOptions } from "./FormatOptions";
@@ -160,12 +160,15 @@ export const withViewParams = (
   if (vs.tableQuery == null || vs.tableSchema == null) {
     return vs.set("viewParams", vp).set("calcErrors", errors) as ViewState;
   }
+  const baseSchema = calcBaseSchema(vs.tableSchema, vp.calcColumns, errors);
   return withFxPreview(
     vs
       .set("viewParams", vp)
       .set("calcErrors", errors)
       .set("baseQuery", calcBaseQuery(vs.tableQuery, vp.calcColumns, errors))
-      .set("baseSchema", calcBaseSchema(vs.tableSchema, vp.calcColumns, errors)) as ViewState
+      .set("baseSchema", baseSchema)
+      // (A deleted column isn't selected any more.)
+      .set("colSel", pruneSelection(vs.colSel, baseSchema.columns)) as ViewState
   );
 };
 

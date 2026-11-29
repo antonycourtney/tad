@@ -541,3 +541,11 @@ These items change what the UI offers, and the mock-up doesn't cover them, so th
 - **Cause:** reltab put an extend in the same select list as the column it used, relying on DuckDB's lateral aliases. The histogram query then projected that list down to its bin columns, dropping `gross - budget AS profit` while `bin` still referred to it. A calculated column that uses another (rev4 = rev2 * 2) broke the same way when projected without rev2.
 - **Fix:** an extend that uses a column worked out in the select list beneath it (or might, as SQL's references aren't known) now selects from it as a subquery (`canExtendInPlace` in reltab's toSql.ts).
 - Tests: `reltab-duckdb/test/calcHisto.auto.test.ts`, and "histograms of calculated columns" in calc-columns.e2e.ts.
+
+### Bug fix: deleting a calculated column crashed the window (2026-11-28)
+
+- **Reported:** Delete column on profit gave a white window, with errors about profit on the console. Deleting only ever changes the view (the calculated columns, and the settings that name the column); the table isn't touched.
+- **Cause:** profit had a filter. The filter bar keeps its own copy of the chips and reloads it from the view's filter in an effect, after the next render. That render drew profit's chip and looked up its type in a schema that no longer had it, so React unmounted everything. A chip added but not applied yet did the same, since the delete never changed the view's filter.
+- **Also:** undoing the delete crashed the window too. The histograms and the rows come back from separate requests, and the histograms (with the column) arrived first; the histogram row looked the column up in the rows' schema.
+- **Fixes:** the filter bar shows, and builds its queries from, only the chips whose columns the view has, and drops the others when the schema changes. The grid's histogram row and the column pivot's value headers skip a column the rows' schema doesn't have yet. The selection is pruned when the calculated columns change, so a deleted column isn't left "1 selected".
+- Test: "deleting a calculated column that's filtered, coloured, selected and in the histograms" in calc-columns.e2e.ts. It checks for no page or console errors, through the delete and its undo.

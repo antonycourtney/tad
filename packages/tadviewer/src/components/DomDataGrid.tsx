@@ -1787,7 +1787,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
               }
             >
               <span className="tad-grid-type-icon">
-                <TypeIcon kind={schema.columnType(v).kind} />
+                {schema.columnIndex(v) != null ? <TypeIcon kind={schema.columnType(v).kind} /> : null}
               </span>
               <span className="tad-grid-header-title">{c.label}</span>
               {c.agg ? <span className="tad-grid-header-agg">· {c.agg}</span> : null}
@@ -1847,7 +1847,9 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
                 data-col-id={meta.cid}
                 style={{ width: ci.size }}
               >
-                {histo && schema ? (
+                {/* (The histograms can come back before the rows they go with,
+                    as when an undo brings a column back.) */}
+                {histo && schema && schema.columnIndex(meta.cid) != null ? (
                   <NumericColumnHistogram
                     histData={histo}
                     colType={schema.columnType(meta.cid)}
