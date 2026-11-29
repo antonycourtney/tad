@@ -22,7 +22,6 @@
     "watch-prod": "webpack --env prod --mode production --watch",
     "pack": "electron-builder --dir",
     "dist": "electron-builder --publish=never",
-    "dist-arm64": "electron-builder --arm64 --publish=never",
     "prepublishOnly": "npm run build",
     "publish": "electron-builder",
     "electron-builder-postinstall": "electron-builder install-app-deps",
@@ -168,8 +167,20 @@
       "entitlements": "res/entitlements.mac.plist",
       "entitlementsInherit": "res/entitlements.mac.plist",
       "target": [
-        "zip",
-        "dmg"
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
       ]
     },
     "nodeGypRebuild": false,

@@ -52,7 +52,7 @@ Items marked **For you** need the maintainer: credentials, machines, or a decisi
 ### 4. Release mechanics
 
 - [ ] **Versions.** All 13 packages and `lerna.json` still say 0.14.0.
-- [ ] **Both Mac builds.** CI runs `npm run dist` once on `macOS-latest`, which builds one architecture. The website offers two. Build both (`dist` and `dist-arm64`), and check that `latest-mac.yml` lists both, so each Mac updates to its own build.
+- [x] **Both Mac builds.** (Done: see Progress.) CI runs `npm run dist` once on `macOS-latest`, which builds one architecture. The website offers two. Build both (`dist` and `dist-arm64`), and check that `latest-mac.yml` lists both, so each Mac updates to its own build.
 - [ ] **The update from 0.14.0.** On an Intel Mac and an Apple silicon Mac with 0.14.0 installed, check that Check for Updates finds 1.0 and installs the right build.
 - [ ] **Signing and notarization.** The Apple certificate and the notarization login were last used in June 2024. Run a signed, notarized build early, so that an expired certificate isn't found on release day. **For you.**
 - [ ] **Release notes.** `doc/ui-todo.md` has a draft covering the filter changes. The notes also need what users will notice or trip over:
@@ -156,3 +156,12 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
 - **Say so:** the Quick Start has a new section, "Your data, and updates". It says what Tad goes online for: DuckDB extensions the first time a file needs one, and the daily check. The website gets the same line with its copy (§4).
 - **Tests** (`e2e/update-check.e2e.ts`): the version and once-a-day logic, plus the window against a feed the test serves (`TAD_UPDATE_FEED`, only with `TAD_TEST_HOOKS`). A newer version shows the notice once, the next launch that day doesn't check, and the same version, a failing feed, an unreachable feed and `TAD_NO_UPDATE_CHECK` show nothing.
 - **Not tested here:** "Install…" itself. electron-updater only runs in a packaged build, so it's part of the check from 0.14.0 in §4 and the rc.1 week.
+
+### App §4, both Mac builds and signing (2026-11-29)
+
+- **Both Macs in one run.** The `mac` targets in `package.json` list x64 and arm64, so `npm run dist` on macOS builds Intel and Apple silicon together. Two separate runs would each write a `latest-mac.yml`, and the second would replace the first. Now there's one, listing both Macs' zips and dmgs. `dist-arm64` is gone.
+- **DuckDB's native code.** npm installs it only for the machine it runs on. `tools/addDuckDBBindings.js darwin-x64 darwin-arm64` adds the other Mac's package, as a CI step before `npm run dist`. `tools/afterPack.js` removes the other architecture's package from each app (63 MB), and fails the build if an app lacks its own.
+- **Checked locally** with an unsigned build (`CSC_IDENTITY_AUTO_DISCOVERY=false`, which `tools/notarize.js` now skips). The Intel app (under Rosetta) and the Apple silicon app each opened a CSV. Each is the same size as today's.
+- **CI's artifacts** now keep `latest-mac.yml` and the blockmaps, so a release can be made from them.
+- **Signing and notarization work today.** CI signs and notarizes every macOS build: build 474's app passes `spctl` as "Notarized Developer ID", and `stapler validate` passes. The signing certificate expires on **20 February 2027**, so renewing it is the item **for you**. `tools/notarize.js` now logs when it notarizes, and imports `@electron/notarize` (an ES module) so that it also runs on Node 21.
+- **Still to check on CI:** the first run with both Macs (time, notarizing twice), and both apps from its artifacts.

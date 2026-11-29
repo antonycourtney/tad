@@ -54,7 +54,7 @@ Homebrew maintains its own cask (`brew install --cask tad`), so macOS is covered
    - electron-builder also has a `flatpak` target, for building one locally.
 3. **openSUSE's rpm dependency** ([#259](https://github.com/antonycourtney/tad/issues/259)). The rpm requires `libuuid`, which openSUSE calls `libuuid1`. electron-builder's `rpm.depends` can replace the default list.
 4. **A portable Windows build** ([#76](https://github.com/antonycourtney/tad/issues/76), +7; duplicate [#301](https://github.com/antonycourtney/tad/issues/301), +3), for users without admin rights. electron-builder has a `portable` target; a zip would also do.
-5. **ARM builds** ([#303](https://github.com/antonycourtney/tad/issues/303)): an arm64 .deb and Windows on ARM. The Mac already has arm64 builds (`npm run dist-arm64`).
+5. **ARM builds** ([#303](https://github.com/antonycourtney/tad/issues/303)): an arm64 .deb and Windows on ARM. The Mac already has arm64 builds (`npm run dist` on macOS builds both Macs).
 6. **About and Check for Updates on Windows and Linux** ([#72](https://github.com/antonycourtney/tad/issues/72), [#258](https://github.com/antonycourtney/tad/issues/258)), in the Help menu. Pull request [#138](https://github.com/antonycourtney/tad/issues/138) did this in 2019, but for a file that no longer exists.
 7. **Icons.**
    - The Mac icon's rounded square fills its whole 1024-pixel canvas. Since macOS 11, icons sit inside a margin on Apple's grid, so Tad's looks bigger than its neighbours in the Dock ([#282](https://github.com/antonycourtney/tad/issues/282)). Redraw it on the grid.

@@ -1,12 +1,36 @@
 /**
- * electron-builder afterPack hook.
+ * electron-builder afterPack hook (before signing).
  *
- * Previously used to bundle OpenSSL dylibs alongside the duckdb native
- * addon; no longer needed since @duckdb/node-api ships self-contained
- * prebuilt binaries. Kept as a hook point for future packaging steps.
+ * DuckDB's native code comes in a package per platform and architecture
+ * (@duckdb/node-bindings-darwin-arm64 and so on), each 60-70 MB. One run can
+ * package Tad for more than one architecture (both Macs:
+ * tools/addDuckDBBindings.js adds the other's package), so each app keeps
+ * only its own, and the build fails if that one is missing.
  */
+const fs = require("fs");
+const path = require("path");
+
+// electron-builder's Arch enum (builder-util):
+const ARCH_NAMES = { 0: "ia32", 1: "x64", 2: "armv7l", 3: "arm64", 4: "universal" };
+
 async function afterPack(context) {
-  console.log("afterPack hook called:", context.packager.platform.name);
+  const platform = context.electronPlatformName;
+  const arch = ARCH_NAMES[context.arch] ?? String(context.arch);
+  const resources =
+    platform === "darwin"
+      ? path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`, "Contents", "Resources")
+      : path.join(context.appOutDir, "resources");
+  const dir = path.join(resources, "app.asar.unpacked", "node_modules", "@duckdb");
+  const own = `node-bindings-${platform}-${arch}`;
+  if (!fs.existsSync(path.join(dir, own))) {
+    throw new Error(`afterPack: the ${platform} ${arch} build has no @duckdb/${own} (see tools/addDuckDBBindings.js)`);
+  }
+  for (const name of fs.readdirSync(dir)) {
+    if (name.startsWith("node-bindings-") && name !== own && name !== own + "-musl") {
+      fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+      console.log(`afterPack: the ${platform} ${arch} build leaves out @duckdb/${name}`);
+    }
+  }
 }
 
 exports.default = afterPack;

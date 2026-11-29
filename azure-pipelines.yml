@@ -135,6 +135,10 @@ jobs:
         displayName: "Build all packages"
       - script: npm test
         displayName: "Unit tests"
+      # Both Macs (package.json's mac targets): npm installed DuckDB's native
+      # package for this agent's architecture only.
+      - script: node tools/addDuckDBBindings.js darwin-x64 darwin-arm64
+        displayName: "Add DuckDB's native packages for both Macs"
       - script: "( cd packages/tad-app && npm run dist )"
         displayName: "Build packaged tad-app with electron-builder"
         env:
@@ -144,13 +148,16 @@ jobs:
             CSC_LINK: $(devCertificate.secureFilePath),
             CSC_KEY_PASSWORD: $(APPLEIDPASS),
           }
+      # Each Mac's zip and dmg, with what a release needs for updates
+      # (latest-mac.yml lists both Macs' files; the blockmaps):
       - task: CopyFiles@2
         inputs:
-          contents: "packages/tad-app/release/Tad*.zip"
-          targetFolder: $(Build.ArtifactStagingDirectory)
-      - task: CopyFiles@2
-        inputs:
-          contents: "packages/tad-app/release/Tad*.dmg"
+          sourceFolder: "packages/tad-app/release"
+          contents: |
+            Tad*.zip
+            Tad*.dmg
+            *.blockmap
+            latest-mac.yml
           targetFolder: $(Build.ArtifactStagingDirectory)
       - task: PublishBuildArtifacts@1
         inputs:
