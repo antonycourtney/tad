@@ -302,6 +302,7 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
 - #286: a single file is read with `hive_partitioning=false`, so a folder named `date=2024-01-01` above it doesn't retype its `date` column. Folders and globs still get the partition columns.
 - #268: pivot labels use the pivoted column's format. A real number's key is formatted as its cells are, so 0.30000000000000004 reads as they do. A date's key follows the column's date format.
 - #297: Median, P75, P95 and P99 aggregations, for number columns. DuckDB uses `quantile_cont`; the other dialects use their own percentile functions.
+- #232: Edit › Copy with Headers (⇧⌘C / Shift+Ctrl+C) copies the grid's selection with its columns' titles as the first line.
 - #9: the record count column, Rec, is hidden when a table opens. It's still in the column list, where it can be shown, and the pivot column's counts come from it. A table with its own column named Rec gets no record count column, so the two don't clash.
 
 **Decided:**

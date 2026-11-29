@@ -12,4 +12,5 @@ export * from "./components/TadViewerPane";
 export * from "./PivotRequester";
 export * from "./ViewParams";
 export * from "./openErrors";
+export { COPY_WITH_HEADERS } from "./components/DomDataGrid";
 export { actions };

@@ -38,6 +38,8 @@ test.describe("keyboard and selection", () => {
     await page.keyboard.press("Shift+ArrowDown");
     await page.keyboard.press("Shift+ArrowRight");
     expect(await dom.copySelection()).toBe("East\tCountry 00\nWest\tCountry 00");
+    // With the columns' titles (#232):
+    expect(await dom.copySelectionWithHeaders()).toBe("region\tcountry\nEast\tCountry 00\nWest\tCountry 00");
   });
 
   test("Cmd/Ctrl+Down jumps to the last row", async ({ openInTad }) => {

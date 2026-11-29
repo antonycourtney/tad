@@ -127,6 +127,8 @@ export const createMenu = () => {
     { type: "separator" },
     { label: "Cut", accelerator: "CmdOrCtrl+X", role: "cut" },
     { label: "Copy", accelerator: "CmdOrCtrl+C", role: "copy" },
+    // The grid's selection with its columns' titles (#232):
+    { label: "Copy with Headers", accelerator: "Shift+CmdOrCtrl+C", click: sendToWindow("edit-copy-with-headers") },
     { label: "Paste", accelerator: "CmdOrCtrl+V", role: "paste" },
   ];
   const viewSubmenu: MenuItemConstructorOptions[] = [

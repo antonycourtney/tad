@@ -283,6 +283,9 @@ const TypeIcon = ({ kind }: { kind: string }) => {
   }
 };
 
+/** The window event that copies the grid's selection with its columns' titles (#232). */
+export const COPY_WITH_HEADERS = "tad-copy-with-headers";
+
 /** A pivot row's label: its key, in its column's format when there's `pivotLabel` (#268). */
 type PivotText = (item: DataRow) => string;
 const rawPivotText: PivotText = (item) =>
@@ -1027,12 +1030,16 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selRange?.r0, selRange?.r1, selRange?.c0, selRange?.c1]);
 
-  const selectionText = (): string | null => {
+  /** The selection as tab-separated text; `withHeaders`: the columns' titles first (#232). */
+  const selectionText = (withHeaders = false): string | null => {
     if (!selRange || !dataView) {
       return null;
     }
     const colIds = gridColIds.slice(selRange.c0, selRange.c1 + 1);
     const lines: string[] = [];
+    if (withHeaders) {
+      lines.push(columns.slice(selRange.c0, selRange.c1 + 1).map((m) => escapeTsv(m.title)).join("\t"));
+    }
     for (let row = selRange.r0; row <= selRange.r1; row++) {
       const item = dataView.getItem(row);
       // (Rows that aren't loaded are left out, as with SlickGrid.)
@@ -1067,6 +1074,27 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     };
     document.addEventListener("copy", onCopy);
     return () => document.removeEventListener("copy", onCopy);
+  }, [clipboard]);
+
+  // Copy with the columns' titles (#232): Edit › Copy with Headers in the
+  // desktop app, or Shift-Cmd/Ctrl-C in the grid, send COPY_WITH_HEADERS.
+  // Its detail can carry a DataTransfer to write to instead of the
+  // clipboard (as the UI tests do).
+  React.useEffect(() => {
+    const onCopyWithHeaders = (e: Event) => {
+      const text = selectionTextRef.current(true);
+      if (text == null) {
+        return;
+      }
+      const target = (e as CustomEvent).detail?.clipboardData as DataTransfer | undefined;
+      if (target) {
+        target.setData("text/plain", text);
+      } else {
+        clipboard.writeText(text);
+      }
+    };
+    window.addEventListener(COPY_WITH_HEADERS, onCopyWithHeaders);
+    return () => window.removeEventListener(COPY_WITH_HEADERS, onCopyWithHeaders);
   }, [clipboard]);
 
   const cellFromPoint = (x: number, y: number): CellPos | null => {
@@ -1289,6 +1317,11 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
       return;
     }
     const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.shiftKey && e.key.toLowerCase() === "c") {
+      e.preventDefault();
+      window.dispatchEvent(new CustomEvent(COPY_WITH_HEADERS));
+      return;
+    }
     if (mod && e.key === "a") {
       e.preventDefault();
       setSelection({

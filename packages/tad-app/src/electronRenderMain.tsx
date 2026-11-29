@@ -14,7 +14,7 @@ import {
 import { PivotRequester } from "tadviewer";
 import { AppState } from "tadviewer";
 import { ViewParams, actions } from "tadviewer";
-import { initAppState, openErrorText, openTitle } from "tadviewer";
+import { COPY_WITH_HEADERS, initAppState, openErrorText, openTitle } from "tadviewer";
 import * as reltab from "reltab";
 import log from "loglevel";
 import { ElectronTransportClient } from "./electronClient";
@@ -219,6 +219,7 @@ const init = async () => {
       });
     });
     ipcRenderer.on("reload-table", () => actions.reloadView(stateRef));
+    ipcRenderer.on("edit-copy-with-headers", () => window.dispatchEvent(new CustomEvent(COPY_WITH_HEADERS)));
     ipcRenderer.on("edit-undo", () => actions.editCommand("undo", stateRef));
     ipcRenderer.on("edit-redo", () => actions.editCommand("redo", stateRef));
     ipcRenderer.on("set-show-hidden-cols", (event, val) => {

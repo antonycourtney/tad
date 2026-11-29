@@ -246,6 +246,16 @@ export class DomGrid implements GridDriver {
     );
   }
 
+  /** Copy with headers (Edit › Copy with Headers), into a DataTransfer of its own, as copySelection does. */
+  async copySelectionWithHeaders(): Promise<string> {
+    const text = await this.page.evaluate(() => {
+      const clipboardData = new DataTransfer();
+      window.dispatchEvent(new CustomEvent("tad-copy-with-headers", { detail: { clipboardData } }));
+      return clipboardData.getData("text/plain");
+    });
+    return text.replace(/\r\n/g, "\n");
+  }
+
   /**
    * Dispatches a copy event (as Cmd-C or Edit > Copy would) with its own
    * DataTransfer, so the system clipboard isn't touched. The grid separates
