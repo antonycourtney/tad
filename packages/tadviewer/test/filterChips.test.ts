@@ -21,7 +21,9 @@ import {
   filterExpToChips,
   isActive,
   newChip,
+  newSearchChip,
   RangeChip,
+  SearchChip,
   TextChip,
 } from "../src/filterChips";
 
@@ -310,4 +312,38 @@ describe("what chips say", () => {
 
 test("an empty filter has no chips", () => {
   expect(filterExpToChips(and(), schema)).toEqual({ match: "AND", chips: [] } as ChipFilter);
+});
+
+describe("any column (#198)", () => {
+  const search = (text: string): SearchChip => ({ ...newSearchChip(schema), text });
+  test("looks in the text columns", () => {
+    expect(newSearchChip(schema).columns).toEqual(["region", "note"]);
+    expect(isActive(search(""))).toBe(false);
+    expect(chipSummary(search(" x "))).toBe("contains “x”");
+    expect(filterSql([search("x")])).toBe(`("region" ILIKE '%x%' OR "note" ILIKE '%x%')`);
+  });
+  test("reads back, with other chips", () => {
+    const chips: Chip[] = [search("north"), text({ op: "match", text: "x" }), range({ min: 3 })];
+    expect(roundTrip(chips).chips).toEqual(chips);
+    expect(roundTrip(chips, "OR")).toEqual({ match: "OR", chips });
+    // One text column:
+    const one: SearchChip = { kind: "search", column: null, text: "x", columns: ["note"] };
+    expect(roundTrip([one]).chips).toEqual([one]);
+  });
+  test("leaves out columns no longer in the table", () => {
+    const fe = new FilterExp("AND", [
+      new FilterExp("OR", [bin("CONTAINS", "region", "x"), bin("CONTAINS", "gone", "x")]),
+    ]);
+    expect(filterExpToChips(fe, schema).chips).toEqual([
+      { kind: "search", column: null, text: "x", columns: ["region"] },
+    ]);
+  });
+  test("different texts, or other conditions, aren't a search", () => {
+    const fe = new FilterExp("AND", [
+      new FilterExp("OR", [bin("CONTAINS", "region", "x"), bin("CONTAINS", "note", "y")]),
+      new FilterExp("OR", [bin("CONTAINS", "region", "x"), un("ISNULL", "region")]),
+    ]);
+    const kinds = filterExpToChips(fe, schema).chips.map((c) => c.kind);
+    expect(kinds).toEqual(["fixed", "text"]);
+  });
 });

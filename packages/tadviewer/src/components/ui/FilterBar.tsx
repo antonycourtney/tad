@@ -10,12 +10,13 @@ import { useEffect, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { byName, ColumnSearch, keepOpenWhileClearing, useColumnsAZ } from "./ColumnSearch";
 import { FilterGlyph } from "./glyphs";
-import { Plus, X } from "./icons";
+import { Plus, Search, X } from "./icons";
 import { typeIcon } from "./typeIcon";
 import { StateRef } from "oneref";
 import { colIsNumeric, FilterExp, Schema } from "reltab";
 import * as actions from "../../actions";
 import { AppState } from "../../AppState";
+import { ownColumns } from "../../ViewState";
 import {
   Chip,
   chipsToFilterExp,
@@ -24,6 +25,8 @@ import {
   isActive,
   Match,
   newChip,
+  newSearchChip,
+  searchColumns,
 } from "../../filterChips";
 import { onColumnFilterRequest } from "../../uiEvents";
 import { ChipEditor, ChipEditorContext } from "./ChipEditor";
@@ -177,8 +180,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     }
   };
 
-  const addFilter = (column: string) => {
-    const chip = newChip(column, schema.columnType(column));
+  const addFilter = (column: string) => addChip(newChip(column, schema.columnType(column)));
+
+  /** Add a chip, and open its popover. */
+  const addChip = (chip: Chip) => {
     const [bc] = withIds([chip]);
     // (Esc in the new chip's popover removes it.)
     const before = latest.current;
@@ -224,7 +229,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     };
   };
 
-  const chipLabel = (chip: Chip) => (chip.column ? schema.displayName(chip.column) : "");
+  const chipLabel = (chip: Chip) =>
+    chip.kind === "search" ? "Any column" : chip.column ? schema.displayName(chip.column) : "";
 
   return (
     <div className="tad-ui tui-filterbar" role="toolbar" aria-label="Filter">
@@ -299,10 +305,12 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       })}
       <AddFilter
         schema={schema}
+        columns={ownColumns(viewState)}
         filtered={bar.chips.map((c) => c.chip.column)}
         open={addOpen}
         onOpenChange={setAddOpen}
         onPick={addFilter}
+        onPickSearch={() => addChip(newSearchChip(schema))}
       />
       {bar.chips.length > 0 ? (
         <button
@@ -328,12 +336,16 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 /** "+ Filter": pick a column to filter by. */
 const AddFilter: React.FC<{
   schema: Schema;
+  /** The columns to list: the table's own (not the record count Tad adds). */
+  columns: string[];
   /** The columns that already have a chip. */
   filtered: (string | null)[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPick: (column: string) => void;
-}> = ({ schema, filtered, open, onOpenChange, onPick }) => {
+  /** "Any column": search the text columns (#198). */
+  onPickSearch: () => void;
+}> = ({ schema, columns: own, filtered, open, onOpenChange, onPick, onPickSearch }) => {
   const [search, setSearch] = useState("");
   // Picking a column opens its chip's popover, which takes the focus; so the
   // list mustn't give the focus back to "+ Filter" as it closes:
@@ -342,11 +354,18 @@ const AddFilter: React.FC<{
     picked.current = true;
     onPick(column);
   };
+  const pickSearch = () => {
+    picked.current = true;
+    onPickSearch();
+  };
   const az = useColumnsAZ();
   const q = search.trim().toLowerCase();
-  const columns = (az ? byName(schema.columns, schema) : schema.columns).filter(
+  const columns = (az ? byName(own, schema) : own).filter(
     (c) => q === "" || schema.displayName(c).toLowerCase().includes(q)
   );
+  // "Any column" comes first, unless the search is for something else:
+  const textCount = searchColumns(schema).length;
+  const showSearch = textCount > 0 && (q === "" || "any column".includes(q));
   return (
     <Popover.Root
       open={open}
@@ -387,12 +406,31 @@ const AddFilter: React.FC<{
             placeholder="Find a column"
             label="Find a column to filter"
             onKeyDown={(e) => {
-              if (e.key === "Enter" && columns.length > 0) {
-                pick(columns[0]);
+              if (e.key === "Enter") {
+                if (showSearch && q !== "") {
+                  pickSearch();
+                } else if (columns.length > 0) {
+                  pick(columns[0]);
+                }
               }
             }}
           />
           <div className="tui-vlist" role="menu">
+            {showSearch ? (
+              <button
+                type="button"
+                role="menuitem"
+                className="tui-mi tui-mi-search"
+                title={`Rows with some text in any of the ${textCount} text columns`}
+                onClick={pickSearch}
+              >
+                <span className="tui-typeicon" aria-hidden="true">
+                  <Search size={12} strokeWidth={1.8} />
+                </span>
+                <span>Any column</span>
+                <span className="tui-mi-aside">text</span>
+              </button>
+            ) : null}
             {columns.map((c) => (
               <button
                 key={c}
@@ -409,7 +447,7 @@ const AddFilter: React.FC<{
                 {filtered.includes(c) ? <span className="tui-mi-aside">filtered</span> : null}
               </button>
             ))}
-            {columns.length === 0 ? (
+            {columns.length === 0 && !showSearch ? (
               <div className="tui-hint" style={{ padding: 6 }}>
                 No columns match
               </div>

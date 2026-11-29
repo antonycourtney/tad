@@ -7,6 +7,9 @@
  * either a single condition, or a nested FilterExp when it takes more than
  * one (e.g. "all but these values, or NULL").
  *
+ * A search chip (#198) looks for text in any of the table's text columns:
+ * a CONTAINS condition on each, joined by OR.
+ *
  * NULLs: negative conditions ("all but", "doesn't contain", "not between")
  * keep rows with no value by default, and positive ones drop them. Either can
  * be changed per chip.
@@ -61,6 +64,15 @@ export interface RangeChip {
   keepNull: boolean;
 }
 
+/** Text in any of the text columns (#198), ignoring case. */
+export interface SearchChip {
+  kind: "search";
+  column: null;
+  text: string;
+  /** The columns searched: the table's text columns when the chip was made. */
+  columns: string[];
+}
+
 /**
  * A condition the filter bar can show but not edit, e.g. a text comparison
  * (region ≥ 'C') from an older saved view. It can be removed.
@@ -71,7 +83,7 @@ export interface FixedChip {
   exp: SubExp;
 }
 
-export type Chip = TextChip | RangeChip | FixedChip;
+export type Chip = TextChip | RangeChip | SearchChip | FixedChip;
 
 export type Match = "AND" | "OR";
 
@@ -98,11 +110,25 @@ export function newChip(column: string, ct: ColumnType): TextChip | RangeChip {
       };
 }
 
+/** The columns a search chip looks in: the text columns. */
+export const searchColumns = (schema: Schema): string[] =>
+  schema.columns.filter((c) => schema.columnType(c).kind === "string");
+
+/** A new search chip, for the schema's text columns. */
+export const newSearchChip = (schema: Schema): SearchChip => ({
+  kind: "search",
+  column: null,
+  text: "",
+  columns: searchColumns(schema),
+});
+
 /** Whether a chip filters anything (a new chip doesn't, until it's set). */
 export function isActive(chip: Chip): boolean {
   switch (chip.kind) {
     case "fixed":
       return true;
+    case "search":
+      return chip.text.trim() !== "" && chip.columns.length > 0;
     case "range":
       return (
         chip.op === "null" || chip.op === "notnull" || chip.min !== null || chip.max !== null
@@ -143,6 +169,11 @@ export function chipToSubExp(chip: Chip): SubExp | null {
       return chip.op === "pick" ? pickToSubExp(chip) : matchToSubExp(chip);
     case "range":
       return rangeToSubExp(chip);
+    case "search": {
+      // (An OR even of one, so that it reads back as a search.)
+      const text = chip.text.trim();
+      return new FilterExp("OR", chip.columns.map((c) => bin("CONTAINS", c, text)));
+    }
   }
 }
 
@@ -316,8 +347,44 @@ function relToChip(exp: SubExp, numeric: boolean): TextChip | RangeChip | null {
   }
 }
 
+/**
+ * A search chip, if exp is one's condition: CONTAINS the same text on each
+ * of its columns, joined by OR. (Columns no longer in the table are left out.)
+ */
+function searchChipOf(exp: SubExp, schema: Schema): SearchChip | null {
+  if (!(exp instanceof FilterExp) || exp.op !== "OR" || exp.opArgs.length === 0) {
+    return null;
+  }
+  const texts = new Set<string>();
+  const columns: string[] = [];
+  for (const a of exp.opArgs) {
+    const column = relColumn(a);
+    if (!(a instanceof BinRelExp) || a.op !== "CONTAINS" || column === null) {
+      return null;
+    }
+    const v = constOf(a);
+    if (typeof v !== "string") {
+      return null;
+    }
+    texts.add(v);
+    columns.push(column);
+  }
+  // The same text, once on each column:
+  if (texts.size !== 1 || new Set(columns).size !== columns.length) {
+    return null;
+  }
+  const present = columns.filter((c) => schema.columnMetadata[c] !== undefined);
+  return present.length > 0
+    ? { kind: "search", column: null, text: [...texts][0], columns: present }
+    : null;
+}
+
 /** A chip for an opArg of the view's filter, if one other than fixed fits. */
-function subExpToChip(exp: SubExp, schema: Schema): TextChip | RangeChip | null {
+function subExpToChip(exp: SubExp, schema: Schema): TextChip | RangeChip | SearchChip | null {
+  const search = searchChipOf(exp, schema);
+  if (search !== null) {
+    return search;
+  }
   const column = expColumn(exp);
   if (column === null || schema.columnMetadata[column] === undefined) {
     return null;
@@ -333,7 +400,7 @@ function subExpToChip(exp: SubExp, schema: Schema): TextChip | RangeChip | null 
     if (nullIdx >= 0 && args.length > 1) {
       const rest = args.filter((_, i) => i !== nullIdx);
       const chip = subExpToChip(joined("OR", rest), schema);
-      return chip && withNulls(chip);
+      return chip && chip.kind !== "search" ? withNulls(chip) : null;
     }
     // Several values ("= a OR = b", as the old filter editor saved them):
     if (!numeric) {
@@ -471,6 +538,10 @@ export function chipSummary(chip: Chip, fmt: (n: number) => string = String): st
   switch (chip.kind) {
     case "fixed":
       return fixedSummary(chip.exp, fmt);
+    case "search": {
+      const text = chip.text.trim();
+      return text === "" ? "all" : `contains “${text}”`;
+    }
     case "text":
       if (chip.op === "match") {
         const text = chip.text.trim();

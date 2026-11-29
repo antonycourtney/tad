@@ -25,6 +25,7 @@ import {
   MatchOp,
   RangeChip,
   RangeOp,
+  SearchChip,
   TextChip,
 } from "../../filterChips";
 import {
@@ -176,9 +177,59 @@ export const ChipEditor: React.FC<ChipEditorProps> = (props) => {
       return <TextEditor {...props} chip={chip} title={title} />;
     case "range":
       return <RangeEditor {...props} chip={chip} title={title} />;
+    case "search":
+      return <SearchEditor {...props} chip={chip} />;
     case "fixed":
       return <FixedEditor {...props} chip={chip} title={title} />;
   }
+};
+
+// --- text in any column (#198) ---
+
+const SearchEditor: React.FC<ChipEditorProps & { chip: SearchChip }> = ({
+  chip,
+  context,
+  onChange,
+  onClose,
+}) => {
+  const summary = usePassingSummary(chip, context);
+  const { schema } = context;
+  const n = chip.columns.length;
+  const names = chip.columns.map((c) => schema.displayName(c));
+  const listed =
+    n <= 3 ? names.join(", ") : `${names.slice(0, 2).join(", ")} and ${n - 2} more`;
+  return (
+    <>
+      <Header title="Any column" kind={null} onClose={onClose} />
+      <label className="tui-search">
+        <Search size={14} strokeWidth={1.6} />
+        <input
+          type="text"
+          value={chip.text}
+          autoFocus
+          placeholder="Contains"
+          aria-label="Text to find in any column"
+          onChange={(e) => onChange({ ...chip, text: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              onClose();
+            }
+          }}
+        />
+      </label>
+      <div className="tui-hint" style={{ padding: "0 6px 6px" }} title={names.join(", ")}>
+        {`Keeps rows that contain the text in any of the ${
+          n === 1 ? "text column" : `${n} text columns`
+        } (${listed}). Matching ignores case.`}
+      </div>
+      <div className="tui-popf">
+        <span>{summary}</span>
+        <button type="button" className="tui-link" onClick={() => onChange({ ...chip, text: "" })}>
+          Reset
+        </button>
+      </div>
+    </>
+  );
 };
 
 // --- text: pick values, or match text ---
