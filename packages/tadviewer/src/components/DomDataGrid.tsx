@@ -1844,6 +1844,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
               <div
                 key={ci.index}
                 className={"tad-grid-histogram-cell" + frozenClass}
+                data-col-id={meta.cid}
                 style={{ width: ci.size }}
               >
                 {histo && schema ? (

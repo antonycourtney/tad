@@ -534,3 +534,10 @@ These items change what the UI offers, and the mock-up doesn't cover them, so th
 - **Work:** small to medium. A table with many columns makes a long formula, so the template might write it as `count(*) OVER (PARTITION BY COLUMNS(*))` if DuckDB allows that.
 
 **5. An order of your own for a text pivot** (Low, Medium, High), from the item above. Perhaps drag a pivot's values into order in its chip, or sort the pivot by another column. It's needed less than 1–4.
+
+### Bug fix: histograms of calculated columns (2026-11-28)
+
+- **Reported:** on movie_metadata.csv, a column profit = gross - budget, then Show histograms: a SQL error ("Referenced column "profit" not found").
+- **Cause:** reltab put an extend in the same select list as the column it used, relying on DuckDB's lateral aliases. The histogram query then projected that list down to its bin columns, dropping `gross - budget AS profit` while `bin` still referred to it. A calculated column that uses another (rev4 = rev2 * 2) broke the same way when projected without rev2.
+- **Fix:** an extend that uses a column worked out in the select list beneath it (or might, as SQL's references aren't known) now selects from it as a subquery (`canExtendInPlace` in reltab's toSql.ts).
+- Tests: `reltab-duckdb/test/calcHisto.auto.test.ts`, and "histograms of calculated columns" in calc-columns.e2e.ts.

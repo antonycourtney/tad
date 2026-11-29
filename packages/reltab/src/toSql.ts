@@ -433,14 +433,25 @@ const canExtendInPlace = (dialect: SQLDialect, subSel: SQLSelectAST, colExp: Col
   if (!dialect.allowNonConstExtend) {
     return false;
   }
+  const cols = extendExpColumns(colExp);
+  // Nor when it uses a column worked out in that select list (or might: SQL's
+  // columns aren't known): a later projection or renaming of the list could
+  // drop or rename the column it means.
+  const computed = subSel.selectCols.filter((c) => !passesThrough(c)).map((c) => c.as);
+  if (cols === null ? computed.length > 0 : cols.some((c) => computed.includes(c))) {
+    return false;
+  }
   const aggregates =
     subSel.groupBy.length > 0 || subSel.selectCols.some((c) => c.colExp.expType === "agg");
   if (!aggregates) {
     return true;
   }
-  const cols = extendExpColumns(colExp);
   return cols !== null && cols.every((c) => subSel.groupBy.includes(c));
 };
+
+/** Whether a select list item is a column, under its own name (not worked out, or renamed). */
+const passesThrough = (item: SQLSelectListItem): boolean =>
+  item.colExp.expType === "ColRef" && (item.as === undefined || item.as === item.colExp.colName);
 
 const extendQueryToSql = (
   dialect: SQLDialect,

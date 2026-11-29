@@ -157,6 +157,21 @@ test("saved columns open again; one that doesn't work is listed, to be fixed", a
   await expect(fxb("rev4")).not.toHaveClass(/tui-bad/);
 });
 
+test("histograms of calculated columns, one using another", async ({ openInTad }) => {
+  const file = writeTad("calc-histograms.tad", {
+    displayColumns: ["order_id", "revenue", "rev2", "rev4"],
+    calcColumns: [
+      { id: "rev2", sql: "revenue * 2", type: "DOUBLE" },
+      { id: "rev4", sql: "rev2 * 2", type: "DOUBLE" },
+    ],
+    showColumnHistograms: true,
+  });
+  const { page } = await openInTad(file);
+  for (const c of ["revenue", "rev2", "rev4"]) {
+    await expect(page.locator(`.tad-grid-histogram-cell[data-col-id="${c}"] svg`).first()).toBeVisible({ timeout: 30_000 });
+  }
+});
+
 test("a filter on a calculated column, and its export", async ({ openInTad }, testInfo) => {
   const file = writeTad("calc-filter.tad", {
     displayColumns: [...COLUMNS, "rev2"],
