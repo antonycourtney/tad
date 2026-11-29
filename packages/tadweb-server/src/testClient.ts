@@ -5,7 +5,6 @@
  *
  */
 
-import fetch from "node-fetch";
 import * as reltab from "reltab";
 import * as log from "loglevel";
 
