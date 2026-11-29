@@ -42,6 +42,15 @@ test("pivot", async ({ openInTad }) => {
   await page.screenshot({ path: shot("pivot") });
 });
 
+test("pivot, in dark mode", async ({ openInTad }) => {
+  const { grid, page } = await openInTad(testFile(PIVOT_TAD_FILE), { windowSize });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await grid.expectRowCount(6);
+  await grid.clickCell(0, 2);
+  await grid.expectRowCount(26);
+  await page.screenshot({ path: shot("pivot-dark") });
+});
+
 test("wide table", async ({ openInTad }) => {
   const file = await ensureWideTable();
   const { grid, page } = await openInTad(file, { windowSize });

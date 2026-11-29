@@ -74,7 +74,7 @@ To do:
 - A row-number column. The DuckDB UI has one; SlickGrid didn't.
 - Double-click a column's resize handle to fit its contents.
 - Remove SlickGrid and Glide and their dependencies. This is a release decision.
-- Dark mode. The grid's CSS supports it, but the app doesn't.
+- Dark mode. Done (#159): the app follows the system's appearance.
 
 ## Log
 

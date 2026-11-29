@@ -125,6 +125,8 @@ const create = async (openParams: OpenParams): Promise<BrowserWindow> => {
     height: 980,
     x: 0,
     y: 0,
+    // (Before the page paints: the colour of its background, light or dark, #159.)
+    backgroundColor: electron.nativeTheme.shouldUseDarkColors ? "#22201e" : "#ffffff",
     webPreferences: {
       nodeIntegration: true,
       contextIsolation: false,

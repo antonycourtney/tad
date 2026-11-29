@@ -261,7 +261,7 @@ For `doc/site/index.html`, when the new UI ships:
 ## Ideas: not started without a go-ahead
 
 - A Cmd-K command palette (jump to a column, run any action).
-- Dark mode. The new CSS uses the grid's colour tokens, so it would be possible.
+- Dark mode. Done (#159): the class `tad-dark` on the root element, set from the system's appearance, switches the colour tokens.
 - Proposed in the mock-up (2026-11-27), waiting on review: calculated columns (a formula bar over the grid, templates from a column's header menu, checking and suggestions), column pivots (Rows, Columns and Values shelves; stacked headers) and colors by value (a palette per number column, from its header menu or format editor). Decided in the first review:
   - A template opens the formula bar with its expression filled in, rather than adding the column straight away, so it's clear what it does.
   - Pivoting columns by more than one column gives stacked headers (one header row per column, each group spanning its children), not one row of combined labels. A header options popover sets the labels' styles (2026-Q1, Q1 2026, Q1 '26, 1Q26), the values' display names, the order, and the totals.

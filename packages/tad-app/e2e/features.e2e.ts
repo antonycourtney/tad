@@ -1,7 +1,7 @@
 /*
  * Features from the GitHub issues: pivot labels in their column's format
  * (#268), median and percentiles (#297), long text (#92), the selection's
- * rows (#300), numbers in the region's format (#175).
+ * rows (#300), numbers in the region's format (#175), dark mode (#159).
  */
 import * as fs from "fs";
 import * as path from "path";
@@ -70,4 +70,16 @@ test("numbers use the region's separators (#175)", async ({ openInTad }) => {
   const { grid } = await openInTad(testFile(PARQUET_FILE), { env: { TAD_NUMBER_LOCALE: "pt-BR" } });
   const revenue = await grid.columnIndex("revenue");
   await grid.expectCellText(revenue, 1, "4.351,32"); // 4,351.32 in en-US
+});
+
+test("follows the system's dark appearance (#159)", async ({ openInTad }) => {
+  const { page } = await openInTad(testFile(PARQUET_FILE));
+  // (Playwright emulates the page's colour scheme, which stands in for the system's.)
+  const gridBg = () => page.locator(".tad-grid").evaluate((el) => getComputedStyle(el).getPropertyValue("--tad-grid-bg").trim());
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveClass(/tad-dark/);
+  await expect.poll(gridBg).toBe("#22201e");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(page.locator("html")).not.toHaveClass(/tad-dark/);
+  await expect.poll(gridBg).not.toBe("#22201e");
 });

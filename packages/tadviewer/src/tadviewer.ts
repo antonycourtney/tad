@@ -14,5 +14,6 @@ export * from "./ViewParams";
 export * from "./openErrors";
 export { setNumberLocale } from "./numberLocale";
 export * from "./viewExport";
+export { followSystemAppearance } from "./colorScheme";
 export { COPY_WITH_HEADERS } from "./components/DomDataGrid";
 export { actions };

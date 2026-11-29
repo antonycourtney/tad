@@ -20,6 +20,7 @@ import { CellClickData } from "./CellClickData";
 import { SelectionChangeData } from "./SelectionChangeData";
 import { listedView } from "../ViewState";
 import type { ExportWhat } from "../viewExport";
+import { followSystemAppearance } from "../colorScheme";
 /**
  * top level application pane
  */
@@ -108,6 +109,13 @@ export const AppPane: React.FunctionComponent<AppPaneProps> = ({
   const { rtc, viewState } = appState;
 
   let dsPath = viewState?.dsPath;
+
+  // Dark mode follows the system (#159); embedded, the host page decides.
+  useEffect(() => {
+    if (!embedded) {
+      followSystemAppearance();
+    }
+  }, [embedded]);
 
   // ⌘Z and ⇧⌘Z (Ctrl+Z, Ctrl+Y) undo and redo changes to the view, except
   // in text fields. Embedded in another app, only while Tad has the focus.

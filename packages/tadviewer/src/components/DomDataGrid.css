@@ -106,9 +106,9 @@
   font-feature-settings: "tnum", "zero", "ss01", "ss02", "calt" 0;
 }
 
-.bp4-dark .tad-grid,
-.bp4-dark .footer,
-.bp4-dark .tad-ui {
+.tad-dark .tad-grid,
+.tad-dark .footer,
+.tad-dark .tad-ui {
   --tad-grid-bg: #22201e;
   --tad-grid-header-bg: #2d2b28;
   --tad-grid-text: #f3eee9;

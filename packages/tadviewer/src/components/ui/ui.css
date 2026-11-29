@@ -6,6 +6,8 @@
  */
 .tad-ui {
   --tui-accent: #2965cc;
+  /* Text and marks on the accent: */
+  --tui-on-accent: #ffffff;
   --tui-accent-hover-bg: #eef3fb;
   --tui-surface: #ffffff;
   --tui-subtle-bg: #f2f1ef;
@@ -37,9 +39,10 @@
   font-feature-settings: "tnum";
 }
 
-.bp4-dark .tad-ui,
+.tad-dark .tad-ui,
 .tad-ui.tui-dark {
   --tui-accent: #6cb4ff;
+  --tui-on-accent: #0f2236;
   --tui-accent-hover-bg: #26364a;
   --tui-surface: #2d2b28;
   --tui-subtle-bg: #363330;
@@ -1702,7 +1705,7 @@ body.tui-col-resize * {
 .tui-btn.tui-primary {
   border-color: var(--tui-accent);
   background: var(--tui-accent);
-  color: #fff;
+  color: var(--tui-on-accent);
 }
 
 .tui-btn.tui-primary:hover:not(:disabled) {
@@ -1980,7 +1983,7 @@ body.tui-col-resize * {
   --tui-swatch-def: #78716c;
 }
 
-.bp4-dark .tad-ui,
+.tad-dark .tad-ui,
 .tad-ui.tui-dark {
   --tui-sel-bg: #26364a;
   --tui-own-bg: #243246;
@@ -2350,7 +2353,7 @@ body.tui-col-resize * {
   border: 1px solid var(--tui-selbox-border);
   border-radius: 3px;
   background: var(--tui-surface);
-  color: #fff;
+  color: var(--tui-on-accent);
 }
 
 .tui-selb .tui-selbox svg {
@@ -2790,7 +2793,7 @@ body.tui-col-resize * {
   --tui-fx-num: #b45309;
 }
 
-.bp4-dark .tad-ui,
+.tad-dark .tad-ui,
 .tad-ui.tui-dark {
   --tui-ok: #5bd17d;
   --tui-danger: #ff8a80;
@@ -3177,7 +3180,7 @@ body.tui-col-resize * {
   color: #b42318 !important;
 }
 
-.bp4-dark .tad-ui .tui-fxb.tui-bad,
+.tad-dark .tad-ui .tui-fxb.tui-bad,
 .tad-ui.tui-dark .tui-fxb.tui-bad {
   background: #4a2523;
   color: #ff8a80 !important;
