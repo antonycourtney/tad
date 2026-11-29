@@ -186,6 +186,10 @@ cat somefile.csv | tad       # from standard input</pre>
       <pre>tad -f --show-queries somefile.csv</pre>
       <p><code>tad --help</code> lists the other options.</p>
 
+      <h2>Your data, and updates</h2>
+      <p>Tad reads your files on your computer, and doesn't send them anywhere. It has no account and no usage tracking. It goes online only to download a DuckDB extension the first time a file needs one (SQLite and Excel files, and web addresses), and, once a day when it starts, to ask GitHub whether there's a newer version of Tad. If there is, it says so at the bottom of the window.</p>
+      <p>To turn that check off, uncheck <strong>Check for Updates at Launch</strong> (in the Help menu, or the Tad menu on macOS), or set the environment variable <code>TAD_NO_UPDATE_CHECK=1</code>.</p>
+
       <h2>Feedback</h2>
       <p>Found a bug, or have an idea? Use <strong>Help › Report a Problem or Suggest a Feature…</strong>, or <a href="https://github.com/antonycourtney/tad/issues">open an issue on GitHub</a>. Have fun!</p>
     </main>
