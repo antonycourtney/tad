@@ -262,6 +262,18 @@ describe("templates (as in the mock-up)", () => {
       `split_part("unit price", ' ', 1)`
     );
   });
+
+  test("times this row appears: last, whichever the column, over the table's own columns (phase 6)", () => {
+    const own = ["region", "unit price", "revenue"];
+    const ts = templatesFor("region", "string", [...columns, "copies"], null, false, own);
+    expect(labels(ts)).toEqual(["First word", "Joined with another column…", "Contains…", "—", "Times this row appears"]);
+    expect(named(ts, "Times this row appears")).toMatchObject({
+      name: "copies_2",
+      sql: `count(*) OVER (PARTITION BY region, "unit price", revenue)`,
+    });
+    // An id has no templates of its own, so no separator:
+    expect(labels(templatesFor("order_id", "integer", columns, null, false, own))).toEqual(["Times this row appears"]);
+  });
 });
 
 describe("date formats (as in the mock-up)", () => {

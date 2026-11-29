@@ -727,3 +727,13 @@ In the journeys, the operations in the table above are the only ones this change
 - A column coloured by another has two more sort items in its header menu: "Sort by Profit (the colors), high to low" and "low to high". They put the source on the Sort shelf, so pivot rows sort by the source aggregated as the colours are. Clear sort removes either.
 - e2e: `color-by.e2e.ts`, regions sorted by a hidden Profit.
 - **Decided:** high to low comes first: sorting by colours is usually to bring the strongest to the top. The items use the source's sort, so the Sort shelf shows Profit rather than a new kind of key.
+
+### Phase 6, proposal 4: spotting repeated rows: done (2026-11-29)
+
+- Every column's New column menu ends with "Times this row appears": a column, `copies`, of `count(*) OVER (PARTITION BY <every column of the table>)`. Filter it to more than 1 to see the repeated rows, or pivot by it to count them.
+- **Decided: calculated columns can use windows.** The template needs one, so the safety check now accepts `… OVER (…)` with the usual aggregates and the ranking and offset functions (`WINDOW_FUNCTIONS` in reltab's sqlExprCheck.ts), still checking everything inside. So running totals, ranks and each group's share also work as custom expressions. A function written without OVER says to add it.
+- **Fixed in reltab:** a filter no longer joins the WHERE of a select that computes a window, which would have applied it first. So a window counts the whole table, whatever the view's filters.
+- **Decided:** the partition lists the table's columns, not `COLUMNS(*)`: DuckDB expands `COLUMNS(*)` into a window per column, and the safety check refuses `*`. The formula is long for a wide table, but it says what it does and can be edited.
+- **Decided:** the menu offers it under every column, since it's about the row; its example says "1 if it's unique" rather than a computed value.
+- The window runs with each query of the view (each page of rows), so on a very large table the view is slower while the column exists.
+- Tests: reltab-duckdb's window tests (the check, and counts under filters), the template's unit test, and an e2e test in `calc-columns.e2e.ts`.

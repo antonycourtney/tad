@@ -27,7 +27,7 @@ import {
   SQLFromJoin,
 } from "./SQLQuery";
 import { ppSQLQuery } from "./pp";
-import { defaultDialect, col, ColumnExtendExp, valExpColumns } from "./defs";
+import { defaultDialect, col, ColumnExtendExp, isWindowExtendExp, valExpColumns } from "./defs";
 import _ = require("lodash");
 import { AggFn } from "./AggFn";
 import { LeafSchemaMap } from "./TableRep";
@@ -234,7 +234,9 @@ const filterQueryToSql = (
   if (
     sqsql.selectStmts.length === 1 &&
     subSel.where === undefined &&
-    subSel.groupBy.length === 0
+    subSel.groupBy.length === 0 &&
+    // (A WHERE there would apply before the window: it must see every row.)
+    !subSel.selectCols.some((c) => isWindowExtendExp(c.colExp as ColumnExtendExp))
   ) {
     retSel = _.defaults(
       {

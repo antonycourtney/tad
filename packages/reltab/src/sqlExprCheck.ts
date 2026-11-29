@@ -3,8 +3,8 @@
  * A view can come from someone else, and its calculated columns' SQL runs
  * when it's opened. So each expression must be one scalar expression over
  * the table's columns, using only allowed functions: no subqueries, no FROM,
- * no window functions, nothing that reads files, the environment or the
- * catalog. The data source parses `SELECT (sql)` (on DuckDB, with
+ * nothing that reads files, the environment or the catalog. Windows (`count(*)
+ * OVER (PARTITION BY …)`) are allowed, with the functions in WINDOW_FUNCTIONS. The data source parses `SELECT (sql)` (on DuckDB, with
  * json_serialize_sql) and this reads the parse.
  */
 import { QueryRep } from "./QueryRep";
@@ -18,6 +18,18 @@ export const refusedFunctionMessage = (name: string) => `Tad doesn’t allow ${n
 /** The function a refusal names (see refusedFunctionMessage), if it names one. */
 export const refusedFunction = (message: string): string | null =>
   /^Tad doesn’t allow (.+)\(\) in a calculated column$/.exec(message)?.[1] ?? null;
+
+/**
+ * The functions a calculated column may use with OVER: the usual aggregates,
+ * and the ranking and offset functions (phase 6: counting a row's repeats).
+ */
+export const WINDOW_FUNCTIONS: ReadonlySet<string> = new Set([
+  "count", "count_star", "sum", "avg", "mean", "min", "max", "median", "mode", "first", "last",
+  "any_value", "arg_min", "arg_max", "bool_and", "bool_or", "stddev", "stddev_pop", "stddev_samp",
+  "var_pop", "var_samp", "variance", "quantile_cont", "quantile_disc", "product", "string_agg",
+  "row_number", "rank", "dense_rank", "percent_rank", "cume_dist", "ntile", "lag", "lead",
+  "first_value", "last_value", "nth_value",
+]);
 
 const qualified = (n: any) => (n.catalog ?? "") !== "" || ((n.schema ?? "") !== "" && n.schema !== "main");
 
@@ -37,8 +49,14 @@ const checkNode = (n: any, allowed: ReadonlySet<string>): string | null => {
   switch (n.class) {
     case "SUBQUERY":
       return "A calculated column can’t have a subquery";
-    case "WINDOW":
-      return "A calculated column can’t use a window function";
+    case "WINDOW": {
+      // Then its arguments, partitions, orders and frame are checked as usual.
+      const name = String(n.function_name ?? "");
+      if (qualified(n) || !WINDOW_FUNCTIONS.has(name.toLowerCase())) {
+        return `Tad doesn’t allow ${name}() with OVER in a calculated column`;
+      }
+      break;
+    }
     case "STAR":
       return "A calculated column is one value: it can’t use *";
     case "PARAMETER":

@@ -275,3 +275,37 @@ test("a filter on a calculated column, and its export", async ({ openInTad }, te
   const first = lines[1].split(",");
   expect(Number(first[rev2])).toBeCloseTo(Number(first[revenue]) * 2, 1);
 });
+
+test("times this row appears: a count of each row's copies, to filter or pivot by (phase 6)", async ({ openInTad }, testInfo) => {
+  // Three rows twice, one three times, and four once:
+  const rows = ["a,1,x", "b,2,y", "c,3,z", "a,1,x", "d,4,w", "b,2,y", "e,5,v", "c,3,z", "a,1,x", "f,6,u"];
+  const file = testInfo.outputPath("repeats.csv");
+  fs.mkdirSync(testInfo.outputPath(), { recursive: true });
+  fs.writeFileSync(file, ["k,n,s", ...rows].join("\n") + "\n");
+  const { page, grid, controls } = await openInTad(file);
+  const sub = await openNewColumn(page, "n");
+  await sub.getByRole("menuitem", { name: /^Times this row appears/ }).click();
+  await expect(page.locator("#tad-fx-name")).toHaveValue("copies");
+  await expect(expr(page)).toHaveText("count(*) OVER (PARTITION BY k, n, s)");
+  await expect(status(page)).toContainText("BIGINT");
+  await bar(page).getByRole("button", { name: "Add column" }).click();
+  await expect(bar(page)).toHaveCount(0);
+
+  const copies = await grid.columnIndex("copies");
+  const count = (k: string) => rows.filter((r) => r.startsWith(k + ",")).length;
+  for (let i = 0; i < rows.length; i++) {
+    const k = (await grid.cellText(0, i))!;
+    await grid.expectCellText(copies, i, String(count(k)));
+  }
+
+  // Filtered to the repeats, the counts are still the whole table's:
+  await controls.setFilter("all", [{ column: "copies", op: "GT", value: 1 }]);
+  await grid.expectRowCount(rows.filter((r) => count(r[0]) > 1).length);
+  // ...and filtering another column too doesn't change them:
+  await controls.setFilter("all", [
+    { column: "copies", op: "GT", value: 1 },
+    { column: "k", op: "EQ", value: "a" },
+  ]);
+  await grid.expectRowCount(3);
+  await grid.expectCellText(copies, 0, "3");
+});

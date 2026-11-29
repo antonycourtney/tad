@@ -47,6 +47,24 @@ test("a calculated column can use another (DuckDB's lateral aliases)", async () 
   expect(one.rowData.length).toBe(1);
 });
 
+test("a window counts every row, whatever filters the view has", async () => {
+  // Rows like each row's Job Family, in the whole table:
+  const q = bart.extend("n", sqlExp(`count(*) OVER (PARTITION BY "Job Family")`, "BIGINT"));
+  const all = await conn.evalQuery(bart.groupBy(["Job Family"], [["count", "TCOE"]]));
+  const perFamily = new Map(all.rowData.map((r) => [String(r["Job Family"]), Number(r["TCOE"])]));
+  // A filter on another column doesn't change the counts (it isn't applied before the window):
+  const top = await conn.evalQuery(q.filter(reltab.and().gt(reltab.col("TCOE"), reltab.constVal(300000))));
+  expect(top.rowData.length).toBeGreaterThan(0);
+  for (const r of top.rowData) {
+    expect(Number(r["n"])).toBe(perFamily.get(String(r["Job Family"])));
+  }
+  // And a filter on the count works:
+  const big = Math.max(...perFamily.values());
+  const most = await conn.evalQuery(q.filter(reltab.and().eq(reltab.col("n"), reltab.constVal(big))));
+  const families = [...perFamily.values()].filter((n) => n === big).length;
+  expect(most.rowData.length).toBe(big * families);
+});
+
 test("the SQL crosses the wire (the query reviver)", () => {
   const q = bart.extend("x", sqlExp(`"TCOE" / 2`, "DOUBLE"));
   const back = deserializeQueryReq(JSON.stringify({ query: q })).query as reltab.QueryExp;
@@ -75,6 +93,9 @@ describe("the safety check", () => {
       `split_part("Title", ' ', 1)`,
       `list_transform([1, 2], lambda x: x + 1)`,
       `"Title" LIKE '%Manager%'`,
+      `count(*) OVER (PARTITION BY "Job Family", "Title")`,
+      `rank() OVER (ORDER BY "TCOE" DESC)`,
+      `sum("TCOE") OVER (ORDER BY "TCOE" ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)`,
     ]) {
       expect({ sql, why: await refused(sql) }).toEqual({ sql, why: undefined });
     }
@@ -89,7 +110,9 @@ describe("the safety check", () => {
     expect(await refused(`sum("TCOE")`)).toMatch(/^sum\(\) combines many rows into one/);
     expect(await refused(`row_number()`)).toMatch(/^row_number\(\) looks across rows/);
     expect(await refused(`lenght("Title")`)).toBe("There’s no function called “lenght”.");
-    expect(await refused(`rank() OVER (ORDER BY "TCOE")`)).toMatch(/window/);
+    expect(await refused(`json_group_array("TCOE") OVER ()`)).toMatch(/json_group_array\(\) with OVER/);
+    expect(await refused(`lag("TCOE", 1, (SELECT 1)) OVER ()`)).toMatch(/subquery/);
+    expect(await refused(`count(*) OVER (PARTITION BY current_setting('home_directory'))`)).toMatch(/current_setting/);
     expect(await refused(`"TCOE" +`)).toMatch(/syntax error/);
   });
 

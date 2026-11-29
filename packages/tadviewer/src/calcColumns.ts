@@ -379,14 +379,16 @@ const isIdName = (c: string) => /(^|_)id$/i.test(c);
  * mock-up has them: a date's parts and periods; arithmetic with another
  * column, ranges, and high or low for numbers; parts of text; and so on.
  * `taken` are the names in use; `stats`, a number column's range, if known.
- * `urls`: whether the text column holds URLs.
+ * `urls`: whether the text column holds URLs. `rowColumns`, the table's own
+ * columns, for counting a row's repeats (phase 6), whichever column it's from.
  */
 export const templatesFor = (
   c: string,
   kind: reltab.ColumnKind,
   taken: readonly string[],
   stats: NumberStats | null,
-  urls: boolean
+  urls: boolean,
+  rowColumns: readonly string[] = []
 ): TemplateItem[] => {
   const q = quoteId(c);
   const base = /_date$/.test(c) ? c.replace(/_date$/, "") : c;
@@ -438,8 +440,26 @@ export const templatesFor = (
   } else if (kind === "boolean") {
     add("As 1 or 0", "n", `CASE WHEN ${q} THEN 1 ELSE 0 END`);
   }
+  if (rowColumns.length > 0) {
+    if (list.length > 0) {
+      sep();
+    }
+    list.push({ kind: "template", t: repeatsTemplate(rowColumns, taken) });
+  }
   return list;
 };
+
+/**
+ * "Times this row appears" (phase 6, proposal 4): how many rows of the table
+ * have the same values in every column, as a window. Filtering it to more
+ * than 1 shows the repeated rows; pivoting by it counts them.
+ */
+export const repeatsTemplate = (rowColumns: readonly string[], taken: readonly string[]): CalcTemplate => ({
+  label: "Times this row appears",
+  name: uniqueName("copies", taken),
+  sql: `count(*) OVER (PARTITION BY ${rowColumns.map(quoteId).join(", ")})`,
+  example: "1 if it's unique",
+});
 
 // --- Queries for the formula bar and the templates ---
 

@@ -198,6 +198,24 @@ export const sqlExp = (sql: string, sqlType: string): SqlExp => ({
 
 export type ColumnExtendExp = ValExp | AsString | SqlExp;
 
+/**
+ * Whether a calculated column's SQL uses a window (`… OVER (…)`), outside
+ * its strings, quoted names and comments. A window looks across the rows of
+ * its select, so nothing (such as a filter's WHERE) may join that select.
+ */
+export const sqlHasWindow = (sql: string): boolean =>
+  /\bover\s*\(/i.test(
+    sql
+      .replace(/'(?:[^']|'')*'/g, "''")
+      .replace(/"(?:[^"]|"")*"/g, '""')
+      .replace(/--[^\n]*/g, "")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+  );
+
+/** Whether an extend's expression is a calculated column with a window (see sqlHasWindow). */
+export const isWindowExtendExp = (colExp: ColumnExtendExp): boolean =>
+  colExp.expType === "SqlExp" && sqlHasWindow(colExp.sql);
+
 const escRegEx = /[\0\n\r\b\t'"\x1a]/g;
 export const sqlEscapeMbString = (
   inStr: string | undefined | null

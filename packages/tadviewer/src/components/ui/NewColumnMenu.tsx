@@ -22,7 +22,7 @@ import {
 } from "../../calcColumns";
 import { NumFormatOptions } from "../../NumFormatOptions";
 import { ViewParams } from "../../ViewParams";
-import { ViewState } from "../../ViewState";
+import { ownColumns, ViewState } from "../../ViewState";
 import { ChevronRightGlyph, NewColumnGlyph } from "./glyphs";
 
 /** Whether the view's data source has calculated columns (DuckDB's do). */
@@ -83,9 +83,14 @@ const useTemplateData = (column: string, vs: ViewState) => {
       live = false;
     };
   }, [dbc, baseQuery, column, kind]);
+  // The table's own columns (not Rec, nor calculated ones), for "Times this row appears":
+  const rowColumns = React.useMemo(() => {
+    const calcs = new Set(vs.viewParams.calcColumns.map((c) => c.id));
+    return ownColumns(vs).filter((c) => !calcs.has(c));
+  }, [vs.baseSchema, vs.viewParams.calcColumns, vs.recordCount]);
   const items = React.useMemo(
-    () => templatesFor(column, kind, vs.baseSchema.columns, stats ?? null, urls),
-    [column, kind, vs.baseSchema, stats, urls]
+    () => templatesFor(column, kind, vs.baseSchema.columns, stats ?? null, urls, rowColumns),
+    [column, kind, vs.baseSchema, stats, urls, rowColumns]
   );
   React.useEffect(() => {
     let live = true;

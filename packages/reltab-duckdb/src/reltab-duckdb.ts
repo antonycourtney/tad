@@ -369,10 +369,10 @@ export class DuckDBDriver implements DbDriver {
     }
     if (kind.includes("aggregate")) {
       const what = fn.toLowerCase() === "count" ? "counts" : "totals";
-      return `${fn}() combines many rows into one, but a calculated column has a value for each row. To see ${what} by group, pivot the rows.`;
+      return `${fn}() combines many rows into one, but a calculated column has a value for each row. To see ${what} by group, pivot the rows; for each row's group, add OVER (PARTITION BY …).`;
     }
     if (kind.includes("window")) {
-      return `${fn}() looks across rows, which calculated columns can’t do yet.`;
+      return `${fn}() looks across rows: add OVER (…), such as ${fn}() OVER (ORDER BY …).`;
     }
     return why;
   }
