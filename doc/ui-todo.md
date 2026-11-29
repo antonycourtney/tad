@@ -193,6 +193,9 @@ Decided 2026-11-28: the new UI is the default from now on. The old UI (`TAD_UI=b
 ## Open questions
 
 - **Not forgotten — to come back to:** in the new UI's column list, hover styling sometimes shows only while the pointer moves, then goes when it stops, at first after opening the sidebar (reported 2026-11-26; it stops happening after a while). Not reproduced under Playwright. The overlay bug found while looking (ee6131c) is fixed, but it isn't the cause. Questions asked, still to answer: does a tooltip (the name's `title`) appear when the hover goes? Is Tad the active app at the time (opened from the command line, it may not be)? Is it a large table, or during a spinner? If it's the tooltip, show the name's tooltip only when the name is cut off.
+  - **Answers (2026-11-28):** it happens only on the external Dell (a second display, at 2× like the laptop's), after the window is dragged there from the built-in (main) display, and only for a while; enough focus changes fix it, not predictably. The hover flickers, with no tooltip. Tad is the active app, and its window has the focus. It isn't about large tables or the spinner (movie_metadata.csv does it).
+  - **Leading idea:** macOS gives each display its own Space, and Firefox had the same symptom from mouse entered/exited events for windows across Spaces (Mozilla bugs 1854862 and 1856615, fixed in Firefox 152 by ignoring them for windows not in the current Space; Cmd+H then Cmd+Tab worked around it). The hover is plain CSS `:hover`, so the browser's own idea of what's under the pointer is flickering.
+  - **To find out:** `TAD_DEBUG_POINTER=1 npm start` logs the pointer's events, the hovered element (every 40 ms), focus and the displays to `~/Library/Logs/Tad/pointer.log` (app/pointerDebug.ts, app/preload.js).
 - How many values should the value list show? Probably a few hundred.
 - Is Esc to revert enough, or is an explicit Cancel still needed? Decide after trying it on a large table.
 

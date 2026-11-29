@@ -16,6 +16,7 @@ const ipcMain = electron.ipcMain;
 import fs from "fs";
 import log from "electron-log/main";
 import * as fileExport from "./fileExport";
+import * as pointerDebug from "./pointerDebug";
 import * as reltab from "reltab";
 import {
   DataSourceId,
@@ -134,6 +135,9 @@ const create = async (openParams: OpenParams): Promise<BrowserWindow> => {
   }
 
   const win = new BrowserWindow(winProps);
+  if (pointerDebug.enabled()) {
+    pointerDebug.watch(win);
+  }
 
   if (openCount === 0) {
     // first window:
