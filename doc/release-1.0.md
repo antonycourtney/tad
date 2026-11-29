@@ -1,0 +1,158 @@
+# Releasing 1.0: what's left
+
+From a review of master (35345ab) and `doc/site` on 2026-11-29. The features are in. This lists what stands between master and a 1.0 release, and what the website needs before then. Progress is recorded at the end, as in the other plans.
+
+Items marked **For you** need the maintainer: credentials, machines, or a decision.
+
+## Where things stand
+
+- The Direct design is built, the old UI and grids are gone, and 92 of the 160 open issues are closed (`doc/github-issues.md`).
+- A great deal changed in a few days: the grid, the view controls, DuckDB 2.0.1, Electron 45, and version 5 of the file format.
+- The tests are good: 134 UI tests in 21 files, on Linux, Windows and macOS, plus the unit tests. But they run the built app in `dist/`, not the installers, and no one outside has used this version yet.
+- So what's left is about confidence and delivery, not features. No new features should go in before 1.0.
+
+## The app: before the release
+
+### 1. Check for updates at launch
+
+- **Now:** the only caller of `updater.checkForUpdates` is the menu item (`app/appMenu.ts`). Nothing checks at launch, on any platform.
+- **Why it matters for 1.0:** a release with this much new code will need a 1.0.1 soon after. Without a check at launch, a fix reaches only the people who think to look.
+- **What to build:**
+  - A quiet check some seconds after the first window shows, at most once a day.
+  - No dialog when Tad is up to date, offline, or the check fails. (Today's `autoUpdater.on("error")` shows an error box, which is right for the menu item and wrong for a background check.)
+  - When there's a newer version: a notice that doesn't block the window, naming the version, with a link to its release notes. macOS and Windows offer to install it; the Linux packages link to the releases page, as `checkGitHubRelease` does.
+  - A way to turn it off (a setting, or an environment variable for managed machines).
+- **While there:** the menu item's dialogs don't name the new version ("A new release of Tad is available"), and "Update downloaded, will  update..." quits the app as soon as it's dismissed. Say which version, and offer "Restart now" or "Later".
+- **Say so:** the check contacts GitHub. The Quick Start and the website's privacy line (below) should mention it.
+- **Done when:** a test with a stubbed feed shows the notice once for a newer version, nothing for the same version, and nothing when the feed can't be reached.
+
+### 2. A pre-release first
+
+- Publish 1.0.0-rc.1 as a GitHub **pre-release**, and leave it for about a week before 1.0.0.
+  - A pre-release isn't the repository's "latest" release, so the website's links and `checkGitHubRelease` don't pick it up.
+  - electron-updater shouldn't offer a pre-release to 0.14.0 either, since `allowPrerelease` is off unless the running version is itself a pre-release. Check this rather than rely on it.
+- Ask for testers where the users are: the mailing list, and a comment on the issues this release fixes.
+- **For you:** publishing, and deciding when the week is up.
+
+### 3. The packaged builds, on real machines
+
+`doc/github-issues.md` lists several things as not verified. Before 1.0, on installed builds:
+
+- [ ] **Windows 10 or 11:** the installer and the portable build. Open a CSV and a Parquet file by double-click. Check that Tad doesn't keep a file locked while it's open (#212). Help has About and Check for Updates.
+- [ ] **Ubuntu or Debian:** install the `.deb` over 0.14's `tad` package, and check that it's replaced (`Conflicts` and `Replaces`). Cancel the first Open dialog (#146).
+- [ ] **Fedora or openSUSE:** the `.rpm`, over 0.14's (`Obsoletes`).
+- [ ] **Flatpak:** the files in `packaging/flatpak` have never been built.
+- [ ] **macOS, Intel and Apple silicon:** install each. Drag a window between two displays (the stale frame workaround).
+- [ ] **A machine with 8 GB:** open a 1–2 GB CSV. The large-file timings came from a 64 GB Mac.
+- [ ] **#170 and #278:** closed as fixed, but not checked.
+- [ ] **Saved views from 0.14:** the bundled examples are version 1 files and a UI test opens them. Open a few real `.tad` files saved by 0.14 as well.
+
+**For you:** most of these need machines CI doesn't have.
+
+### 4. Release mechanics
+
+- [ ] **Versions.** All 13 packages and `lerna.json` still say 0.14.0.
+- [ ] **Both Mac builds.** CI runs `npm run dist` once on `macOS-latest`, which builds one architecture. The website offers two. Build both (`dist` and `dist-arm64`), and check that `latest-mac.yml` lists both, so each Mac updates to its own build.
+- [ ] **The update from 0.14.0.** On an Intel Mac and an Apple silicon Mac with 0.14.0 installed, check that Check for Updates finds 1.0 and installs the right build.
+- [ ] **Signing and notarization.** The Apple certificate and the notarization login were last used in June 2024. Run a signed, notarized build early, so that an expired certificate isn't found on release day. **For you.**
+- [ ] **Release notes.** `doc/ui-todo.md` has a draft covering the filter changes. The notes also need what users will notice or trip over:
+  - the Linux package is now `tadviewer` (the command is still `tad`);
+  - `.tad` files saved by 1.0 can't be read by 0.14;
+  - the Rec column is hidden when a table opens;
+  - filters treat NULL differently, and alphabetical comparisons on text are read-only;
+  - numbers follow the system region's separators, and dark mode follows the system;
+  - for code that uses aggtree: internal columns are named `_tad_…`.
+- [ ] **README.** It says the grid is SlickGrid, shows screenshots from 2023, and lists four formats. Update it for the new grid, the new formats and the Quick Start.
+
+## The app: if time allows
+
+- **Sign the Windows build.** Windows was half of 0.14.0's installer downloads (35,870 of 71,672), and CI has no signing step for it, so Windows warns about an unknown publisher. It needs a certificate. **For you.**
+- **The decisions in §8 of `doc/github-issues.md`,** such as closing CSV editing (#51) as not planned. A tidy tracker on release day shows the project is looked after.
+
+## For 1.1
+
+Left out of 1.0 on purpose:
+
+- the CSV import options and column types UI (#241, #70), whose backend is in;
+- filtering on totals (#131);
+- an order of your own for a text pivot (phase 6, proposal 5);
+- line numbers (#134), saved filters (#287), link text for URLs (#264), fonts (#298);
+- ARM builds for Linux and Windows (#303).
+
+## The website: before the release
+
+1. **Deploying it.** GitHub Pages is set to serve `/docs` on master, which no longer exists, so changes to `doc/site` don't reach tadviewer.com. Deploy `doc/site` with a workflow, or point Pages at a branch that holds it. **For you** (repository settings).
+2. **Measuring the release.** The page's Google Analytics tag is Universal Analytics, which stopped recording in 2023. Either replace it with a counter that doesn't track people, counting visits and download clicks by platform, or remove it. **For you** to decide.
+3. **The caveat above the download buttons.** "Tad is a perpetual work-in-progress hobby project, so you are likely to encounter bugs… If you're comfortable with that caveat, pick your platform" is the last thing a visitor reads before deciding. It no longer describes the app. Replace it with one line: where to report a problem.
+4. **The downloads, for 1.0.**
+   - New file names: `tadviewer_1.0.0_amd64.deb`, and the portable Windows build.
+   - Apple silicon first, labelled "Mac (Apple silicon)" without "M1/M2". "Mac (Intel)" rather than "x86". Plain "Windows" and "Linux (.deb)".
+   - One main button for the visitor's own system, with every download listed under it.
+   - Mention the package managers that already carry Tad: Homebrew's cask, Chocolatey, Scoop.
+   - The four buttons share one `id` (`download-latest-release`); ids must be unique.
+
+## The website: changes worth making
+
+- **A headline that says what Tad does.** "A better way to view & analyze data" could describe any data tool, and "Get Started" only scrolls to News. Put the download in the header. (Copy below.)
+- **Show a pivot being built.** A 10–15 second loop of dragging two columns to Rows and one to Columns shows what's different about Tad faster than text. `e2e/quickstart-shots.e2e.ts` already drives the app for the screenshots, and Playwright can record video.
+- **Say why to trust it.**
+  - In use since 2017, about 266,000 downloads, MIT licensed.
+  - A measured speed, with the machine named: a 50-million-row CSV (5.9 GB) opened in 2.8 seconds on an M-series Mac with 64 GB (`doc/github-issues.md`, §9).
+- **Say where the data goes.** No account. Files are read on your machine and stay there. The app has no usage tracking. Once the update check is in, say that it contacts GitHub.
+- **"What's new in 1.0",** with three or four pictures: a column pivot with colours, the filter bar with a histogram, calculated columns, dark mode.
+- **Release notes on their own page.** The home page carries every release back to 2017. Keep 1.0's summary there and move the rest.
+- **For search and sharing:**
+  - there's no meta description;
+  - the title could name what people search for: "Tad: a free CSV and Parquet viewer with a pivot table";
+  - "DuckDb" is spelled DuckDB;
+  - the formats listed leave out JSON, Excel and dataset folders;
+  - `og:image` is an `http:` URL.
+- **Say who makes it.** A footer with the maintainer's name, the year it started, the licence and the GitHub link. People deciding whether to install something look for this.
+- **The mailing list, higher up.** Until 1.0's update check is on users' machines, the list is the only way to tell existing users about a release. Its form is at the bottom, under Contact. **For you:** confirm with one sign-up that the list is live (#88).
+- **Contact.** The page says to email feedback; the app's Help menu now opens GitHub issues. Say the same thing in both.
+- **Small fixes:**
+  - `user-scalable=no` in the viewport tag stops people zooming on phones;
+  - the IE 8 shims can go.
+
+### The look
+
+The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large rounded buttons. The app is now quiet, with Inter and little ink. The Quick Start already has its own light and dark styles without Bootstrap. Using those for the home page would make the site and the app look like one product, and would drop Bootstrap, jQuery and the web font request.
+
+### Proposed copy
+
+**Headline:** Open any data file. Pivot it in seconds.
+
+**Under it:** Tad is a free, open-source desktop viewer for CSV, Parquet, JSON, Excel, SQLite and DuckDB files, with a fast pivot table built in. Millions of rows, all on your machine.
+
+**Button:** Download for macOS (or Windows, or Linux, by the visitor's system). Under it, in small text: "Version 1.0 · other downloads · `brew install --cask tad`".
+
+**Three points, in place of the current three:**
+
+- **Opens big files fast.** A 50-million-row CSV opens in seconds. Parquet opens at once. DuckDB does the work.
+- **A pivot table you build by dragging.** Rows, columns, totals, calculated columns and colours by value, without writing a formula or a query.
+- **Fits how you work.** `tad sales.parquet` from a terminal, or `some-command | tad`. Save a view, or export it as CSV or Parquet.
+
+**In place of the caveat:** Tad is free and open source (MIT). Found a problem? Use Help › Report a Problem or Suggest a Feature…
+
+## A suggested order
+
+1. The update check (app §1), since it must be in the build that goes out.
+2. Versions, both Mac builds, and a signed, notarized build (app §4).
+3. Release notes and README.
+4. The website: deploying, the downloads section, the caveat, the headline and copy.
+5. 1.0.0-rc.1 as a pre-release; the checks on real machines (app §3) during its week.
+6. Fixes from the week, then 1.0.0, then the website's links and the mailing list.
+
+## Progress
+
+### App §1, the update check at launch: done (2026-11-29)
+
+- **The check** (`app/updater.ts`, `app/updateCheck.ts`): 10 seconds after launch, at most once a day, Tad asks GitHub's API for the latest release (which leaves out pre-releases). It's the same check on every platform. Development builds don't check.
+- **Nothing shows** when Tad is up to date, offline, or the check fails. It logs the failure and tries again the next day.
+- **A newer version** shows a toast at the bottom of the window for 30 seconds: "Tad 1.0.1 is available · What's new · Install…". "What's new" opens the release's page. "Install…" uses electron-updater on macOS and Windows; on Linux it's "Download…" and opens the release's page.
+- **Turning it off:** "Check for Updates at Launch", a checkbox after Check for Updates… (in the Help menu; in the Tad menu on macOS), or `TAD_NO_UPDATE_CHECK=1`. It's kept in `update-check.json` in the user data folder.
+- **The menu item's dialogs** name the version ("Tad 1.0.1 is available. You have 0.14.0.") with Install, What's New and Later. Once downloaded: "Restart Now" or "Later", which installs at the next quit. Errors show only when the user asked for the check or the install.
+- **Versions compare** with pre-releases first (1.0.0-rc.1 < 1.0.0), so an rc.1 user is offered 1.0.0.
+- **Say so:** the Quick Start has a new section, "Your data, and updates". It says what Tad goes online for: DuckDB extensions the first time a file needs one, and the daily check. The website gets the same line with its copy (§4).
+- **Tests** (`e2e/update-check.e2e.ts`): the version and once-a-day logic, plus the window against a feed the test serves (`TAD_UPDATE_FEED`, only with `TAD_TEST_HOOKS`). A newer version shows the notice once, the next launch that day doesn't check, and the same version, a failing feed, an unreachable feed and `TAD_NO_UPDATE_CHECK` show nothing.
+- **Not tested here:** "Install…" itself. electron-updater only runs in a packaged build, so it's part of the check from 0.14.0 in §4 and the rc.1 week.
