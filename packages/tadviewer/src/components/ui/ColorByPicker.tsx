@@ -6,8 +6,9 @@
  * its values in the pivot rows (the plan's findings for phase 5).
  */
 import * as React from "react";
-import { AggFn, Schema } from "reltab";
-import { aggChoices, aggLabel, aggTitle } from "./aggs";
+import { Schema } from "reltab";
+import type { ViewParams } from "../../ViewParams";
+import { aggLabel, aggTitleFor, columnAggChoices, ViewAgg } from "./aggs";
 import { ColumnSelect } from "./ColumnSelect";
 import { ChevronDown } from "./icons";
 import "./ui.css";
@@ -16,6 +17,7 @@ import "./ui.css";
 export const OWN_VALUES = "Its own values";
 
 export const ColorByPicker: React.FC<{
+  vp: ViewParams;
   schema: Schema;
   /** The number columns to choose from. */
   choices: string[];
@@ -24,13 +26,13 @@ export const ColorByPicker: React.FC<{
   /** Another column was chosen (a setting of the columns' own). */
   own: boolean;
   /** The source's aggregation, when the view is pivoted. */
-  agg: AggFn | null;
-  onAggChange: (fn: AggFn) => void;
+  agg: ViewAgg | null;
+  onAggChange: (fn: ViewAgg) => void;
   /** A column, or "" for the columns' own values. */
   onChange: (by: string) => void;
   /** The columns can be colored by their own values (number columns). */
   ownOK?: boolean;
-}> = ({ schema, choices, value, own, agg, onAggChange, onChange, ownOK = true }) => {
+}> = ({ vp, schema, choices, value, own, agg, onAggChange, onChange, ownOK = true }) => {
   const name = (c: string) => (c === "" ? OWN_VALUES : schema.displayName(c));
   return (
     <ColumnSelect
@@ -55,10 +57,10 @@ export const ColorByPicker: React.FC<{
                 className="tui-aggsel"
                 value={agg}
                 aria-label={`How ${name(value)} is combined`}
-                onChange={(e) => onAggChange(e.target.value as AggFn)}
+                onChange={(e) => onAggChange(e.target.value as ViewAgg)}
               >
-                {aggChoices(schema.columnType(value)).map((fn) => (
-                  <option key={fn} value={fn} title={aggTitle(fn)}>
+                {columnAggChoices(vp, schema, value).map((fn) => (
+                  <option key={fn} value={fn} title={aggTitleFor(vp, schema, value, fn)}>
                     {aggLabel(fn)}
                   </option>
                 ))}

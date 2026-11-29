@@ -12,14 +12,20 @@
  * them below, each key's values are.
  */
 import * as reltab from "reltab";
+import type { AggSpec, AggSpecMap } from "./aggtree";
 import {
+  aggAsFormula,
+  aggFormula,
+  aggResultKind,
   and,
+  combineAggFormulas,
   cast,
   caseWhen,
   col,
   ColumnType,
   constVal,
   DataSourceConnection,
+  ensureDialectColumnType,
   FilterExp,
   QueryExp,
   Scalar,
@@ -215,34 +221,137 @@ export const spreadColumns = (
   return out;
 };
 
-/** The base query with the spread's columns added (the totals are the values themselves). */
+/** The column for a spread column's i-th formula input (see spreadQuery). */
+export const spreadInputId = (scId: string, i: number): string => `${scId}_in${i}`;
+
+/** How a column pivot's value is shown in its keys' columns (phase 6): as it is, or its change from the previous key. */
+export type ShowAs = "value" | "change" | "pctChange";
+
+/** How the spread's values are aggregated and shown (see spreadQuery and spreadAggMap). */
+export interface SpreadAggOptions {
+  /** Each value's (or a column that colours one's) aggregation, a formula's included. */
+  aggMap?: AggSpecMap;
+  /** How each value is shown; as it is, if it's not here. */
+  showAs?: { [value: string]: ShowAs };
+  /** The keys are in descending order (the previous key is the column to the right). */
+  newestFirst?: boolean;
+}
+
+const showsChange = (o: SpreadAggOptions, sc: SpreadColumn): ShowAs | null => {
+  const how = o.showAs?.[sc.value];
+  return how != null && how !== "value" && sc.kind !== "tot" ? how : null;
+};
+
+/** The columns a key's or subtotal's column is aggregated from: a formula's inputs, or the value itself for a change. */
+const spreadInputs = (o: SpreadAggOptions, sc: SpreadColumn): string[] => {
+  const spec = o.aggMap?.[sc.value];
+  if (sc.kind === "tot") {
+    return [];
+  }
+  if (spec != null && typeof spec !== "string") {
+    return spec.inputs.map(([, c]) => c);
+  }
+  return showsChange(o, sc) !== null ? [sc.value] : [];
+};
+
+/**
+ * The base query with the spread's columns added (the totals are the values
+ * themselves). Where a key's column is aggregated by a formula (a value's
+ * own, or its change from the previous key), each of the formula's inputs
+ * gets a column for the key too (spreadInputId), so that the key's column is
+ * the formula of its own inputs' aggregates. A change has no value in a
+ * single row (a leaf row), so there its column is NULL.
+ */
 export const spreadQuery = (
   base: QueryExp,
   schema: Schema,
   colPivot: string[],
-  columns: SpreadColumn[]
+  columns: SpreadColumn[],
+  o: SpreadAggOptions = {}
 ): QueryExp => {
   let q = base;
   for (const sc of columns) {
     if (sc.kind !== "tot") {
-      q = q.extend(sc.id, caseWhen(keyCondition(colPivot, sc.key, schema), col(sc.value)), {
-        displayName: sc.id,
+      const cond = keyCondition(colPivot, sc.key, schema);
+      spreadInputs(o, sc).forEach((input, i) => {
+        q = q.extend(spreadInputId(sc.id, i), caseWhen(cond, col(input)), { displayName: spreadInputId(sc.id, i) });
       });
+      const how = showsChange(o, sc);
+      const exp =
+        how === null
+          ? caseWhen(cond, col(sc.value))
+          : cast(constVal(null), ensureDialectColumnType(schema.dialect, changeType(o, sc.value, how, schema)));
+      q = q.extend(sc.id, exp, { displayName: sc.id });
     }
   }
   return q;
 };
 
-/** Each spread column's aggregation: its value's. */
+/**
+ * Each spread column's aggregation: its value's, from the key's own inputs
+ * (see spreadQuery). With `showAs` a change, a key's or a subtotal's column
+ * is its aggregate less the previous key's (as a fraction of the previous
+ * one's size, for "pctChange"); the first key's is blank, and the total
+ * stays a total. The previous key is the one before in the keys' order, so
+ * with the newest first it's the column to the right.
+ */
 export const spreadAggMap = (
-  aggMap: { [cid: string]: reltab.AggFn },
-  columns: SpreadColumn[]
-): { [cid: string]: reltab.AggFn } => {
-  const out = { ...aggMap };
-  for (const sc of columns) {
-    if (aggMap[sc.value] !== undefined) {
-      out[sc.id] = aggMap[sc.value];
+  aggMap: AggSpecMap,
+  columns: SpreadColumn[],
+  opts: Omit<SpreadAggOptions, "aggMap"> & { schema?: Schema } = {}
+): AggSpecMap => {
+  const o: SpreadAggOptions = { ...opts, aggMap };
+  const out: AggSpecMap = { ...aggMap };
+  // A key's column, aggregated from its own inputs:
+  const own = (sc: SpreadColumn, sqlType: string): AggSpec | undefined => {
+    const spec = aggMap[sc.value];
+    if (sc.kind === "tot") {
+      return spec;
     }
+    if (spec != null && typeof spec !== "string") {
+      return aggFormula(spec.sql, spec.inputs.map(([fn], i) => [fn, spreadInputId(sc.id, i)]), spec.sqlType);
+    }
+    return showsChange(o, sc) !== null ? aggAsFormula(spec ?? "sum", spreadInputId(sc.id, 0), sqlType) : spec;
+  };
+  for (const sc of columns) {
+    const how = showsChange(o, sc);
+    if (how === null) {
+      const spec = own(sc, "");
+      if (spec !== undefined) {
+        out[sc.id] = spec;
+      }
+      continue;
+    }
+    const sqlType = changeType(o, sc.value, how, opts.schema);
+    // The previous column of the same value and kind (a subtotal's, at its level):
+    const same = columns.filter((c) => c.value === sc.value && c.kind === sc.kind && c.key.length === sc.key.length);
+    const at = same.indexOf(sc);
+    const prev = opts.newestFirst ? same[at + 1] : same[at - 1];
+    if (prev === undefined) {
+      out[sc.id] = aggFormula("NULL", [], sqlType);
+      continue;
+    }
+    const x = own(sc, sqlType) as reltab.AggFormula;
+    const y = own(prev, sqlType) as reltab.AggFormula;
+    out[sc.id] = combineAggFormulas(
+      x,
+      y,
+      how === "change" ? (a, b) => `${a} - ${b}` : (a, b) => `(${a} - ${b}) * 1.0 / nullif(abs(${b}), 0)`,
+      sqlType
+    );
   }
   return out;
+};
+
+/** The SQL type of a value's change (an integer's is an integer; a % change, a real). */
+const changeType = (o: SpreadAggOptions, value: string, how: ShowAs, schema?: Schema): string => {
+  const spec = o.aggMap?.[value];
+  if (how === "pctChange") {
+    return "DOUBLE";
+  }
+  if (spec != null && typeof spec !== "string") {
+    return spec.sqlType;
+  }
+  const kind = (spec != null ? aggResultKind(spec) : null) ?? schema?.columnType(value).kind;
+  return kind === "integer" ? "BIGINT" : "DOUBLE";
 };

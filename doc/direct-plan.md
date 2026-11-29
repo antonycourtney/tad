@@ -411,7 +411,7 @@ Implementation started 2026-11-28, working autonomously. Choices made along the 
   - Date formats are for dates and for `date_trunc` columns. Timestamps with times keep Tad's format.
   - There's no default format for dates: the mock-up has no Date default card, so each date column has its own format (ISO until it's changed). This replaces the planned `defaultFormats.date`.
   - Export writes the flat rows with the working calculated columns.
-- Not yet: a formula over aggregates (journey 4's margin, sum(profit) / sum(sales)) is one of phase 6's gaps. Interrupting DuckDB queries is still left over from phase 0.
+- Not yet: a formula over aggregates (journey 4's margin, sum(profit) / sum(sales)) is one of phase 6's gaps. (Done since: phase 6, proposal 1.) Interrupting DuckDB queries is still left over from phase 0.
 
 ### Phase 4: done (2026-11-28)
 
@@ -476,7 +476,7 @@ Implementation started 2026-11-28, working autonomously. Choices made along the 
   - In a pivoted view, the source's aggregation shows in the By button ("profit · Sum"), and changes at the foot of the list ("In pivot rows, profit shows Sum"). It's the source column's own aggregation, so it changes wherever that column shows.
   - The note about values below zero uses the top level's range of the source. The mock-up looks at the rows.
   - A value coloured by one of the column pivot's own columns isn't coloured.
-- Not yet: journey 4's Margin needs a formula over aggregates (phase 6), so the journey's count of 24 actions waits for it.
+- Not yet: journey 4's Margin needs a formula over aggregates (phase 6), so the journey's count of 24 actions waits for it. (Since phase 6's proposal 1, Margin is a calculated column set to Of the totals; the count hasn't been redone.)
 
 ### Phase 0's leftover, interrupting stale queries: done (2026-11-28)
 
@@ -737,3 +737,36 @@ In the journeys, the operations in the table above are the only ones this change
 - **Decided:** the menu offers it under every column, since it's about the row; its example says "1 if it's unique" rather than a computed value.
 - The window runs with each query of the view (each page of rows), so on a very large table the view is slower while the column exists.
 - Tests: reltab-duckdb's window tests (the check, and counts under filters), the template's unit test, and an e2e test in `calc-columns.e2e.ts`.
+
+### Phase 6, proposal 1: formulas over aggregates ("Of the totals"): done (2026-11-29)
+
+- A calculated column whose formula names number columns has one more aggregation, "Of the totals": its formula worked out from its inputs' sums. So Margin = Profit / Sales shows sum(Profit) / sum(Sales) in each group, in the totals row and under each key of a column pivot.
+- It's in the Aggregate choices of the header menu, the column card, the Values chip and the By picker. The formula it stands for shows under the choice ("= sum(Profit) / sum(Sales)") and in its tooltip.
+- Leaf rows keep their own value (the row's margin), so the column can still be filtered and its histogram is the rows'.
+- Groups sort by it, and colours by value use its group values.
+- **In reltab:** an `AggColSpec` can be `{ id, formula }`, an `AggFormula`. That's SQL with a slot for each input's aggregate, filled in when the query is rendered. Its SQL goes through the calculated columns' safety check, with the slots as NULLs.
+- **In aggtree:** the tree's aggregation map takes formulas (`AggSpec`), for its levels, sort queries, level ranges and totals. Under a column pivot, each input gets a column for each key (inside the key's CASE), so each key's value is the formula of that key's own totals.
+- **Decided:** each input is summed, as proposed. It's offered only when every column the formula names is a number, and not for a window (which already looks across rows).
+- **Decided:** a column set to Of the totals goes back to its type's default if its formula is edited so that it no longer qualifies; the setting itself is kept.
+- **Decided:** the column list's tag and the Values chip say "Of totals", which is shorter. The menus and the column pivot's block title say "Of the totals".
+- **Not yet:** the column list's row is tight with both the fx mark and the tag, so a short name like Margin shows as "M…". The row's layout needs a look.
+- **Not done: filtering on totals** (a HAVING filter, #131). It needs a design: which level of the pivot a filter on a group's total applies to, and how its chip differs from a row filter's.
+- Tests:
+  - reltab-duckdb: a formula equals the average it should, and a forbidden function is refused.
+  - aggtree's `formulas.test.ts`, on DuckDB: groups, the totals row, the leaf rows, sorting, and per key under a column pivot.
+  - Unit tests of the formula (`totalsFormula`) and of the view's setting.
+  - e2e: "a margin of the totals, and Sales shown as the % change…" in `col-pivots.e2e.ts`.
+
+### Phase 6, proposal 3: comparing pivoted columns ("Show as"): done (2026-11-29)
+
+- A Values chip's menu has "Show as" under its aggregations: Values, Change from the previous, and % change from the previous. The chip reads "Sum · % change", and so does the value's block title ("Sales · Sum · % change"). A column's sort chip and tooltip say "Sales in 2023, % change".
+- The first key's column is blank, and the total stays a total. Subtotals compare with the previous subtotal at their level.
+- A % change shows as a percentage with one decimal place (12.5%), whatever the value's format; a change keeps the value's format.
+- The changes are computed in SQL, as formulas over the keys' aggregates (built on proposal 1's), so they sort and colour like any other column. Keys get their own colour range, as before, so the total's size doesn't swamp the changes.
+- A change has no value in a single row, so leaf rows are blank in those columns.
+- **Decided:** % change is (this − previous) / |previous|, so a loss shrinking toward a profit reads as an increase. It's blank where the previous is 0.
+- **Decided:** "previous" is the key before in the keys' order. With Newest first, that's the column to the right, so the newest column shows its growth and the oldest is blank.
+- **Decided:** when keys are nested (Year › Quarter), a key compares with the one before it across the outer keys: Q1 2024 with Q4 2023.
+- Changes are plain arithmetic, so they skip the DuckDB-only safety check (`isPlainArithmetic`) and work on every data source.
+- It's stored per value in the column pivot options (`showAs`).
+- Tests: aggtree's `formulas.test.ts` (change, % change, with the newest first, of a formula, and the leaf rows), and the e2e test above, which checks East's % changes, the total, the margins under each year and a sort by 2023's % change.

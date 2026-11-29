@@ -47,7 +47,8 @@ import { ViewParams } from "../../ViewParams";
 import * as aggtree from "aggtree";
 import * as calcActions from "../../calcActions";
 import { CP_CAP, CP_MAX, Spread } from "../../colPivots";
-import { aggChoices, aggLabel } from "./aggs";
+import { aggLabel, aggShortLabel, aggTitleFor, columnAggChoices, formulaNote, SHOW_AS, showAsLabel, ViewAgg } from "./aggs";
+import type { ShowAs } from "aggtree";
 import { ColumnSelect } from "./ColumnSelect";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ColPivotGlyph, PivotGlyph, SortRowsGlyph, TickGlyph, ValuesGlyph } from "./glyphs";
@@ -273,7 +274,11 @@ const LeafLabel: React.FC<{
   </div>
 );
 
-/** A value chip's aggregation: a button with the choices for its type. */
+/**
+ * A value chip's aggregation: a button with the choices for its type, and
+ * how its keys' columns show it (phase 6: the values, or the change from
+ * the previous key).
+ */
 const ValueAgg: React.FC<{
   column: string;
   schema: Schema;
@@ -281,17 +286,20 @@ const ValueAgg: React.FC<{
   stateRef: StateRef<AppState>;
 }> = ({ column, schema, viewParams, stateRef }) => {
   const agg = viewParams.getAggFn(schema, column);
+  const how = viewParams.showAs(column);
   const label = schema.displayName(column);
+  const fx = agg === "ofTotals" ? formulaNote(viewParams, schema, column) : null;
+  const shown = aggShortLabel(agg) + (how !== "value" ? " · " + showAsLabel(how) : "");
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
           className="tui-aggb"
-          aria-label={`${label}: ${aggLabel(agg)}. Change how values are combined`}
-          title="How values are combined"
+          aria-label={`${label}: ${shown}. Change how values are combined and shown`}
+          title="How values are combined and shown"
         >
-          {aggLabel(agg)}
+          {shown}
           <ChevronDown size={11} strokeWidth={1.8} />
         </button>
       </DropdownMenu.Trigger>
@@ -304,12 +312,17 @@ const ValueAgg: React.FC<{
         >
           <DropdownMenu.RadioGroup
             value={agg}
-            onValueChange={(v) => columnActions.setAggs([column], v as any, stateRef)}
+            onValueChange={(v) => columnActions.setAggs([column], v as ViewAgg, stateRef)}
           >
-            {aggChoices(schema.columnType(column))
+            {columnAggChoices(viewParams, schema, column)
               .filter((a) => a !== "null")
               .map((a) => (
-                <DropdownMenu.RadioItem key={a} value={a} className="tui-mi">
+                <DropdownMenu.RadioItem
+                  key={a}
+                  value={a}
+                  className="tui-mi"
+                  title={aggTitleFor(viewParams, schema, column, a)}
+                >
                   <span>{aggLabel(a)}</span>
                   {a === agg ? (
                     <span className="tui-mi-check">
@@ -318,6 +331,24 @@ const ValueAgg: React.FC<{
                   ) : null}
                 </DropdownMenu.RadioItem>
               ))}
+          </DropdownMenu.RadioGroup>
+          {fx !== null ? <div className="tui-mnote tui-fxnote">{fx}</div> : null}
+          <DropdownMenu.Separator className="tui-sep" />
+          <DropdownMenu.Label className="tui-mlabel">Show as</DropdownMenu.Label>
+          <DropdownMenu.RadioGroup
+            value={how}
+            onValueChange={(v) => columnActions.setShowAs(column, v as ShowAs, stateRef)}
+          >
+            {SHOW_AS.map((s) => (
+              <DropdownMenu.RadioItem key={s.how} value={s.how} className="tui-mi" title={s.title}>
+                <span>{s.label}</span>
+                {s.how === how ? (
+                  <span className="tui-mi-check">
+                    <TickGlyph size={13} stroke={2} />
+                  </span>
+                ) : null}
+              </DropdownMenu.RadioItem>
+            ))}
           </DropdownMenu.RadioGroup>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

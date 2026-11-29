@@ -16,7 +16,8 @@ import * as edits from "./columnEdits";
 import * as sel from "./columnSelection";
 import { ColumnSelection } from "./columnSelection";
 import { pivotHideToasts, PIVOT_HIDE_TOASTS } from "./components/ui/prefs";
-import { aggLabel } from "./components/ui/aggs";
+import { aggLabel, showAsLabel, ViewAgg } from "./components/ui/aggs";
+import type { ShowAs } from "aggtree";
 import { ChangeOptions } from "./undo";
 import { ColorSettings, ViewParams } from "./ViewParams";
 import { ownColumns, ViewState } from "./ViewState";
@@ -195,6 +196,17 @@ export const setColPivotOptions = (
   commit(stateRef, edits.setColPivotOptions(vp, patch));
 };
 
+/** How a column pivot's value shows in its keys' columns (phase 6). */
+export const setShowAs = (column: string, how: ShowAs, stateRef: StateRef<AppState>): void => {
+  const { vp, schema } = current(stateRef);
+  const { [column]: _old, ...rest } = vp.colPivotOptions.showAs ?? {};
+  const showAs = how === "value" ? rest : { ...rest, [column]: how };
+  commit(stateRef, edits.setColPivotOptions(vp, { showAs }), {
+    text: `${schema.displayName(column)}: ${how === "value" ? "the values" : showAsLabel(how).toLowerCase() + " from the previous"}`,
+    n: 1,
+  });
+};
+
 // --- Sort ---
 
 export const setSortDir = (
@@ -229,14 +241,18 @@ export const sortBy = (cs: string[], dir: edits.SortDirection, stateRef: StateRe
 
 // --- Aggregation ---
 
-export const setAggs = (cs: string[], agg: AggFn, stateRef: StateRef<AppState>): void => {
+export const setAggs = (cs: string[], agg: ViewAgg, stateRef: StateRef<AppState>): void => {
   const { vp, schema } = current(stateRef);
   const { vp: next, applied } = edits.setAggs(vp, schema, cs, agg);
   const skipped = cs.length - applied.length;
   commit(stateRef, next, {
     text:
       `Set ${nCols(applied.length)} to ${aggLabel(agg)}` +
-      (skipped > 0 ? `. Skipped ${nCols(skipped, "text column")}` : ""),
+      (skipped > 0
+        ? agg === "ofTotals"
+          ? `. Skipped ${nCols(skipped)}: only formulas of number columns have totals to work from`
+          : `. Skipped ${nCols(skipped, "text column")}`
+        : ""),
     n: applied.length,
   });
 };

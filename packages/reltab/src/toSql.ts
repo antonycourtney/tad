@@ -2,7 +2,7 @@
  * various unpagedQueryToSql functions, for transforming reltab QueryRep trees to SQLQueryAST trees
  */
 
-import { SQLDialect } from "./dialect";
+import { ensureDialectColumnType, SQLDialect } from "./dialect";
 import {
   TableQueryRep,
   ProjectQueryRep,
@@ -147,6 +147,22 @@ const groupByQueryToSql = (
 
   // emulate the uniq and null aggregation functions:
   const aggExprs: SQLSelectListItem[] = aggs.map((aggSpec) => {
+    if (typeof aggSpec !== "string" && !Array.isArray(aggSpec)) {
+      // A formula over aggregates (phase 6):
+      const { id, formula } = aggSpec;
+      return {
+        colExp: {
+          expType: "aggFormula",
+          sql: formula.sql,
+          inputs: formula.inputs.map(([fn, cid]) => {
+            const ct = inSchema.columnType(cid);
+            return { aggFn: fn === "null" && colIsString(ct) ? "nullstr" : fn, exp: col(cid), colType: ct };
+          }),
+        },
+        colType: ensureDialectColumnType(dialect, formula.sqlType),
+        as: id,
+      };
+    }
     let aggStr: AggFn;
     let cid;
     let colExp: SQLValExp;
@@ -444,7 +460,8 @@ const canExtendInPlace = (dialect: SQLDialect, subSel: SQLSelectAST, colExp: Col
     return false;
   }
   const aggregates =
-    subSel.groupBy.length > 0 || subSel.selectCols.some((c) => c.colExp.expType === "agg");
+    subSel.groupBy.length > 0 ||
+    subSel.selectCols.some((c) => c.colExp.expType === "agg" || c.colExp.expType === "aggFormula");
   if (!aggregates) {
     return true;
   }

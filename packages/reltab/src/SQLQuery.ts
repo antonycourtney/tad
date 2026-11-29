@@ -18,7 +18,14 @@ export const mkAggExp = (aggFn: AggFn, exp: ValExp): SQLAggExp => ({
   exp,
 });
 
-export type SQLValExp = ColumnExtendExp | SQLAggExp;
+/** An aggregate formula in a select list (see AggFormula): each input's aggregate is rendered into its slot. */
+export interface SQLAggFormulaExp {
+  expType: "aggFormula";
+  sql: string;
+  inputs: { aggFn: AggFn; exp: ValExp; colType: ColumnType }[];
+}
+
+export type SQLValExp = ColumnExtendExp | SQLAggExp | SQLAggFormulaExp;
 
 export type SQLSelectListItem = {
   colExp: SQLValExp;

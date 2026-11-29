@@ -64,3 +64,54 @@ export const aggResultKind = (fn: AggFn): "real" | "integer" | null => {
       return null;
   }
 };
+
+/**
+ * An aggregate formula (doc/direct-plan.md, phase 6): SQL over its inputs'
+ * aggregates, such as sum(Profit) / sum(Sales), in a groupBy. In `sql`,
+ * aggSlot(i) marks where the i-th input's aggregate goes; it's checked as a
+ * calculated column's SQL is, with the slots as NULLs.
+ */
+export interface AggFormula {
+  expType: "AggFormula";
+  sql: string;
+  /** Each input: its aggregation and its column. */
+  inputs: [AggFn, string][];
+  /** The SQL type name of the result. */
+  sqlType: string;
+}
+
+/** Where the i-th input's aggregate goes in an AggFormula's SQL. (A NUL can't be in a checked expression.) */
+export const aggSlot = (i: number): string => `\u0000${i}\u0000`;
+
+const SLOT_RE = /\u0000(\d+)\u0000/g;
+
+/** An aggregate formula's SQL, with each slot replaced by `f(i)`. */
+export const fillAggSlots = (sql: string, f: (i: number) => string): string =>
+  sql.replace(SLOT_RE, (_, i) => f(Number(i)));
+
+export const aggFormula = (sql: string, inputs: [AggFn, string][], sqlType: string): AggFormula => ({
+  expType: "AggFormula",
+  sql,
+  inputs,
+  sqlType,
+});
+
+
+/** An aggregation of one column, as a formula (its aggregate alone). */
+export const aggAsFormula = (fn: AggFn, cid: string, sqlType: string): AggFormula =>
+  aggFormula(aggSlot(0), [[fn, cid]], sqlType);
+
+/**
+ * Two formulas combined by `f`, which gets each one's SQL (in parentheses)
+ * and gives the result's: b's slots follow a's.
+ */
+export const combineAggFormulas = (
+  a: AggFormula,
+  b: AggFormula,
+  f: (x: string, y: string) => string,
+  sqlType: string
+): AggFormula => {
+  const n = a.inputs.length;
+  const bSql = fillAggSlots(b.sql, (i) => aggSlot(i + n));
+  return aggFormula(f(`(${a.sql})`, `(${bSql})`), [...a.inputs, ...b.inputs], sqlType);
+};

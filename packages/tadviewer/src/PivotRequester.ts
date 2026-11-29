@@ -180,10 +180,11 @@ const requestQueryView = async (
   ) => void
 ): Promise<QueryView> => {
   const schemaCols = baseSchema.columns;
-  const aggMap: any = {};
+  // (Of the totals, as its formula: phase 6.)
+  const aggMap: aggtree.AggSpecMap = {};
 
   for (let cid of schemaCols) {
-    aggMap[cid] = viewParams.getAggFn(baseSchema, cid);
+    aggMap[cid] = viewParams.getAggSpec(baseSchema, cid);
   }
 
   const filterQuery = baseQuery.filter(viewParams.filterExp);
@@ -216,9 +217,15 @@ const requestQueryView = async (
     }
     spread = makeSpread(ct.colPivot, ct.values, colorBy, pk.keys, pk.total, spreadOptions(viewParams));
     const columns = [...spread.columns, ...spread.sources];
-    pivotQuery = aggtree.spreadQuery(filterQuery, baseSchema, ct.colPivot, columns);
+    // (How the values show: the changes are worked out in the query, so they sort and colour.)
+    const showAs: { [v: string]: aggtree.ShowAs } = {};
+    for (const v of ct.values) {
+      showAs[v] = viewParams.showAs(v);
+    }
+    const spreadOpts = { showAs, newestFirst: opts.newestFirst };
+    pivotQuery = aggtree.spreadQuery(filterQuery, baseSchema, ct.colPivot, columns, { ...spreadOpts, aggMap });
     pivotSchema = spreadSchema(baseSchema, columns);
-    pivotAggMap = aggtree.spreadAggMap(aggMap, columns);
+    pivotAggMap = aggtree.spreadAggMap(aggMap, columns, { ...spreadOpts, schema: baseSchema });
     sortKey = spreadSortKey(sortKey, spread.columns);
   } else {
     // (A sort by a column pivot's column waits, unused, for the columns to come back.)
@@ -317,7 +324,7 @@ const requestLevelStats = async (
   baseQuery: reltab.QueryExp,
   baseSchema: reltab.Schema,
   viewParams: ViewParams,
-  aggMap: { [cid: string]: reltab.AggFn },
+  aggMap: aggtree.AggSpecMap,
   prevQueryView: QueryView | null | undefined,
   spread: Spread | null
 ): Promise<{ levelStats: LevelStatsMap | null; levelStatsKey: string | null }> => {

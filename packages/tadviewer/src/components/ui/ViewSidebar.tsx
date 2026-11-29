@@ -47,7 +47,7 @@ import { AppState } from "../../AppState";
 import { ViewParams } from "../../ViewParams";
 import { colorable, columnColors, defaultColorSettings, gradientCss, paletteById } from "../../colorScales";
 import { ownColumns, ViewState } from "../../ViewState";
-import { aggLabel } from "./aggs";
+import { aggLabel, aggShortLabel } from "./aggs";
 import { ColumnCard, DEFAULT_KINDS, isNumKind } from "./ColumnCard";
 import { byName, OrderToggle, SearchField, useColumnsAZ } from "./ColumnSearch";
 import { canCalc, openCustom } from "./NewColumnMenu";
@@ -802,7 +802,7 @@ const ColumnRow: React.FC<{
   if (c in vp.aggMap) {
     tags.push(
       <span key="agg" className="tui-tag" title={`Aggregate: ${aggLabel(vp.aggMap[c])}, its own`}>
-        {aggLabel(vp.aggMap[c])}
+        {aggShortLabel(vp.aggMap[c])}
       </span>
     );
   }

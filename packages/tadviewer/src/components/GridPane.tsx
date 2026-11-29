@@ -33,6 +33,10 @@ import { CellClickData } from "./CellClickData";
 import { Cell, ColumnData, SelectionChangeData } from "./SelectionChangeData";
 import * as aggtree from "aggtree";
 
+import { NumFormatOptions } from "../NumFormatOptions";
+
+/** How a % change from the previous key shows: 12.5%. */
+const PCT_CHANGE_FORMAT = new NumFormatOptions({ percent: true, decimalPlaces: 1 });
 
 export type { OpenURLFn } from "./gridTypes";
 
@@ -81,14 +85,28 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     [spread, viewParams, baseSchema]
   );
 
+  // A value shown as the % change from the previous key (phase 6): its key
+  // and subtotal columns are percentages, whatever the value's format.
+  const pctChange = React.useMemo(
+    () =>
+      new Set(
+        (spread?.columns ?? [])
+          .filter((sc) => sc.kind !== "tot" && viewParams.showAs(sc.value) === "pctChange")
+          .map((sc) => sc.id)
+      ),
+    [spread, viewParams]
+  );
   const getColumnFormatter = React.useCallback(
     (schema: reltab.Schema, cid: string) => {
+      if (pctChange.has(cid)) {
+        return PCT_CHANGE_FORMAT.getFormatter("real");
+      }
       const v = stacked?.valueOf[cid];
       return v !== undefined
         ? viewParams.getColumnFormatter(baseSchema, v)
         : viewParams.getColumnFormatter(schema, cid, baseSchema);
     },
-    [viewParams, stacked, baseSchema]
+    [viewParams, stacked, baseSchema, pctChange]
   );
 
   const getColumnCssClassName = React.useCallback(

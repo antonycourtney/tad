@@ -154,6 +154,64 @@ export const renameRefs = (sql: string, from: string, to: string): string => {
   return out;
 };
 
+// --- Of the totals (phase 6) ---
+
+/**
+ * A calculated column's formula worked out from its inputs' totals ("Of the
+ * totals"): Margin = Profit / Sales as sum(Profit) / sum(Sales).
+ */
+export interface TotalsFormula {
+  /** The SQL, with reltab's slot for each input's total. */
+  sql: string;
+  /** Each input: summed. */
+  inputs: [reltab.AggFn, string][];
+  /** As the menus show it: "sum(Profit) / sum(Sales)". */
+  display: string;
+}
+
+/**
+ * The formula of `sql` over its inputs' totals, or null if it has none: it
+ * names no column, names one that isn't a number (only numbers are summed),
+ * or is a window (which already looks across rows).
+ */
+export const totalsFormula = (sql: string, schema: Schema): TotalsFormula | null => {
+  if (reltab.sqlHasWindow(sql)) {
+    return null;
+  }
+  const toks = tokenize(sql);
+  const inputs: string[] = [];
+  const refs: { k: number; i: number }[] = [];
+  for (let k = 0; k < toks.length; k++) {
+    const tk = toks[k];
+    if (tk.t !== "id" || isCall(toks, k)) {
+      continue;
+    }
+    const c = schema.columns.find((n) => (tk.quoted ? n === tk.v : n.toLowerCase() === tk.v.toLowerCase()));
+    if (c === undefined) {
+      continue;
+    }
+    const kind = schema.columnType(c).kind;
+    if (kind !== "integer" && kind !== "real") {
+      return null;
+    }
+    if (!inputs.includes(c)) {
+      inputs.push(c);
+    }
+    refs.push({ k, i: inputs.indexOf(c) });
+  }
+  if (inputs.length === 0) {
+    return null;
+  }
+  let out = sql;
+  let display = sql;
+  for (const { k, i } of [...refs].reverse()) {
+    const tk = toks[k];
+    out = out.slice(0, tk.s) + reltab.aggSlot(i) + out.slice(tk.e);
+    display = display.slice(0, tk.s) + `sum(${sql.slice(tk.s, tk.e)})` + display.slice(tk.e);
+  }
+  return { sql: out, inputs: inputs.map((c): [reltab.AggFn, string] => ["sum", c]), display: display.trim() };
+};
+
 /** `name`, or name_2, name_3 … if a column (of `taken`) has it, ignoring case. */
 export const uniqueName = (name: string, taken: readonly string[]): string => {
   const has = (x: string) => taken.some((c) => c.toLowerCase() === x.toLowerCase());

@@ -347,7 +347,10 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
 - **#303, ARM builds:** not done. A Linux arm64 package needs DuckDB's arm64 binding, which `npm ci` on an x64 agent doesn't install, so it needs an arm64 build agent (or a cross-install step) in CI. The same goes for Windows on ARM.
 - **#292:** aggtree's names changed, so code outside Tad that read `_depth` or `_pivot` from aggtree's rows needs `_tad_depth` and `_tad_pivot`. `aggtree.isInternalColumn` tells the two kinds apart.
 
+**#185, formulas over aggregates:** done as phase 6's proposal 1. A calculated column can be aggregated "Of the totals", so sum(a) / sum(b) works in pivots (doc/direct-plan.md). It's ready to close; I didn't close it, as that's outward-facing.
+
 **Deferred:**
+- #131, filtering on totals (a HAVING filter). Formulas over aggregates are in, but the filter needs a design: which pivot level it applies to, and how its chip differs from a row filter's.
 - #134, line numbers. DuckDB gives a table's rows a `rowid` but a CSV no line numbers, and a Parquet view has neither. A line number would be a column added at import, hidden like Rec, with the same name-clash question. It needs a small design decision; left for later.
 - #287 (saved filters), #264 (link text for URLs) and #298 (choosing fonts), the lower-priority features of §4: each needs a design the mock-up doesn't have (where saved filters live and how they're applied; where a URL column's link text comes from; a font setting, which Tad has no preferences window for). Left for a design pass. View › Zoom In covers bigger text meanwhile.
 

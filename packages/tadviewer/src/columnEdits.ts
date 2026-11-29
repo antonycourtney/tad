@@ -14,7 +14,8 @@
  */
 import * as reltab from "reltab";
 import { DateFormatOptions } from "./DateFormatOptions";
-import { AggFn, Schema } from "reltab";
+import { Schema } from "reltab";
+import type { ViewAgg } from "./components/ui/aggs";
 import { FormatOptions } from "./FormatOptions";
 import { NumFormatOptions } from "./NumFormatOptions";
 import { TextFormatOptions } from "./TextFormatOptions";
@@ -318,8 +319,10 @@ export interface AggChange {
 }
 
 /** Aggregate each of `cs` that can use it with `agg`. */
-export function setAggs(vp: ViewParams, schema: Schema, cs: string[], agg: AggFn): AggChange {
-  const applied = cs.filter((c) => reltab.aggFns(schema.columnType(c)).includes(agg));
+export function setAggs(vp: ViewParams, schema: Schema, cs: string[], agg: ViewAgg): AggChange {
+  const applied = cs.filter((c) =>
+    agg === "ofTotals" ? vp.totalsFormula(schema, c) !== null : reltab.aggFns(schema.columnType(c)).includes(agg)
+  );
   const aggMap = { ...vp.aggMap };
   applied.forEach((c) => (aggMap[c] = agg));
   return { vp: vp.set("aggMap", aggMap) as ViewParams, applied };

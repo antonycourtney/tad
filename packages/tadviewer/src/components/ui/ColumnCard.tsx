@@ -32,7 +32,16 @@ import { NumFormatOptions, FormatMethod } from "../../NumFormatOptions";
 import { TextFormatOptions } from "../../TextFormatOptions";
 import { builtinDefaultFormat, ViewParams } from "../../ViewParams";
 import { ViewState } from "../../ViewState";
-import { aggChoices, aggLabel, aggTitle, inAggOrder } from "./aggs";
+import {
+  aggChoices,
+  aggLabel,
+  aggTitle,
+  aggTitleFor,
+  columnAggChoices,
+  formulaNote,
+  inAggOrder,
+  ViewAgg,
+} from "./aggs";
 import { formatSummary, kindName, loadedRows } from "./FormatEditor";
 import { CloseGlyph, MoreGlyph, ResetGlyph } from "./glyphs";
 import { ChevronDown } from "./icons";
@@ -154,23 +163,25 @@ const CardRow: React.FC<{
 /** The aggregation select, with Mixed when the columns differ. */
 const AggSelect: React.FC<{
   label: string;
-  value: AggFn | null;
-  choices: AggFn[];
+  value: ViewAgg | null;
+  choices: ViewAgg[];
   own: boolean;
-  onChange: (fn: AggFn) => void;
-}> = ({ label, value, choices, own, onChange }) => (
+  onChange: (fn: ViewAgg) => void;
+  /** An aggregation's tooltip (Of the totals': the formula). */
+  titleOf?: (fn: ViewAgg) => string | undefined;
+}> = ({ label, value, choices, own, onChange, titleOf = aggTitle }) => (
   <span className="tui-aggwrap">
     <select
       className={"tui-aggsel tui-cardsel" + (value === null ? " tui-mixed" : own ? " tui-own" : "")}
       value={value ?? ""}
       aria-label={label}
-      onChange={(e) => e.target.value && onChange(e.target.value as AggFn)}
+      onChange={(e) => e.target.value && onChange(e.target.value as ViewAgg)}
     >
       <option value="" disabled>
         Mixed
       </option>
       {choices.map((fn) => (
-        <option key={fn} value={fn} title={aggTitle(fn)}>
+        <option key={fn} value={fn} title={titleOf(fn)}>
           {aggLabel(fn)}
         </option>
       ))}
@@ -531,7 +542,10 @@ const ColumnsCard: React.FC<ColumnCardProps & { columns: string[]; setTitle?: st
   const aggV = SC.map((c) => vp.getAggFn(schema, c));
   const aggOwn = SC.map((c) => c in vp.aggMap);
   const sameAgg = aggV.every((a) => a === aggV[0]);
-  const choices = inAggOrder(Array.from(new Set(SC.flatMap((c) => aggFns(schema.columnType(c))))));
+  const choices = inAggOrder(
+    Array.from(new Set(SC.flatMap((c): ViewAgg[] => [...aggFns(schema.columnType(c)), ...columnAggChoices(vp, schema, c)])))
+  );
+  const fxNote = one !== null && sameAgg && aggV[0] === "ofTotals" ? formulaNote(vp, schema, one) : null;
   const textChoices = texts.length > 0 ? aggChoices(schema.columnType(texts[0])).map(aggLabel) : [];
   rows.push(
     <CardRow
@@ -551,6 +565,8 @@ const ColumnsCard: React.FC<ColumnCardProps & { columns: string[]; setTitle?: st
       note={
         !sameAgg
           ? tally(aggV, aggLabel)
+          : fxNote !== null
+          ? fxNote
           : nums.length > 0 && nums.length < SC.length && texts.length > 0
           ? `Text columns take ${orList(textChoices)}`
           : vp.vpivots.length === 0
@@ -564,6 +580,7 @@ const ColumnsCard: React.FC<ColumnCardProps & { columns: string[]; setTitle?: st
         choices={choices}
         own={aggOwn.every(Boolean)}
         onChange={(fn) => columnActions.setAggs(SC, fn, stateRef)}
+        titleOf={(fn) => (one !== null ? aggTitleFor(vp, schema, one, fn) : aggTitle(fn))}
       />
     </CardRow>
   );
@@ -909,6 +926,7 @@ const colorRows = (
         note={byNotes.length > 0 ? byNotes.join(". ") : undefined}
       >
         <ColorByPicker
+          vp={vp}
           schema={schema}
           choices={schema.columns.filter((c) => colorable(schema.columnType(c).kind) && !(one !== null && c === one))}
           value={sameBy ? byV[0] : null}
@@ -1076,7 +1094,7 @@ const DefaultCard: React.FC<ColumnCardProps & { kind: ColumnKind }> = ({
         value={agg}
         choices={aggChoices(ct)}
         own={agg !== builtinAgg}
-        onChange={(fn) => columnActions.setDefaultAgg(k, fn, stateRef)}
+        onChange={(fn) => columnActions.setDefaultAgg(k, fn as AggFn, stateRef)}
       />
     </CardRow>
   );

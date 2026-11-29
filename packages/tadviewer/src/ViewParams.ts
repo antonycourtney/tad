@@ -1,13 +1,15 @@
 import * as Immutable from "immutable";
 import * as _ from "lodash";
 import { Path, PathTree } from "aggtree";
+import type { AggSpec, ShowAs } from "aggtree";
 import { QueryExp, ColumnType } from "reltab"; // eslint-disable-line
 import * as reltab from "reltab"; // eslint-disable-line
 
 import { TextFormatOptions } from "./TextFormatOptions";
 import { DateFormatOptions } from "./DateFormatOptions";
 import { NumFormatOptions } from "./NumFormatOptions";
-import { calcFormatter, calcInfo, isLabelColumn } from "./calcColumns";
+import { calcFormatter, calcInfo, isLabelColumn, totalsFormula, TotalsFormula } from "./calcColumns";
+import type { ViewAgg } from "./components/ui/aggs";
 
 /** A date part's format, from its type's default: plain (2026, not 2,026), as in the mock-up. */
 const plainPartFormat = (f: NumFormatOptions): NumFormatOptions => f.set("commas", false) as NumFormatOptions;
@@ -24,7 +26,7 @@ import {
  */
 
 type AggMap = {
-  [cid: string]: reltab.AggFn;
+  [cid: string]: ViewAgg;
 };
 
 /** Aggregation functions by column kind (the type defaults). */
@@ -75,6 +77,8 @@ export interface ColPivotOptions {
   aggInNames: boolean;
   /** Columns for all the keys (up to CP_MAX), not just the first CP_CAP. */
   allKeys: boolean;
+  /** How each value shows in its keys' columns, where it isn't as it is (phase 6). */
+  showAs: { [cid: string]: ShowAs };
 }
 
 export const defaultColPivotOptions: ColPivotOptions = {
@@ -85,6 +89,7 @@ export const defaultColPivotOptions: ColPivotOptions = {
   valueNames: {},
   aggInNames: true,
   allKeys: false,
+  showAs: {},
 };
 
 type FormatsMap = Immutable.Map<string, FormatOptions>; // deserialize a formatter by examining its type member:
@@ -447,9 +452,10 @@ export class ViewParams
     return this.set("openPaths", this.openPaths.close(path)) as ViewParams;
   }
 
-  getAggFn(schema: reltab.Schema, cid: string): reltab.AggFn {
+  getAggFn(schema: reltab.Schema, cid: string): ViewAgg {
     const aggFn = this.aggMap[cid];
-    if (aggFn != null) {
+    // (Of the totals, while the column's formula has them.)
+    if (aggFn != null && (aggFn !== "ofTotals" || this.totalsFormula(schema, cid) !== null)) {
       return aggFn;
     }
     // Years, months, ranges and the like are labels: in pivot rows they show
@@ -459,6 +465,27 @@ export class ViewParams
       return "uniq";
     }
     return this.getDefaultAggFn(schema.columnType(cid));
+  }
+
+  /** A calculated column's formula over its inputs' totals, if it has one (see aggs.ts's ViewAgg). */
+  totalsFormula(schema: reltab.Schema, cid: string): TotalsFormula | null {
+    const calc = this.calcColumns.find((c) => c.id === cid);
+    return calc !== undefined && schema.columns.includes(cid) ? totalsFormula(calc.sql, schema) : null;
+  }
+
+  /** How the tree aggregates a column: its aggregation function, or its formula of the totals. */
+  getAggSpec(schema: reltab.Schema, cid: string): AggSpec {
+    const agg = this.getAggFn(schema, cid);
+    if (agg !== "ofTotals") {
+      return agg;
+    }
+    const f = this.totalsFormula(schema, cid)!;
+    return reltab.aggFormula(f.sql, f.inputs, schema.columnType(cid).sqlTypeName);
+  }
+
+  /** How a column pivot's value shows in its keys' columns. */
+  showAs(cid: string): ShowAs {
+    return this.colPivotOptions.showAs?.[cid] ?? "value";
   }
 
   /** The aggregation function a column of this type gets by default. */
@@ -489,7 +516,7 @@ export class ViewParams
     return this.set("defaultAggs", next) as ViewParams;
   }
 
-  setAggFn(cid: string, cidAgg: reltab.AggFn): ViewParams {
+  setAggFn(cid: string, cidAgg: ViewAgg): ViewParams {
     let nextAggMap: AggMap = {};
     Object.assign(nextAggMap, this.aggMap);
     nextAggMap[cid] = cidAgg;

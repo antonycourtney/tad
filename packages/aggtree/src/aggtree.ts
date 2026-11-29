@@ -11,10 +11,22 @@ import {
   ValExp,
   ColumnMapInfo,
 } from "reltab"; // eslint-disable-line
-import { convertTypeAcquisitionFromJson } from "typescript";
 
 export * from "./PathTree";
 export * from "./colPivot";
+
+/**
+ * How a column is aggregated in the tree: an aggregation function, or a
+ * formula over other columns' aggregates (phase 6: a calculated column's
+ * "Of the totals", or a column pivot's change from the previous key).
+ */
+export type AggSpec = reltab.AggFn | reltab.AggFormula;
+
+export type AggSpecMap = { [cid: string]: AggSpec };
+
+/** Column `cid`'s AggColSpec under `spec` (its type's default if there's none). */
+export const aggColSpec = (spec: AggSpec | null | undefined, cid: string): AggColSpec =>
+  spec == null ? cid : typeof spec === "string" ? [spec, cid] : { id: cid, formula: spec };
 
 /**
  * The columns aggtree and the viewer add to a table's (pivot paths, depth,
@@ -98,12 +110,7 @@ export class VPivotTree {
   outCols: Array<string>;
   rootQuery: QueryExp | undefined | null;
   sortKey: Array<[string, boolean]>;
-  aggMap:
-    | {
-        [cid: string]: reltab.AggFn;
-      }
-    | undefined
-    | null;
+  aggMap: AggSpecMap | undefined | null;
 
   constructor(
     rt: DataSourceConnection,
@@ -114,9 +121,7 @@ export class VPivotTree {
     outCols: Array<string>,
     rootQuery: QueryExp | undefined | null,
     sortKey: Array<[string, boolean]>,
-    inAggMap?: {
-      [cid: string]: reltab.AggFn;
-    } | null
+    inAggMap?: AggSpecMap | null
   ) {
     this.rt = rt;
     this.pivotColumns = pivotColumns;
@@ -166,8 +171,8 @@ export class VPivotTree {
     };
     const aggCols = this.baseSchema.columns;
     const aggMap = this.aggMap;
-    const gbAggs: any =
-      aggMap != null ? aggCols.map((cid) => [aggMap[cid], cid]) : aggCols;
+    const gbAggs: AggColSpec[] =
+      aggMap != null ? aggCols.map((cid) => aggColSpec(aggMap[cid], cid)) : aggCols;
 
     if (path.length < this.pivotColumns.length) {
       /* was: 
@@ -251,9 +256,7 @@ export class VPivotTree {
     let query = this.baseQuery;
     if (depth <= this.pivotColumns.length) {
       const aggMap = this.aggMap;
-      const aggs: AggColSpec[] = cols.map((cid) =>
-        aggMap != null && aggMap[cid] != null ? [aggMap[cid], cid] : cid
-      );
+      const aggs: AggColSpec[] = cols.map((cid) => aggColSpec(aggMap?.[cid], cid));
       query = query.groupBy(this.pivotColumns.slice(0, depth), aggs);
     }
     const stats: AggColSpec[] = [];
@@ -304,8 +307,8 @@ export class VPivotTree {
 
     const sortCols = this.sortKey.map((p) => p[0]);
     const aggMap = this.aggMap;
-    const sortColAggs: any =
-      aggMap != null ? sortCols.map((cid) => [aggMap[cid], cid]) : sortCols;
+    const sortColAggs: AggColSpec[] =
+      aggMap != null ? sortCols.map((cid) => aggColSpec(aggMap[cid], cid)) : sortCols;
     const gbCols = this.pivotColumns.slice(0, depth);
     sortQuery = sortQuery.groupBy(gbCols, sortColAggs);
     let colMap: { [cid: string]: { id: string } } = {};
@@ -478,12 +481,7 @@ export function vpivot(
   pivotLeafColumn: string | undefined | null,
   showRoot: boolean,
   sortKey: Array<[string, boolean]>,
-  inAggMap:
-    | {
-        [cid: string]: reltab.AggFn;
-      }
-    | undefined
-    | null = null,
+  inAggMap: AggSpecMap | undefined | null = null,
   showRecordCount = true
 ): VPivotTree {
   const aggMap = inAggMap; // just for Flow
@@ -495,7 +493,7 @@ export function vpivot(
   const outCols = baseSchema.columns.concat(hiddenCols);
   const gbCols = baseSchema.columns.slice();
   const gbAggs: AggColSpec[] =
-    aggMap != null ? gbCols.map((cid) => [aggMap[cid], cid]) : gbCols;
+    aggMap != null ? gbCols.map((cid) => aggColSpec(aggMap[cid], cid)) : gbCols;
   let rootQuery = null;
 
   if (showRoot) {

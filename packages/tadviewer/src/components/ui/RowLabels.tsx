@@ -58,6 +58,7 @@ export const RowLabelsPanel: React.FC<{
               <div className="tui-dirrow">
                 <span className="tui-mgroup-note">By</span>
                 <ColorByPicker
+                  vp={vp}
                   schema={schema}
                   choices={colorSources(schema, c)}
                   value={spec.by ?? ""}

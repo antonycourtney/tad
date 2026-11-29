@@ -7,7 +7,7 @@ import * as reltab from "reltab";
 import * as aggtree from "aggtree";
 import type { LevelStats, PivotKey, SpreadColumn, SpreadOptions } from "aggtree";
 import { ViewParams } from "./ViewParams";
-import { aggLabel } from "./components/ui/aggs";
+import { aggLabel, showAsLabel } from "./components/ui/aggs";
 
 /** How many keys get columns, at first (as in the mock-up). */
 export const CP_CAP = 24;
@@ -183,7 +183,9 @@ export const stackedHeader = (
   below: boolean,
   keyText: (level: number, v: reltab.Scalar) => string,
   valueName: (v: string) => string,
-  aggTag: (v: string) => string = () => ""
+  aggTag: (v: string) => string = () => "",
+  /** How a value's key columns show it, if not as it is ("% change"), for their descriptions. */
+  showAsTag: (v: string) => string = () => ""
 ): StackedHeader => {
   const nDims = spread.colPivot.length;
   const valuesBelow = below && spread.values.length > 1;
@@ -224,7 +226,10 @@ export const stackedHeader = (
     valueName(sc.value) +
     (sc.kind === "tot"
       ? ", the total"
-      : " in " + sc.key.map((k, i) => keyText(i, k)).join(" › ") + (sc.kind === "sub" ? " total" : ""));
+      : " in " +
+        sc.key.map((k, i) => keyText(i, k)).join(" › ") +
+        (sc.kind === "sub" ? " total" : "") +
+        (showAsTag(sc.value) ? ", " + showAsTag(sc.value) : ""));
   for (let lv = 0; lv < depth; lv++) {
     let j = 0;
     while (j < cols.length) {
@@ -302,6 +307,12 @@ export const viewStackedHeader = (
     return s == null || s === "" ? String(v) : String(s);
   };
   const valueName = (v: string) => opts.valueNames[v] || baseSchema.displayName(v);
-  const aggTag = (v: string) => (opts.aggInNames ? aggLabel(viewParams.getAggFn(baseSchema, v)) : "");
-  return stackedHeader(spread, opts.valuesAt === "bottom", keyText, valueName, aggTag);
+  // (How a value shows, if not as it is, is in its title whatever aggInNames says: "Sales · Sum · % change".)
+  const showAsTag = (v: string) => {
+    const how = viewParams.showAs(v);
+    return how === "value" ? "" : showAsLabel(how).toLowerCase();
+  };
+  const aggTag = (v: string) =>
+    [opts.aggInNames ? aggLabel(viewParams.getAggFn(baseSchema, v)) : "", showAsTag(v)].filter((t) => t !== "").join(" · ");
+  return stackedHeader(spread, opts.valuesAt === "bottom", keyText, valueName, aggTag, showAsTag);
 };

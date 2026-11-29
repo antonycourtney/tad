@@ -14,6 +14,7 @@ import {
   ExtendQueryRep,
   JoinQueryRep,
   SqlQueryRep,
+  aggSpecColumn,
 } from "./QueryRep";
 import { Schema, ColumnMetadata } from "./Schema";
 import { ColumnExtendExp } from "./defs";
@@ -68,14 +69,24 @@ const groupByGetSchema = (
   query: GroupByQueryRep
 ): Schema => {
   const { cols, aggs } = query;
-  const aggCols: Array<string> = aggs.map((aggSpec: string | string[]) =>
-    typeof aggSpec === "string" ? aggSpec : aggSpec[1]
-  );
+  const aggCols: Array<string> = aggs.map(aggSpecColumn);
   const inSchema = queryGetSchema(dialect, tableMap, query.from);
   // An aggregation keeps its column's type, except for averages (real) and
-  // counts (integer):
+  // counts (integer); a formula has its own:
   let columnMetadata = inSchema.columnMetadata;
   for (const aggSpec of aggs) {
+    if (typeof aggSpec !== "string" && !Array.isArray(aggSpec)) {
+      if (columnMetadata === inSchema.columnMetadata) {
+        columnMetadata = { ...columnMetadata };
+      }
+      const md = columnMetadata[aggSpec.id];
+      columnMetadata[aggSpec.id] = {
+        ...md,
+        displayName: md?.displayName ?? aggSpec.id,
+        columnType: aggSpec.formula.sqlType,
+      };
+      continue;
+    }
     const resultKind =
       typeof aggSpec === "string" ? null : aggResultKind(aggSpec[0]);
     if (resultKind != null) {

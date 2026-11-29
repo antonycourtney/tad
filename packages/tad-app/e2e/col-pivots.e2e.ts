@@ -303,6 +303,89 @@ test("journey 4: years across the top, with Sales and Profit under each", async 
   await expect(shelf(page, "Sort")).toContainText("Profit");
 });
 
+// --- Phase 6: formulas over aggregates, and comparing pivoted columns ---
+
+test("a margin of the totals, and Sales shown as the % change from the year before (phase 6)", async ({
+  openInTad,
+}) => {
+  const file = writeCsv("superstore.csv", ["Order Date", "Region", "Category", "Sales", "Profit"], store);
+  const { page, grid, controls } = await openInTad(file);
+  const g = grid as DomGrid;
+  await (controls as NewUIControls).openViewSettings();
+  const fxbar = page.locator(".tui-fxbar");
+  // Margin = Profit / Sales:
+  await page.getByRole("button", { name: "New column", exact: true }).click();
+  await page.keyboard.type("Margin");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Profit / Sales");
+  await expect(fxbar.getByRole("status")).toContainText(/^DOUBLE/);
+  await fxbar.getByRole("button", { name: "Add column" }).click();
+  await expect(fxbar).toHaveCount(0);
+  await button(page, "Pivot by Region").click();
+
+  // Its header menu offers Of the totals, with the formula it stands for:
+  await header(page, "Margin").click({ button: "right" });
+  const menu = page.locator(".tui-colmenu");
+  await menu.getByRole("menuitemradio", { name: "Of the totals" }).click();
+  await expect(menu.locator(".tui-fxnote")).toHaveText("= sum(Profit) / sum(Sales)");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => g.cellText(0, 0)).toBe("Central");
+  const tot = (rows: typeof store, k: 3 | 4) => rows.reduce((a, s) => a + s[k], 0);
+  const at = async (id: string, r: number) => (await g.cellText(await g.columnIndex(id), r)) ?? "";
+  for (const reg of REGIONS) {
+    const rows = store.filter((s) => s[1] === reg);
+    await expect
+      .poll(async () => num(await at("Margin", await rowOf(g, reg))))
+      .toBeCloseTo(tot(rows, 4) / tot(rows, 3), 4);
+  }
+
+  // Years across the top, with Sales and Margin under each:
+  const sub = await openNewColumn(page, "Order Date");
+  await sub.getByRole("menuitem", { name: /^Year/ }).click();
+  await fxbar.getByRole("button", { name: "Add column" }).click();
+  const year = "Order Date_year";
+  await expect(row(page, year)).toBeVisible();
+  await drag(page, row(page, year).locator(".tui-grip"), shelf(page, "Columns"));
+  await expect.poll(() => shelfOrder(page, "Values")).toEqual(["Sales"]);
+  await header(page, "Margin").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Add to values" }).click();
+  await expect.poll(() => shelfOrder(page, "Values")).toEqual(["Sales", "Margin"]);
+
+  // Sales, from its chip: shown as the % change from the year before.
+  await shelf(page, "Values").getByRole("button", { name: /^Sales: Sum\./ }).click();
+  await page.getByRole("menuitemradio", { name: "% change from the previous" }).click();
+  await expect(shelf(page, "Values").getByRole("button", { name: /^Sales: Sum · % change\./ })).toBeVisible();
+  await expect
+    .poll(() => page.locator(".tad-grid-header-block .tad-grid-header-agg").allTextContents())
+    .toEqual(["· Sum · % change", "· Of the totals"]);
+
+  // East: 2021 is blank, each later year its % change, and the total stays a total;
+  // the margins are each year's own totals':
+  const ids = (await g.columnIds()).filter((c) => c.startsWith("_tad_cp"));
+  expect(ids.length).toBe(8);
+  const east = (y: number) => store.filter((s) => s[1] === "East" && s[0].startsWith(String(y)));
+  const pct = (reg: string, y: number) => {
+    const of = (yy: number) => tot(store.filter((s) => s[1] === reg && s[0].startsWith(String(yy))), 3);
+    return ((of(y) - of(y - 1)) / Math.abs(of(y - 1))) * 100;
+  };
+  const r = await rowOf(g, "East");
+  await expect.poll(() => at(ids[0], r)).toBe("");
+  for (const y of [2022, 2023, 2024]) {
+    const text = await at(ids[y - 2021], r);
+    expect(text).toMatch(/%$/);
+    expect(num(text.replace("%", ""))).toBeCloseTo(pct("East", y), 0);
+    expect(num(await at(ids[4 + y - 2021], r))).toBeCloseTo(tot(east(y), 4) / tot(east(y), 3), 4);
+  }
+  expect(num(await at("Sales", r))).toBe(tot(store.filter((s) => s[1] === "East"), 3));
+
+  // Sorting by 2023's % change sorts the regions by it:
+  await page.locator('.tad-grid-header-sub[data-sort-id="Sales@[2023]"]').click();
+  const order = [...REGIONS].sort((a, b) => pct(a, 2023) - pct(b, 2023));
+  for (let i = 0; i < 3; i++) {
+    await expect.poll(() => g.cellText(0, i)).toBe(order[i]);
+  }
+});
+
 // --- Journey 6: CO₂, a wide table ---
 
 const COUNTRIES = ["Chile", "France", "India", "Kenya", "Norway"];

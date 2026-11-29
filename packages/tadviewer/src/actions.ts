@@ -1,4 +1,5 @@
 import { ViewParams } from "./ViewParams";
+import type { ViewAgg } from "./components/ui/aggs";
 import { ViewState, withViewParams } from "./ViewState";
 import { calcBaseQuery, calcBaseSchema, checkCalcColumns } from "./calcColumns";
 import { friendlyError } from "./formulaErrors";
@@ -664,7 +665,7 @@ export const closePath = (path: Path, stateRef: StateRef<AppState>) => {
 
 export const setAggFn = (
   cid: string,
-  aggFn: reltab.AggFn,
+  aggFn: ViewAgg,
   stateRef: StateRef<AppState>
 ) => {
   update(

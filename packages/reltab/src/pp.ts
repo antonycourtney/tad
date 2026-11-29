@@ -9,6 +9,7 @@ import {
   SQLQueryAST,
 } from "./SQLQuery";
 import { ColumnType } from "./ColumnType";
+import { fillAggSlots } from "./AggFn";
 
 /*
  * not-so-pretty print a SQL query
@@ -90,6 +91,15 @@ const ppValExp = (
         colExtendExpToSqlStr(dialect, vexp.exp),
         colType
       );
+      break;
+    case "aggFormula":
+      ret =
+        "(" +
+        fillAggSlots(vexp.sql, (i) => {
+          const inp = vexp.inputs[i];
+          return getPPAggFn(inp.aggFn)(dialect, inp.aggFn, colExtendExpToSqlStr(dialect, inp.exp), inp.colType);
+        }) +
+        ")";
       break;
     default:
       ret = colExtendExpToSqlStr(dialect, vexp);

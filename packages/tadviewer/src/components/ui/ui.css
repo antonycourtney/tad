@@ -3320,8 +3320,27 @@ body.tui-col-resize * {
 }
 
 .tui-menu.tui-aggmenu {
-  width: 132px;
-  min-width: 0;
+  width: max-content;
+  min-width: 132px;
+  max-width: 260px;
+}
+
+.tui-menu .tui-mlabel {
+  padding: 4px 8px 2px;
+  font-size: 11px;
+  color: var(--tad-grid-text-dim);
+}
+
+.tui-menu .tui-mnote {
+  padding: 2px 8px 4px;
+  font-size: 11px;
+  color: var(--tad-grid-text-dim);
+}
+
+/* Of the totals' formula, as the calculated column's SQL is shown */
+.tui-fxnote {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-wrap: anywhere;
 }
 
 .tui-cph .tui-poph-title {

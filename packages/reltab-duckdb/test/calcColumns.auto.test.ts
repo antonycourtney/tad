@@ -65,6 +65,34 @@ test("a window counts every row, whatever filters the view has", async () => {
   expect(most.rowData.length).toBe(big * families);
 });
 
+describe("formulas over aggregates (phase 6)", () => {
+  const { aggFormula, aggSlot } = reltab;
+  const ratio = aggFormula(`${aggSlot(0)} / ${aggSlot(1)}`, [["sum", "TCOE"], ["count", "TCOE"]], "DOUBLE");
+
+  test("a group's value is the formula of its inputs' aggregates", async () => {
+    const q = bart.groupBy(["Job Family"], [["avg", "TCOE"], { id: "per_row", formula: ratio }]);
+    const res = await conn.evalQuery(q);
+    expect(res.schema.columnType("per_row").kind).toBe("real");
+    expect(res.rowData.length).toBeGreaterThan(1);
+    for (const r of res.rowData) {
+      expect(Number(r["per_row"])).toBeCloseTo(Number(r["TCOE"]));
+    }
+    // With no grouping columns, the table's (the totals row):
+    const all = await conn.evalQuery(bart.groupBy([], [{ id: "TCOE", formula: ratio }]));
+    const avg = await conn.evalQuery(bart.groupBy([], [["avg", "TCOE"]]));
+    expect(Number(all.rowData[0]["TCOE"])).toBeCloseTo(Number(avg.rowData[0]["TCOE"]));
+  });
+
+  test("it crosses the wire, and its SQL is checked", async () => {
+    const q = bart.groupBy([], [{ id: "x", formula: ratio }]);
+    const back = deserializeQueryReq(JSON.stringify({ query: q })).query as reltab.QueryExp;
+    const res = await conn.evalQuery(back);
+    expect(Number(res.rowData[0]["x"])).toBeGreaterThan(0);
+    const bad = aggFormula(`length(current_setting('home_directory')) + ${aggSlot(0)}`, [["sum", "TCOE"]], "DOUBLE");
+    await expect(conn.evalQuery(bart.groupBy([], [{ id: "x", formula: bad }]))).rejects.toThrow(/didn’t run/);
+  });
+});
+
 test("the SQL crosses the wire (the query reviver)", () => {
   const q = bart.extend("x", sqlExp(`"TCOE" / 2`, "DOUBLE"));
   const back = deserializeQueryReq(JSON.stringify({ query: q })).query as reltab.QueryExp;

@@ -46,7 +46,16 @@ import { canCalc, NewColumnSub } from "./NewColumnMenu";
 import * as calcActions from "../../calcActions";
 import { kindsOf } from "./ColumnCard";
 import { typeIcon } from "./typeIcon";
-import { aggChoices, aggLabel, aggTitle, inAggOrder } from "./aggs";
+import {
+  aggChoices,
+  aggLabel,
+  aggTitle,
+  aggTitleFor,
+  columnAggChoices,
+  columnsAggChoices,
+  formulaNote,
+  ViewAgg,
+} from "./aggs";
 import { canColor, colorable, colorSources, columnColors, colorWords, defaultColorSettings } from "../../colorScales";
 import { directionOptions, NoneGlyph, swatchOptions } from "./ColorControls";
 import { OWN_VALUES } from "./ColorByPicker";
@@ -295,14 +304,14 @@ const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) 
           <DropdownMenu.RadioGroup
             className="tui-seg tui-wrap"
             value={agg}
-            onValueChange={(v) => actions.setAggFn(column, v as AggFn, stateRef)}
+            onValueChange={(v) => actions.setAggFn(column, v as ViewAgg, stateRef)}
           >
-            {aggChoices(ct).map((fn) => (
+            {columnAggChoices(viewParams, schema, column).map((fn) => (
               <DropdownMenu.RadioItem
                 key={fn}
                 value={fn}
                 className="tui-segb"
-                title={aggTitle(fn)}
+                title={aggTitleFor(viewParams, schema, column, fn)}
                 // Picking one keeps the menu open, as in the mock-up:
                 onSelect={(e) => e.preventDefault()}
               >
@@ -310,6 +319,9 @@ const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) 
               </DropdownMenu.RadioItem>
             ))}
           </DropdownMenu.RadioGroup>
+          {agg === "ofTotals" ? (
+            <span className="tui-mgroup-note tui-fxnote">{formulaNote(viewParams, schema, column)}</span>
+          ) : null}
         </DropdownMenu.Group>
         {canColor(schema, column) ? (
           <DropdownMenu.Group className="tui-mgroup">
@@ -397,7 +409,7 @@ const SelectionMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef 
   const allVals = cs.every((c) => vp.values.includes(c));
   const aggs = cs.map((c) => vp.getAggFn(schema, c));
   const common = aggs.every((a) => a === aggs[0]) ? aggs[0] : "";
-  const choices = inAggOrder(Array.from(new Set(cs.flatMap((c) => aggChoices(schema.columnType(c))))));
+  const choices = columnsAggChoices(vp, schema, cs);
   const isNum = (c: string) => ["integer", "real"].includes(schema.columnType(c).kind);
   const texts = cs.filter((c) => schema.columnType(c).kind === "string");
   const fmts = cs.map((c) => editableFormat({ column: c }, vp, schema));
@@ -463,7 +475,7 @@ const SelectionMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef 
           <DropdownMenu.RadioGroup
             className="tui-seg tui-wrap"
             value={common}
-            onValueChange={(v) => columnActions.setAggs(cs, v as AggFn, stateRef)}
+            onValueChange={(v) => columnActions.setAggs(cs, v as ViewAgg, stateRef)}
           >
             {choices.map((fn) => (
               <DropdownMenu.RadioItem

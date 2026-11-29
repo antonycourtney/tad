@@ -4,13 +4,18 @@
  */
 
 import { ColumnType } from "./ColumnType";
-import { AggFn } from "./AggFn";
+import { AggFn, AggFormula } from "./AggFn";
 import { FilterExp } from "./FilterExp";
 import { ColumnExtendExp } from "./defs";
 
 // An AggColSpec is either a column name (for default aggregation based on column type
-// or a pair of column name and AggFn
-export type AggColSpec = string | [AggFn, string];
+// or a pair of column name and AggFn, or a column worked out from aggregates
+// (an AggFormula: phase 6).
+export type AggColSpec = string | [AggFn, string] | { id: string; formula: AggFormula };
+
+/** The output column of an AggColSpec. */
+export const aggSpecColumn = (spec: AggColSpec): string =>
+  typeof spec === "string" ? spec : Array.isArray(spec) ? spec[1] : spec.id;
 
 export type ColumnMapInfo = {
   id?: string;

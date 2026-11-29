@@ -4,6 +4,7 @@
     "downlevelIteration": true,
     "declaration": true,
     "strict": true,
+    "allowSyntheticDefaultImports": true,
     "target": "ES5",
     "lib": ["es6", "es2017", "dom"]
   },

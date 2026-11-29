@@ -8,6 +8,7 @@
  * json_serialize_sql) and this reads the parse.
  */
 import { QueryRep } from "./QueryRep";
+import { fillAggSlots } from "./AggFn";
 
 /** The SQL text a data source parses to check `sql` (see checkParsedExpr). */
 export const exprCheckSql = (sql: string): string => `SELECT (${sql})`;
@@ -118,6 +119,10 @@ export const checkParsedExpr = (parsed: string, allowed: ReadonlySet<string>): s
 };
 
 /** The SQL of every calculated column (SqlExp) in a query. */
+/** Whether SQL is only numbers, NULLs, + - * /, parentheses, nullif() and abs(). */
+export const isPlainArithmetic = (sql: string): boolean =>
+  /^[\s()+\-*\/,0-9.]*$/.test(sql.replace(/\b(nullif|abs|null)\b/gi, " "));
+
 export const querySqlExps = (rep: QueryRep): string[] => {
   const acc: string[] = [];
   const walk = (n: any) => {
@@ -126,6 +131,16 @@ export const querySqlExps = (rep: QueryRep): string[] => {
     }
     if (n.expType === "SqlExp") {
       acc.push(n.sql);
+      return;
+    }
+    if (n.expType === "AggFormula") {
+      // (Its aggregates are Tad's own, from the inputs: the rest is checked,
+      // unless it's plain arithmetic, as a column pivot's changes are, which
+      // any data source can run.)
+      const sql = fillAggSlots(String(n.sql), () => "NULL");
+      if (!isPlainArithmetic(sql)) {
+        acc.push(sql);
+      }
       return;
     }
     for (const v of Array.isArray(n) ? n : Object.values(n)) {

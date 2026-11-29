@@ -16,6 +16,7 @@ import {
   referencedColumns,
   renameRefs,
   tokenize,
+  totalsFormula,
   uniqueName,
 } from "../src/calcColumns";
 import * as edits from "../src/columnEdits";
@@ -90,6 +91,48 @@ describe("the base query", () => {
     const s = calcBaseSchema(schema, calcs, { bad: "no column nope" });
     expect(s.columns).toEqual([...columns, "year"]);
     expect(s.columnType("year").kind).toBe("integer");
+  });
+});
+
+describe("Of the totals (phase 6)", () => {
+  const withCalc = (id: string, sql: string, type = "DOUBLE") =>
+    calcBaseSchema(schema, [{ id, sql, type }], {});
+  test("each column the formula names is summed, once", () => {
+    const f = totalsFormula("(quantity * unit_price) / quantity", schema)!;
+    expect(f.display).toBe("(sum(quantity) * sum(unit_price)) / sum(quantity)");
+    expect(f.inputs).toEqual([
+      ["sum", "quantity"],
+      ["sum", "unit_price"],
+    ]);
+    expect(reltab.fillAggSlots(f.sql, (i) => `T${i}`)).toBe("(T0 * T1) / T0");
+    // Quoted names, functions and other calculated columns:
+    const s2 = withCalc("rev", "quantity * unit_price");
+    const g = totalsFormula('round("rev" / Quantity, 2)', s2)!;
+    expect(g.display).toBe('round(sum("rev") / sum(Quantity), 2)');
+    expect(g.inputs.map(([, c]) => c)).toEqual(["rev", "quantity"]);
+  });
+  test("none for a formula that names no number column, or is a window", () => {
+    expect(totalsFormula("1 + 2", schema)).toBeNull();
+    expect(totalsFormula("length(region) + quantity", schema)).toBeNull();
+    expect(totalsFormula("year(order_date)", schema)).toBeNull();
+    expect(totalsFormula("quantity / sum(quantity) OVER ()", schema)).toBeNull();
+  });
+  test("the view offers it while the formula has totals, and the tree gets the formula", () => {
+    const s2 = withCalc("margin", "unit_price / quantity");
+    let vp = new ViewParams({ calcColumns: [{ id: "margin", sql: "unit_price / quantity", type: "DOUBLE" }] });
+    const { vp: next, applied } = edits.setAggs(vp, s2, ["margin", "quantity"], "ofTotals");
+    expect(applied).toEqual(["margin"]);
+    expect(next.getAggFn(s2, "margin")).toBe("ofTotals");
+    const spec = next.getAggSpec(s2, "margin") as reltab.AggFormula;
+    expect(spec.inputs).toEqual([
+      ["sum", "unit_price"],
+      ["sum", "quantity"],
+    ]);
+    expect(spec.sqlType).toBe("DOUBLE");
+    // Edited to name a text column: back to the default.
+    const s3 = withCalc("margin", "length(region)", "BIGINT");
+    const edited = next.set("calcColumns", [{ id: "margin", sql: "length(region)", type: "BIGINT" }]) as ViewParams;
+    expect(edited.getAggFn(s3, "margin")).toBe("sum");
   });
 });
 
