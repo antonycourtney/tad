@@ -349,6 +349,7 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
 
 **Deferred:**
 - #134, line numbers. DuckDB gives a table's rows a `rowid` but a CSV no line numbers, and a Parquet view has neither. A line number would be a column added at import, hidden like Rec, with the same name-clash question. It needs a small design decision; left for later.
+- #287 (saved filters), #264 (link text for URLs) and #298 (choosing fonts), the lower-priority features of §4: each needs a design the mock-up doesn't have (where saved filters live and how they're applied; where a URL column's link text comes from; a font setting, which Tad has no preferences window for). Left for a design pass. View › Zoom In covers bigger text meanwhile.
 
 **Not verified:**
 - #212, Windows file locking. A CSV is copied into DuckDB when it opens, so Tad shouldn't hold it open. A Parquet file is a view that DuckDB opens for each query. Neither was checked on Windows. Reloading by itself when the file changes (the issue's second half) wasn't built.
