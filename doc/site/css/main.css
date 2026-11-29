@@ -123,3 +123,10 @@ footer p a{
 		font-size: 18px;
 	}
 }
+
+/* On phones the GitHub corner would cover the menu button; the menu has a GitHub link instead (#165). */
+@media (max-width:767px){
+	.github-corner{
+		display:none;
+	}
+}

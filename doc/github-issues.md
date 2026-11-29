@@ -315,10 +315,18 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
   - Their description has a summary line: "Viewer for CSV, Parquet and other tabular data".
   - #259: electron-builder 26 already writes `(libuuid or libuuid1)` in the rpm's dependencies, so openSUSE's name is covered.
   - #76: a portable Windows build (`Tad-<version>-portable.exe`) alongside the installer.
-  - #282: the Mac icon is redrawn on Apple's grid: the artwork in an 824-pixel rounded square, centred on the 1024-pixel canvas, with a soft shadow.
+  - #282: the Mac icon is redrawn on Apple's grid: the artwork in an 824-pixel rounded square, centred on the 1024-pixel canvas, with a soft shadow Its source is `res/AppIcon.icns`, which the build copies to `buildRes/icon.icns` (at first only the copy was changed, so each build put the old icon back).
   - #118: PNG icons from 16 to 512 pixels (`buildRes/icons`), for Linux packages and packagers, in the same new shape.
   - Windows keeps its full-bleed icon (`buildRes/winIcon.png`, the old artwork).
   - #226: Flatpak files for a Flathub submission, in `packaging/flatpak`: a manifest that repackages the release's Linux tarball on the Electron base app, the launcher, a desktop entry and AppStream data, with the steps for each release and for submitting. **For you:** the submission, and the verification file on tadviewer.com. They weren't built here (that needs Linux).
+- Docs and website:
+  - #173: a new Quick Start, for the new UI: opening files, the column menu, View settings, filters, a pivot table walk-through, undo, saving and export, data sources, large files and the command line. One page serves the app (Help › Quick Start Guide) and the website (`doc/site/quickstart.html`, a copy made by `tools/copyQuickStart.js`). It has its own light and dark styles, without Bootstrap; Bootstrap, jQuery, clipboard.js and the glyph fonts are gone from the app's userdocs. A test opens it from the Help menu and its button opens the example.
+  - The screenshots (the Quick Start's and the website's) come from `e2e/quickstart-shots.e2e.ts` (`QUICKSTART_SHOTS=1`), so they can be taken again when the UI changes.
+  - #165: on phones the GitHub corner covered the menu button; it's hidden there, and the menu has a GitHub link instead. The menu also links to the Quick Start.
+  - #88: the sign-up form now posts to MailChimp's own page in a new tab, without MailChimp's validation script (which Firefox's tracking protection blocks, and whose setup ran before jQuery loaded). **For you:** check with one sign-up that the list is still live.
+  - #156: the Quick Start's "Large files" section gives the measured times and memory, and recommends Parquet for the largest tables.
+  - The website's hero picture shows the new UI. "Help › Send Feedback" became "Help › Report a Problem or Suggest a Feature…".
+  - **For you:** publishing the site. GitHub Pages is set to serve `/docs` on master, which no longer exists (the site is in `doc/site`), so nothing deploys it automatically. The site's Google Analytics tag is Universal Analytics, which Google shut down in 2023, so it no longer records anything.
 - #220, ready for npm: `reltab`, `aggtree`, `reltab-duckdb`, `reltab-fs` and `tadviewer` each have a README, `files` (just `dist`), and repository and homepage fields. aggtree no longer lists `reltab-sqlite` as a peer. `doc/npm-publishing.md` has the order and the steps. **For you:** publishing, which needs your npm account.
 - #9: the record count column, Rec, is hidden when a table opens. It's still in the column list, where it can be shown, and the pivot column's counts come from it. A table with its own column named Rec gets no record count column, so the two don't clash.
 

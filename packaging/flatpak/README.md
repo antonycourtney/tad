@@ -14,7 +14,7 @@ The app ID, `com.tadviewer.Tad`, matches the Linux package name and the website.
 
 1. In the manifest, replace `VERSION` in the URL, and `SHA256` with the tarball's checksum (`shasum -a 256 tad-<version>.tar.bz2`).
 2. In the metainfo, add a `<release version="…" date="YYYY-MM-DD"/>` (newest first).
-3. Replace the screenshot with one of the release's UI.
+3. If the UI changed, take the website's picture again (`QUICKSTART_SHOTS=1` in `packages/tad-app/e2e/quickstart-shots.e2e.ts`) and publish the site.
 
 ## Building it locally (on Linux)
 

@@ -28,9 +28,9 @@
   <url type="vcs-browser">https://github.com/antonycourtney/tad</url>
   <screenshots>
     <screenshot type="default">
-      <!-- Replace with a screenshot of the release's UI. -->
+      <!-- The website's picture (from e2e/quickstart-shots.e2e.ts). -->
       <image>https://www.tadviewer.com/images/tad-site-screenshot.png</image>
-      <caption>A pivoted table</caption>
+      <caption>Movies pivoted by country and director, with View settings open</caption>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>

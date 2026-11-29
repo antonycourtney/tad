@@ -2,258 +2,256 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
-    <!-- The above 3 meta tags *must* come first in the head; any other head content must come *after* these tags -->
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tad Quick Start</title>
-    <!-- Bootstrap -->
-    <link href="css/bootstrap.min.css" rel="stylesheet">
+    <!-- One page for the app (Help › Quick Start Guide) and the website
+         (doc/site/quickstart.html is a copy: tools/copyQuickStart.js). The
+         screenshots come from e2e/quickstart-shots.e2e.ts. -->
     <style>
-      .code {
-        font-family: Menlo,Monaco,Consolas,"Courier New",monospace;
+      :root {
+        color-scheme: light dark;
+        --text: #24292f;
+        --muted: #57606a;
+        --bg: #ffffff;
+        --panel: #f6f8fa;
+        --border: #d0d7de;
+        --accent: #0969da;
+        --on-accent: #ffffff;
       }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --text: #f3eee9;
+          --muted: #b3aca5;
+          --bg: #22201e;
+          --panel: #2d2a27;
+          --border: #4a4541;
+          --accent: #6cb1ff;
+          --on-accent: #0f2236;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      }
+      main { max-width: 820px; margin: 0 auto; padding: 24px 24px 48px; }
+      h1 { font-size: 28px; margin: 8px 0 4px; }
+      h2 { font-size: 20px; margin: 36px 0 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+      h3 { font-size: 16px; margin: 24px 0 6px; }
+      p, li { max-width: 70ch; }
+      .lead { font-size: 17px; color: var(--muted); margin-top: 0; }
+      a { color: var(--accent); }
+      code, pre, kbd { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+      code { background: var(--panel); padding: 1px 4px; border-radius: 4px; }
+      kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--panel); }
+      pre { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; overflow-x: auto; }
+      figure { margin: 12px 0 20px; }
+      figure img {
+        display: block; max-width: 100%; height: auto;
+        border: 1px solid var(--border); border-radius: 6px;
+      }
+      figcaption { color: var(--muted); font-size: 13px; margin-top: 4px; }
+      dl.formats { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
+      dl.formats dt { font-weight: 600; }
+      dl.formats dd { margin: 0; }
+      .button {
+        display: inline-block; margin: 4px 0 8px; padding: 8px 16px;
+        border: 0; border-radius: 6px; background: var(--accent); color: var(--on-accent);
+        font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
+      }
+      .setup { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 4px 14px 10px; margin: 8px 0; }
+      .setup .cmd { display: flex; gap: 8px; align-items: stretch; }
+      .setup .cmd pre { flex: 1; margin: 0; }
+      .setup button { font: inherit; padding: 0 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); cursor: pointer; }
+      .app-only { display: none; }
+      .in-app .app-only { display: block; }
+      .in-app .web-only { display: none; }
     </style>
   </head>
   <body>
     <main>
-      <div class="container">
-        <h1>Quick Start</h1>
-        <p class="lead">Welcome to Tad!</p>
-        <p>If you are reading this message, you have successfully installed the Tad desktop app!<p>
-        <h3>What Tad Is</h3>
-        The Tad desktop app lets you quickly explore tabular data files in several common file formats, including:
-        <br><br>
-        <dl class="row">
-        <dt class="col-sm-2"><code>.csv</code></dt>
-        <dd class="col-sm-10">The ubiquitous <a href="https://en.wikipedia.org/wiki/Comma-separated_values" onclick='tadOpenExternal(event,"https://en.wikipedia.org/wiki/Comma-separated_values")'>Comma Separated Values</a> file format</li></dd>
-        <dt class="col-sm-2"><code>.parquet</code></dt>
-        <dd class="col-sm-10"><a href="https://parquet.apache.org/" onclick='tadOpenExternal(event,"https://parquet.apache.org/")'>Apache Parquet</a>, an efficient binary columnar storage format for tabular data, especially useful for large datasets</dd>
-        <dt class="col-sm-2"><code>.duckdb</code></dt>
-        <dd class="col-sm-10"><a href="https://duckdb.org/" onclick='tadOpenExternal(event,"https://duckdb.org/")'>DuckDb</a> database files</dd>
-        <dt class="col-sm-2"><code>.sqlite</code></dt>
-        <dd class="col-sm-10"><a href="https://www.sqlite.org/index.html" onclick='tadOpenExternal(event,"https://www.sqlite.org/index.html")''>SQLite</a> database files</dd>
-        </dl>
+      <h1>Tad Quick Start</h1>
+      <p class="lead">Tad is a fast viewer for tabular data, with sorting, filtering and pivot tables.</p>
 
-        <P>
-          The primary feature that Tad provides for exploring and analyzing files is a <a href="https://en.wikipedia.org/wiki/Pivot_table"
-          onclick='tadOpenExternal(event,"https://en.wikipedia.org/wiki/Pivot_table")'>pivot table</a>.
-          A Tad pivot table transforms a flat table of data into a hierarchical <i>tree table</i> by
-          grouping together rows that have the same value for some selected columns (the pivot columns),
-          and calculating aggregate values (like sum, min or max) for the other columns in each group.
-          Tad also supports multi-column sorts and compound filters on column values.
-        </P>
-        <h3>Launching Tad</h3>
-        <p>There are three ways to launch Tad:
-        <ol>
-          <li>Application Icon
-          <p>You can double click on the Tad application icon to open Tad.  Use <strong>File...Open</strong> and the standard file open dialog to open a tabular data file in any
-          of the supported file formats.
-          <li>Context Menu or Drag and Drop</li>
-          <p>The installation process registers Tad as a viewer for the supported file format extensions. On any <code>.csv</code> or <code>.parquet</code>file in the Finder (macOS) or Explorer (Windows), use <strong>Open With...</strong> and select <strong>Tad</strong> to open the file in Tad.
-          <li>From the Command Line
-          <div id="cmdLineSetup">
-          </div>
-          <P>
-          Once Tad is installed and available on your PATH, simply type:
-<pre>
-$ tad somefile.csv
-</pre>
-          to launch Tad to explore the file. You can also open <code>.tad</code> files (previously saved Tad view configurations) and all the
-          other supported file types via the command line.
-        </ol>
-        <h3>Basic Usage</h3>
-        <p>
-        You can explore the basics of Tad by opening this example CSV file (from the <a href="https://www.kaggle.com/carolzhangdc/imdb-5000-movie-dataset"
-          onclick='tadOpenExternal(event,"https://www.kaggle.com/carolzhangdc/imdb-5000-movie-dataset")'>IMDB 5000 Movie Dataset</a> on Kaggle)
-        included in the Tad distribution:
-        <p>
-        <button class="btn btn-primary btn-lg"
-          onclick='tadOpenExample()'>
-        Open movie_metadata.csv
-        </button>
-        <p>
-        When you open a file in Tad, Tad automatically imports the data into an internal in-memory DuckDb database and
-        displays the tabular data in a grid. 
-        You can see the Tad pivot table controls by clicking the pivot icon
-        on the left of the Tad window:
-        <P>
-        <img src="images/tad-quickstart-1.png"></img>
-        <P>
-        This will open the sidebar:
-        <P>
-        <img src="images/tad-quickstart-2.png"></img>
-<!--        <P>
-        The primary feature that Tad provides for exploring and analyzing files is a <emph>pivot table</emph>.
-        Briefly, a pivot table is a transformation of a table into a hiearchical <emph>tree table</emph> by grouping all rows in the source table that have the same value for some columns (the pivot columns).
-        Multiple pivot columns result in a nested hierarchical structure, with each level of the hierarchy corresponding to one pivot column. Values of cells for non-pivoted columns at higher levels of the pivot table are determined by applying an <emph>aggregate function</emph> to all leaf rows underneath that row.
--->
-        <P>
-        The name and type of each column are shown in the main <strong>Column Selector</strong> above.
-        The additional controls in the column selector enable you to quickly build a pivot table
-        to explore your data set:
-        <ul>
-          <li>Use the checkboxes under <strong>Pivot</strong> in the main column selector to choose columns for the pivot hierarchy.
-          <li>Use the checkboxes under <strong>Show</strong> in the main column selector to determine what columns are shown / hidden.
-          <li>Set the sort columns using either the checkboxes under <strong>Sort</strong> the main column selector or by clicking on column headers in the main grid.
-          </ul>
-        Additional controls for setting the order of columns, pivots and the sort key, and controlling aggregation and formatting rules are available under <strong>Additional Properties</strong> at the bottom of the side bar.
-        <h4>Filtering</h4>
-        <P>
-        Tad provides facilities for constructing a <emph>filter</emph> to select a subset of data. A filter consists of a collection of predicates that compare a value in that row (identified by column name) with a constant.
-        <P>
-        Activate the filter pane by clicking the <strong>Filter</strong> link at the bottom of the window:
-        <P>
-        <img src="images/tad-quickstart-filter-1.png"></img>
-        <P>
-        When opened, a (populated) filter dialog looks like this:
-        <P>
-        <img src="images/tad-quickstart-filter-2.png"></img>
-        <P>
-        Construct the filter by selecting the logical operator (AND or OR) <strong>(1)</strong> and editing individual predicate rows <strong>(2)</strong>.
-        Add more rows by pressing the <strong>+</strong> button <strong>(3)</strong>, and delete predicates by clicking the <strong>x</strong> button <strong>(4)</strong> next to that predicate.
-        <P>
-        Discard, test or commit your changes using the three buttons in the lower right of the pane:
-        <P>
-        <img src="images/tad-quickstart-filter-3.png"></img>
-        <P>
-        <h4>Combining Operations</h4>
-        The different operations in Tad can be combined to enable you to explore the underlying data set.
-        For example, here is a breakdown of top grossing movies by country and director:
-        <P>
-        <img src="images/tad-quickstart-3.png"></img>
-        <P>
-        This view was produced with the following actions, which you can try for yourself: 
-        <ul>
-        <li><b>Pivot</b> by <code>country</code> and <code>director</code> by clicking the checkboxes under <b>Pivot</b> (in
-          that order).  ()
-        <li>On the <b>Pivot Tree Leaf Level</b> drop-down (at the bottom of the column selector), select <code>movie title</code>
-        <li><b>Sort</b> by <code>gross</code>. Under <b>Additional Properties</b> > <b>Sort</b>, select <i>desc</i> for descending order for this column.
-        <li>Using the <b>Fiter</b> link under the grid, set the filter to <code>gross</code> <i>is not null</i></li>
-        <li>Under <b>Additional Properties</b> > <b>Order</b>, drag <code>gross</code> to the top of the list so it will be the
-        first column displayed after the pivot tree.
-        </ul>
-        Other useful features:
-        <ul>
-        <li>If you want to change the order of the pivots, use <b>Additional Properties</b> > <b>Pivot</b> 
-          and drag column names in the list of pivoted columns to adjust the order.
-        </li>
-        <li>
-          <b>Additional Properties</b> > <b>Aggregations</b> can be used to set the aggregation function (<code>sum</code>, <code>avg</code>, <code>min</code>, <code>max</code>, etc.)
-          of each column, used to calculate values for non-leaf cells at higher levels of the pivot tree. The default aggregation is chosen based on the column type (<code>uniq</code> for string columns, <code>sum</code> for numerics).
-          You can also disable aggregations for a column by selecting <code>null</code> as the aggregation function. 
-        </li>
-        <li><b>Additional Properties</b> > <b>Format</b> can be used to set formatting properties (number of decimal places, etc) of each column.  You can set defaults for each column type, 
-          or fomatting properties of a specific column.</li>
-        </ul>
-        <h4>Data Sources</h4>
-        Clicking the "databases" icon on the left of the Tad window will open the <i>Data Sources</i> sidebar. This will show
-        a hierarchical tree browser of data sources you have open. 
-        If you open a directory or folder, you will see a tree view of the folder hierarchy and tabular data
-        files supported formats, like this:
-        <P>
-        <img src="images/tad-data-sources.png"></img>
-        <P>
-        You can quickly switch between different tables or tabular data files by clicking on the individual tables or files
-        in the data sources tree.
-        If you open a <code>.duckdb</code> or <code>.sqlite</code> file, the file will appear as a top level node
-        in the data sources tree, with children for the tables contained in the file.
-<!--
-        <h3>Data Sources</h3>
-        <p>
-        If you work in data science, chances are you have no shortage of CSV files of your own to explore.
-        In addition to the <a href='#' onclick='tadOpenExample()'>movie_metadata.csv</a> sample file included with Tad, a few of my favorite data sources on the Internet are:
-        <ul>
-          <li><a href="https://www.kaggle.com/datasets" onclick='tadOpenExternal(event,"https://www.kaggle.com/datasets")'>Kaggle Datasets</a>. The <code>movie_metadata.csv</code> file used for many Tad examples is from the <a href="https://www.kaggle.com/deepmatrix/imdb-5000-movie-dataset"
-            onclick='tadOpenExternal(event,"https://www.kaggle.com/deepmatrix/imdb-5000-movie-dataset")'>IMDB 5000 Movie Dataset</a> on Kaggle.
-          <li><a href="https://github.com/metmuseum/openaccess" onclick='tadOpenExternal(event,"https://github.com/metmuseum/openaccess")'>Met Museum Open Access Initiative</a>. The Metropolitan Museum of Art recently made 420,000 artworks available online for unrestricted use. The catalog file <code>MetObjects.csv</code> available at the linked github repository is a good example for testing Tad's ability to handle larger CSV files. It's a 228MB CSV file with 420,000 rows of data. It takes about 13 sec to load and display this file in Tad on my late 2013 MacBook Pro.
-          <li>The <a href="https://github.com/fivethirtyeight/data" onclick='tadOpenExternal(event,"https://github.com/fivethirtyeight/data")'>FiveThirtyEight github repository</a> has many CSV files providing data behind the stories and interactives on the FiveThirtyEight web site.
-        </ul>
--->
-        <h3>Going Further (Developers and Data Hackers)</h3>
-        <P>
-        If for some reason you want to see the gnarly details of the SQL queries that Tad is constructing and executing, you can use the <code>-f</code> option on the command line to keep Tad in the foreground and <code>--show-queries</code> to get Tad to print the generated SQL queries like so:
-<pre>
-$ tad -f --show-queries somefile.csv
-</pre>
-        Not for the faint-hearted.
-        <P>
-        <h3>And Finally...</h3>
-        <P>
-        Have fun! I hope you find Tad a useful utility for viewing and analyzing data. <a href="mailto:tad-feedback@tadviewer.com" onclick='tadOpenExternal(event,"mailto:tad-feedback@tadviewer.com")'>  Feedback welcome</a>.
-        <P>
+      <p>Tad opens:</p>
+      <dl class="formats">
+        <dt>CSV and TSV</dt><dd><code>.csv</code>, <code>.tsv</code> and other delimited text files. Tad works out the delimiter and the column types.</dd>
+        <dt>Parquet</dt><dd><a href="https://parquet.apache.org/">Apache Parquet</a> files, and folders of them</dd>
+        <dt>JSON and Excel</dt><dd><code>.json</code>, <code>.jsonl</code> and <code>.xlsx</code> files</dd>
+        <dt>Databases</dt><dd><a href="https://duckdb.org/">DuckDB</a> and <a href="https://www.sqlite.org/">SQLite</a> database files: their tables are listed in the data sources panel</dd>
+        <dt>Saved views</dt><dd><code>.tad</code> files, saved with <strong>File › Save As…</strong></dd>
+      </dl>
+      <p>Tad reads your file with <a href="https://duckdb.org/">DuckDB</a> and asks it only for the rows on screen, so large files open quickly.</p>
+
+      <h2>Opening a file</h2>
+      <ul>
+        <li><strong>File › Open File…</strong> (<kbd>⌘O</kbd> or <kbd>Ctrl+O</kbd>), or <strong>Open Directory…</strong> for a folder.</li>
+        <li>Use <strong>Open With › Tad</strong> on a file in the Finder or Explorer, or (on macOS) drag it onto Tad's icon in the Dock.</li>
+        <li>From the command line: <code>tad somefile.csv</code>. See <a href="#command-line">The command line</a>.</li>
+      </ul>
+      <div class="app-only">
+        <p>To try Tad out, open this example, <a href="https://www.kaggle.com/carolzhangdc/imdb-5000-movie-dataset">5,000 movies from IMDB</a>, which comes with Tad:</p>
+        <button class="button" id="open-example">Open movie_metadata.csv</button>
       </div>
+      <p class="web-only">The pictures below use <code>movie_metadata.csv</code>, 5,000 movies from IMDB, which comes with Tad: open it from Tad's <strong>Help › Quick Start Guide</strong>.</p>
+      <figure>
+        <img src="images/qs-open.png" width="880" alt="Tad showing movie_metadata.csv: a grid of 5,043 rows, with each column's type next to its name">
+        <figcaption>A table, with each column's type by its name and the row count at the bottom right.</figcaption>
+      </figure>
+
+      <h2>Columns</h2>
+      <p>Click a column's header to sort by it, and again to reverse the order; shift-click another header to sort by that too. Drag a header to move the column, or its right edge to resize it.</p>
+      <p>Right-click a header (or click its <strong>⌄</strong>) for the column's menu:</p>
+      <figure>
+        <img src="images/qs-header-menu.png" width="676" alt="The menu of the gross column: sorting, pivoting, filter, new column, format, hide, the aggregate to show in pivot rows, and colors">
+      </figure>
+      <ul>
+        <li><strong>Sort</strong>, <strong>Pivot rows</strong> or <strong>Pivot columns</strong> by the column, or <strong>Filter…</strong> its values.</li>
+        <li><strong>New column</strong> adds a column calculated with a formula, such as <code>gross - budget</code>.</li>
+        <li><strong>Format…</strong> sets decimal places, thousands separators, dates and so on.</li>
+        <li><strong>In pivot rows, show</strong> picks how the column's values are summed up in pivot rows: sum, average, median, count and others.</li>
+        <li><strong>Color by value</strong> shades each cell by its value.</li>
+      </ul>
+      <p><strong>Edit › Copy</strong> copies the selected cells; <strong>Copy with Headers</strong> includes the column names.</p>
+
+      <h2>View settings</h2>
+      <p>The second button on the left opens <strong>View settings</strong>, where the whole view is set up:</p>
+      <figure>
+        <img src="images/qs-sidebar.png" width="880" alt="View settings: the Rows, Columns and Sort shelves, the column list with Show, Pivot and Sort checkboxes, and options">
+      </figure>
+      <ul>
+        <li><strong>Rows</strong>, <strong>Columns</strong> and <strong>Sort</strong>: drag columns here to pivot and sort by them, and drag them within a shelf to change the order.</li>
+        <li>The column list: tick <strong>Show</strong>, <strong>Pivot</strong> or <strong>Sort</strong> for each column. Expand a column (<strong>›</strong>) for its settings, or set the defaults for all the columns of a type (<strong>Integer</strong>, <strong>Real</strong>, <strong>Text</strong>).</li>
+        <li><strong>Options</strong>: a histogram in each column's header, and a totals row.</li>
+      </ul>
+
+      <h2>Filters</h2>
+      <p>Click <strong>+ Filter</strong> under the grid and pick a column, or <strong>Any column</strong> to find text anywhere in a row. For a text column, tick the values to keep (each with its count) or match text; for a number or a date, compare it with a value or give a range.</p>
+      <figure>
+        <img src="images/qs-filter.png" width="725" alt="Filtering by country: a list of the 66 countries with checkboxes and a count for each">
+      </figure>
+      <p>Each filter is a chip in the filter bar: click it to change it, or <strong>×</strong> to remove it. The count at the bottom right says how many rows pass.</p>
+
+      <h2>Pivot tables</h2>
+      <p>A pivot table groups the rows that have the same values in some columns, and sums up the other columns for each group. Here are the top-grossing movies by country and director:</p>
+      <figure>
+        <img src="images/qs-pivot.png" width="880" alt="Movies pivoted by country and director, sorted by gross, with Steven Spielberg's movies listed under USA">
+      </figure>
+      <p>To make this view:</p>
+      <ol>
+        <li>Filter <code>gross</code> to <strong>is not NULL</strong>.</li>
+        <li>Pivot rows by <code>country</code>, then by <code>director_name</code>.</li>
+        <li>In <strong>View settings</strong>, set <strong>Label leaf rows with</strong> to <code>movie_title</code>.</li>
+        <li>Sort by <code>gross</code>, descending.</li>
+        <li>Drag <code>gross</code>'s header to the left, next to the pivot column.</li>
+      </ol>
+      <p>Click a row's <strong>›</strong> to open it. Pivoting columns by a column (<strong>Pivot columns by…</strong>) spreads its values across the top, as in a spreadsheet's pivot table.</p>
+
+      <h2>Undo, saving and export</h2>
+      <ul>
+        <li><strong>Edit › Undo</strong> (<kbd>⌘Z</kbd> or <kbd>Ctrl+Z</kbd>) undoes a change to the view.</li>
+        <li><strong>File › Save As…</strong> saves the view (the file, its pivots, sort, filters and formats) as a <code>.tad</code> file to open again later.</li>
+        <li><strong>File › Export…</strong> writes the filtered rows, or the view as shown, to CSV or Parquet.</li>
+        <li><strong>View › Reload</strong> reads the file again after it changes, and keeps the view.</li>
+      </ul>
+
+      <h2>Data sources</h2>
+      <p>The first button on the left opens <strong>Data sources</strong>. Open a folder, or a DuckDB or SQLite database, and it lists the files or tables in it. Click one to open it in the same window.</p>
+      <figure>
+        <img src="images/qs-data-sources.png" width="880" alt="The data sources panel showing a folder with CSV files, one of them open">
+      </figure>
+
+      <h2>Large files</h2>
+      <p>Tad copies a CSV file into DuckDB when it opens it, and reads a Parquet file where it is. On a recent Mac, a 1.2&nbsp;GB CSV file (10 million rows) opens in under a second and a 6&nbsp;GB one (50 million rows) in about 3 seconds; then sorting, filtering and pivoting take well under a second.</p>
+      <ul>
+        <li>A CSV file takes up to about twice its size in memory. When memory runs short, DuckDB spills to the system's temporary folder, so a file bigger than memory still opens, more slowly.</li>
+        <li>Parquet files open at once and need less memory, so for the largest tables, Parquet is the better choice. Opening a folder of Parquet files, or <code>tad 'data/*.parquet'</code>, reads them as one table.</li>
+      </ul>
+
+      <h2 id="command-line">The command line</h2>
+      <div id="cmd-line-setup" class="app-only"></div>
+      <div class="web-only">
+        <p>On macOS, to run <code>tad</code> from a terminal, link the launcher script into a folder on your <code>PATH</code>:</p>
+        <pre>sudo ln -s /Applications/Tad.app/Contents/Resources/tad.sh /usr/local/bin/tad</pre>
+        <p>On Linux, the packages install the <code>tad</code> command. On Windows, add Tad's install folder to your <code>PATH</code>.</p>
+      </div>
+      <p>Then:</p>
+<pre>tad somefile.csv
+tad data/*.parquet           # several files, as one table
+tad https://example.com/data.parquet
+cat somefile.csv | tad       # from standard input</pre>
+      <p>To see the SQL that Tad runs, keep it in the foreground and show the queries:</p>
+      <pre>tad -f --show-queries somefile.csv</pre>
+      <p><code>tad --help</code> lists the other options.</p>
+
+      <h2>Feedback</h2>
+      <p>Found a bug, or have an idea? Use <strong>Help › Report a Problem or Suggest a Feature…</strong>, or <a href="https://github.com/antonycourtney/tad/issues">open an issue on GitHub</a>. Have fun!</p>
     </main>
-<script src="js/clipboard.min.js"></script>
-<script>
-  function titledPanel(title,content) {
-    return `
-<div class="panel panel-default">
-  <div class="panel-heading">
-    <h4 class="panel-title">${title}</h4>
-  </div>
-  <div class="panel-body">
-  ${content}
-  </div>
-</div>`
-  }
-  function unixSetup(installCmd) {
-    const title = 'macOS'
-    const content=`
-    <P>To launch tad from the command line, you need to ensure the Tad launcher shell script is on your <code>PATH</code>. If you have administrative rights on your machine, run the following command to create a symbolic link to <code>tad.sh</code> in <code>/usr/local/bin</code>:
-  <br>
-  <br>
-  <div class="input-group">
-     <input type="text" id="install-cmd" class="form-control code" value="${installCmd}"></input>
-     <span class="input-group-btn">
-       <button class="btn btn-default" type="button" data-clipboard-target="#install-cmd">
-        <span class="glyphicon glyphicon-copy" aria-hidden="true"></span>Copy
-       </button>
-     </span>
-  </div><!-- /input-group -->
-`
-    return titledPanel(title, content)
-  }
-  function winSetup(appDir) {
-    const title='Windows'
-    const content=`
-On Windows, you should use the Control Panel to add <code>${appDir}</code> to your <code>PATH</code> environment variable.
-`
-    return titledPanel(title, content)
-  }
-  async function init() {
-    new Clipboard('.btn')
-    const electron = require('electron')
-    const setupInfo = await electron.ipcRenderer.invoke('getSetupInfo');
-    console.log('setup info: ', setupInfo)
-    const {platform, appDir, appScriptPath, exeDir} = setupInfo
-    let installCmdHtml
-    if (platform === 'win32') {
-      installCmdHtml = winSetup(exeDir)
-    } else if (platform === 'darwin') {
-      const installCmd = `sudo ln -s ${appScriptPath} /usr/local/bin/tad`
-      installCmdHtml = unixSetup(installCmd)
-    }
-
-    if (installCmdHtml) {
-      const elem = document.getElementById('cmdLineSetup')
-      elem.innerHTML = installCmdHtml
-    }
-    
-    // install this globally so we can access in generated a tag:
-    window.tadOpenExternal = function (event,url) {
-      event.preventDefault()
-      console.log('tadOpenExternal: ', url)
-      electron.shell.openExternal(url)
-      return false
-    }
-
-    window.tadOpenExample = function () {
-      event.preventDefault()
-      electron.ipcRenderer.invoke('openExample');
-    }
-  }
-  window.onload = init
-
-</script>
-</body>
+    <script>
+      (function () {
+        // In the app: links open in the browser, and the example and the
+        // command line setup come from the app. On the website, none of this.
+        if (typeof require !== "function") {
+          return;
+        }
+        var electron;
+        try {
+          electron = require("electron");
+        } catch (e) {
+          return;
+        }
+        document.body.classList.add("in-app");
+        document.addEventListener("click", function (event) {
+          var a = event.target.closest && event.target.closest("a[href]");
+          if (a && /^(https?|mailto):/.test(a.getAttribute("href"))) {
+            event.preventDefault();
+            electron.shell.openExternal(a.href);
+          }
+        });
+        document.getElementById("open-example").addEventListener("click", function () {
+          electron.ipcRenderer.invoke("openExample");
+        });
+        electron.ipcRenderer.invoke("getSetupInfo").then(function (info) {
+          var elem = document.getElementById("cmd-line-setup");
+          var p = function (html) {
+            var e = document.createElement("p");
+            e.innerHTML = html;
+            return e;
+          };
+          var code = function (text) {
+            var c = document.createElement("code");
+            c.textContent = text;
+            return c.outerHTML;
+          };
+          var box = document.createElement("div");
+          box.className = "setup";
+          if (info.platform === "darwin") {
+            var cmd = "sudo ln -s '" + info.appScriptPath + "' /usr/local/bin/tad";
+            box.appendChild(p("To run " + code("tad") + " from a terminal, link Tad's launcher script into a folder on your " + code("PATH") + ":"));
+            var row = document.createElement("div");
+            row.className = "cmd";
+            var pre = document.createElement("pre");
+            pre.textContent = cmd;
+            var button = document.createElement("button");
+            button.textContent = "Copy";
+            button.addEventListener("click", function () {
+              navigator.clipboard.writeText(cmd).then(function () {
+                button.textContent = "Copied";
+              });
+            });
+            row.appendChild(pre);
+            row.appendChild(button);
+            box.appendChild(row);
+          } else if (info.platform === "win32") {
+            box.appendChild(p("To run " + code("tad") + " from a command prompt, add " + code(info.exeDir) + " to your " + code("PATH") + " (in Settings, search for “environment variables”)."));
+          } else {
+            box.appendChild(p("The Linux packages install the " + code("tad") + " command. Otherwise, run " + code(info.exePath) + "."));
+          }
+          elem.appendChild(box);
+        });
+      })();
+    </script>
+  </body>
 </html>
