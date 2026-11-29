@@ -14,7 +14,7 @@ import {
 import { PivotRequester } from "tadviewer";
 import { AppState } from "tadviewer";
 import { ViewParams, actions } from "tadviewer";
-import { COPY_WITH_HEADERS, ExportWhat, initAppState, openErrorText, openTitle, setNumberLocale, viewExportColumns } from "tadviewer";
+import { COPY_WITH_HEADERS, ExportWhat, webLink, initAppState, openErrorText, openTitle, setNumberLocale, viewExportColumns } from "tadviewer";
 import * as reltab from "reltab";
 import log from "loglevel";
 import { ElectronTransportClient } from "./electronClient";
@@ -169,8 +169,12 @@ const init = async () => {
 
     await initAppState(rtc, stateRef);
 
+    // (Only web addresses: see webLink.)
     const openURL = (url: string) => {
-      shell.openExternal(url);
+      const link = webLink(url);
+      if (link !== null) {
+        shell.openExternal(link);
+      }
     };
 
     // Electron's clipboard module is no longer available in renderer

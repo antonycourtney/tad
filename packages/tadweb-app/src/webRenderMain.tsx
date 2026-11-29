@@ -21,7 +21,7 @@ import {
   actions,
 } from "tadviewer";
 import { ViewParams } from "tadviewer";
-import { initAppState } from "tadviewer";
+import { initAppState, webLink } from "tadviewer";
 import * as reltab from "reltab";
 import log from "loglevel";
 import { WebTransportClient } from "./reltabWebClient";
@@ -133,8 +133,12 @@ const init = async () => {
 
   await initAppState(rtc, stateRef);
 
+  // (Only web addresses: see webLink.)
   const openURL = (url: string) => {
-    window.open(url, "_blank");
+    const link = webLink(url);
+    if (link !== null) {
+      window.open(link, "_blank", "noopener");
+    }
   };
 
   console.log("*** react module consistency check: ", React === tadReact);

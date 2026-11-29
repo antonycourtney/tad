@@ -24,6 +24,7 @@ import { actions } from "../tadviewer";
 import { AppPane, AppPaneBaseProps } from "./AppPane";
 import { CellClickData } from "./CellClickData";
 import { SelectionChangeData } from "./SelectionChangeData";
+import { webLink } from "../TextFormatOptions";
 
 interface TadViewerPaneInnerProps {
   stateRef: StateRef<AppState>;
@@ -53,7 +54,11 @@ function TadViewerPaneInner({
   const viewerPane = useRef<JSX.Element | null>(null);
 
   const openURL = (url: string) => {
-    window.open(url, "_blank");
+    // (Only web addresses: see webLink.)
+    const link = webLink(url);
+    if (link !== null) {
+      window.open(link, "_blank", "noopener");
+    }
   };
 
   if (viewerPane.current == null) {
@@ -126,7 +131,11 @@ export function TadViewerPane({
   );
 
   const openURL = (url: string) => {
-    window.open(url, "_blank");
+    // (Only web addresses: see webLink.)
+    const link = webLink(url);
+    if (link !== null) {
+      window.open(link, "_blank", "noopener");
+    }
   };
 
   React.useEffect(() => {
