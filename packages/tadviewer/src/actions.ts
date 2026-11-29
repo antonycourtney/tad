@@ -494,7 +494,7 @@ let nextToastId = 1;
 export const showToast = (
   text: string,
   stateRef: StateRef<AppState>,
-  options: { actionLabel?: string; onAction?: () => void } = {}
+  options: Omit<ToastState, "id" | "text"> = {}
 ): void => {
   const toast: ToastState = { id: nextToastId++, text, ...options };
   update(stateRef, (s) => s.set("toast", toast) as AppState);

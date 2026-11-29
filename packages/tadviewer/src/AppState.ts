@@ -27,6 +27,11 @@ export interface ToastState {
   actionLabel?: string;
   /** What the button does; undoing the last change by default. */
   onAction?: () => void;
+  /** A second, quieter button before it (an update's "What's new"). */
+  linkLabel?: string;
+  onLink?: () => void;
+  /** How long it stays (TOAST_MS by default). */
+  ms?: number;
 }
 
 export interface ParquetExportOptions {

@@ -1931,6 +1931,10 @@ body.tui-col-resize * {
   text-decoration: underline;
 }
 
+.tui-toast-link {
+  font-weight: 400;
+}
+
 .tui-toast-close {
   width: 18px;
   height: 18px;

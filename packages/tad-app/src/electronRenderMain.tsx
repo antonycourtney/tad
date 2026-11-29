@@ -24,6 +24,23 @@ import { DataSourcePath, DataSourceId, RemoteReltabConnection } from "reltab";
 import { OpenParams, TAD_FILE_FORMAT_VERSION } from "./openParams";
 import "./app.css";
 
+/** A new version, from the check at launch (app/updater.ts, UpdateNotice). */
+interface UpdateNotice {
+  version: string;
+  notesUrl: string;
+  actionLabel: string;
+}
+// (Listened for from the start, and shown once the window is ready.)
+let pendingUpdate: UpdateNotice | null = null;
+let showUpdate: ((notice: UpdateNotice) => void) | null = null;
+ipcRenderer.on("updateAvailable", (_event, notice: UpdateNotice) => {
+  if (showUpdate !== null) {
+    showUpdate(notice);
+  } else {
+    pendingUpdate = notice;
+  }
+});
+
 const initMainProcess = () => ipcRenderer.invoke("initMain");
 const remoteErrorDialog = (title: string, msg: string, fatal = false) => {
   return ipcRenderer.invoke("errorDialog", title, msg, fatal);
@@ -222,6 +239,18 @@ const init = async () => {
       });
     });
     ipcRenderer.on("reload-table", () => actions.reloadView(stateRef));
+    showUpdate = (notice) =>
+      actions.showToast(`Tad ${notice.version} is available`, stateRef, {
+        linkLabel: "What's new",
+        onLink: () => openURL(notice.notesUrl),
+        actionLabel: notice.actionLabel,
+        onAction: () => ipcRenderer.invoke("installUpdate", notice.version),
+        ms: 30_000,
+      });
+    if (pendingUpdate !== null) {
+      showUpdate(pendingUpdate);
+      pendingUpdate = null;
+    }
     ipcRenderer.on("edit-copy-with-headers", () => window.dispatchEvent(new CustomEvent(COPY_WITH_HEADERS)));
     ipcRenderer.on("edit-undo", () => actions.editCommand("undo", stateRef));
     ipcRenderer.on("edit-redo", () => actions.editCommand("redo", stateRef));

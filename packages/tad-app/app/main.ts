@@ -16,6 +16,7 @@ import * as quickStart from "./quickStart";
 import { saveStdin, wantsStdin, withStdinFile } from "./stdinFile";
 import * as appMenu from "./appMenu";
 import * as appWindow from "./appWindow";
+import * as updater from "./updater";
 import electron, { BrowserWindow, contextBridge, ipcMain } from "electron";
 import fs from "fs";
 
@@ -508,6 +509,9 @@ const initApp =
             }
 
             isReady = true;
+            // A new version? (Quietly, some seconds from now, once a day.)
+            updater.registerUpdateHandlers();
+            updater.scheduleLaunchCheck();
           });
         } else {
           log.debug(

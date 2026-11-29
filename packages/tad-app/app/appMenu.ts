@@ -37,6 +37,14 @@ const checkForUpdateMenuItem = (): MenuItemConstructorOptions => {
   };
 };
 
+/** Check for Updates at Launch: once a day, quietly (updater.ts). */
+const checkAtLaunchMenuItem = (): MenuItemConstructorOptions => ({
+  label: "Check for Updates at Launch",
+  type: "checkbox",
+  checked: updater.readSettings().checkAtLaunch,
+  click: (item: MenuItem) => updater.setCheckAtLaunch(item.checked),
+});
+
 const ISSUES_URL = "https://github.com/antonycourtney/tad/issues";
 
 export const createMenu = () => {
@@ -180,7 +188,12 @@ export const createMenu = () => {
   ];
   if (!isDarwin) {
     // On macOS these are in the Tad menu (#72, #258):
-    helpSubmenu.push(separatorMenuItem, checkForUpdateMenuItem(), aboutTadMenuItem() as MenuItemConstructorOptions);
+    helpSubmenu.push(
+      separatorMenuItem,
+      checkForUpdateMenuItem(),
+      checkAtLaunchMenuItem(),
+      aboutTadMenuItem() as MenuItemConstructorOptions
+    );
   }
   const template: MenuItemConstructorOptions[] = [
     {
@@ -216,6 +229,7 @@ export const createMenu = () => {
       submenu: [
         aboutTadMenuItem(),
         checkForUpdateMenuItem(),
+        checkAtLaunchMenuItem(),
         separatorMenuItem,
         { role: "services" },
         separatorMenuItem,

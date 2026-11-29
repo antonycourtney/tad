@@ -21,13 +21,14 @@ export interface ToastProps {
 export const Toast: React.FC<ToastProps> = ({ toast, stateRef }) => {
   const [hovered, setHovered] = React.useState(false);
   const id = toast?.id;
+  const ms = toast?.ms ?? TOAST_MS;
   React.useEffect(() => {
     if (id == null || hovered) {
       return;
     }
-    const timer = window.setTimeout(() => actions.dismissToast(stateRef, id), TOAST_MS);
+    const timer = window.setTimeout(() => actions.dismissToast(stateRef, id), ms);
     return () => window.clearTimeout(timer);
-  }, [id, hovered, stateRef]);
+  }, [id, ms, hovered, stateRef]);
   if (toast == null) {
     return null;
   }
@@ -47,6 +48,11 @@ export const Toast: React.FC<ToastProps> = ({ toast, stateRef }) => {
       onMouseLeave={() => setHovered(false)}
     >
       <span>{toast.text}</span>
+      {toast.linkLabel && toast.onLink ? (
+        <button type="button" className="tui-toast-action tui-toast-link" onClick={toast.onLink}>
+          {toast.linkLabel}
+        </button>
+      ) : null}
       <button type="button" className="tui-toast-action" onClick={act}>
         {toast.actionLabel ?? "Undo"}
       </button>
