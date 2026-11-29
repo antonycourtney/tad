@@ -172,6 +172,12 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
 - **README:** the formats Tad opens, the pivot table's features, its own grid in place of SlickGrid, the website's current screenshot in place of 2023's, the Quick Start, the Mac builds, and Homebrew and Scoop.
 - **Package managers, checked:** Homebrew's cask (`tad`) and Scoop's Extras bucket have 0.14.0. Chocolatey's `tad` stops at 0.11.0, so it isn't mentioned. Homebrew's cask fetches `Tad-<version>-arm64.dmg` and `Tad-<version>.dmg`, names 1.0 keeps.
 
+### App §2, a pre-release first: checked (2026-11-29)
+
+- **0.14.0 won't be offered a pre-release.** It bundles electron-updater 4.6.5 (read from its `app.asar`). That turns pre-releases on only when the running version is one. For 0.14.0 it asks GitHub for `/releases/latest`, which leaves out pre-releases, and offers that release.
+- **1.0.0-rc.1 users will be offered 1.0.0.** 1.0 has electron-updater 6.8.12, which allows pre-releases when the running version is one. So rc.1 sees rc.2 and 1.0.0 in Check for Updates. The launch check (§1) asks only for the latest full release, so it tells rc.1 users about 1.0.0 but not about rc.2.
+- **For you:** publishing rc.1 as a pre-release, the request for testers, and deciding when the week is up.
+
 ### The website (2026-11-29)
 
 - **How it's deployed (the brief was wrong here).** tadviewer.com is served by Netlify, not GitHub Pages. Netlify publishes `doc/site` from master on every push. The live Quick Start already has today's changes: the new UI's Quick Start (#173) and the "Your data, and updates" section, which describes the 1.0 update check. GitHub Pages is set to build from a workflow with `/docs` as its source, and its status is "errored". It isn't used.
