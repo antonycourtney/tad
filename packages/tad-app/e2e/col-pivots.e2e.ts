@@ -347,6 +347,8 @@ test("a margin of the totals, and Sales shown as the % change from the year befo
   await expect(row(page, year)).toBeVisible();
   await drag(page, row(page, year).locator(".tui-grip"), shelf(page, "Columns"));
   await expect.poll(() => shelfOrder(page, "Values")).toEqual(["Sales"]);
+  // (Scrolled into view first, in a narrow window.)
+  await g.revealColumn(await g.columnIndex("Margin"));
   await header(page, "Margin").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Add to values" }).click();
   await expect.poll(() => shelfOrder(page, "Values")).toEqual(["Sales", "Margin"]);
