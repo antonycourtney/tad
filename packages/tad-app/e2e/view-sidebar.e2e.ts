@@ -447,3 +447,46 @@ test("the column list stays in line with its header when it scrolls", async ({ o
   const selb = await centers(".tui-allrow .tui-tg >> nth=0");
   expect(await centers(".tui-vs-scroll .tui-mrow >> nth=0 >> .tui-selb")).toEqual(selb);
 });
+
+test("the summary row's chevron opens the selection's own card, under that row", async ({ openInTad }) => {
+  const { page, controls } = await openInTad(testFile(PARQUET_FILE));
+  await controls.openViewSettings();
+  const all = await listOrder(page);
+  const chev = sidebar(page).locator(".tui-allrow .tui-chev");
+  const list = sidebar(page).getByRole("list", { name: "Columns" });
+
+  // With nothing selected: the card for every listed column, which it selects.
+  await expect(chev).toHaveAttribute("title", `Settings for all ${all.length}`);
+  await chev.click();
+  await expect(chev).toHaveAttribute("aria-expanded", "true");
+  const card = sidebar(page).locator(".tui-dcard");
+  await expect(card.locator(".tui-ititle")).toHaveText(`All ${all.length}`);
+  // It's the first thing in the list, above the first row:
+  await expect(list.locator(":scope > *").first()).toHaveClass(/tui-cardwrap/);
+  for (const c of all) {
+    await expect(row(page, c)).toHaveClass(/tui-picked/);
+  }
+  // The chevron closes it, and clears the selection:
+  await chev.click();
+  await expect(card).toHaveCount(0);
+  await expect(row(page, all[0])).not.toHaveClass(/tui-picked/);
+
+  // Two selected: the card for the two, under the summary row (not under either's row).
+  await row(page, "quantity").locator(".tui-mname").click();
+  await row(page, "revenue").locator(".tui-mname").click({ modifiers: ["ControlOrMeta"] });
+  await expect(card).toHaveAttribute("aria-label", "Settings for 2 columns");
+  await expect(list.locator(":scope > *").first()).not.toHaveClass(/tui-cardwrap/);
+  await expect(chev).toHaveAttribute("title", "Settings for the 2 selected");
+  await chev.click();
+  await expect(card.locator(".tui-ititle")).toHaveText("2 selected");
+  await expect(list.locator(":scope > *").first()).toHaveClass(/tui-cardwrap/);
+  // It stays there as the selection changes:
+  await row(page, "unit_price").locator(".tui-mname").click({ modifiers: ["ControlOrMeta"] });
+  await expect(card.locator(".tui-ititle")).toHaveText("3 selected");
+  await expect(list.locator(":scope > *").first()).toHaveClass(/tui-cardwrap/);
+  // A change in it is for all three:
+  await card.getByRole("combobox", { name: "Aggregate" }).selectOption("max");
+  for (const c of ["quantity", "revenue", "unit_price"]) {
+    await expect(row(page, c).locator(".tui-tag")).not.toHaveCount(0);
+  }
+});

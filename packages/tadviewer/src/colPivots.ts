@@ -22,9 +22,13 @@ export interface Spread {
   total: number;
   /** The values' columns, as shown. */
   columns: SpreadColumn[];
-  /** Key columns of other columns that colour values (phase 5), not shown. */
+  /** Key and subtotal columns of other columns that colour values (phase 5), not shown. */
   sources: SpreadColumn[];
-  /** A value's key column → the key column, for the same key, of the column that colours it. */
+  /**
+   * A value's key or subtotal column → the column, for the same key, of the
+   * column that colours it. (A value's total is the value itself, and its
+   * source's is the source.)
+   */
   sourceOf: { [id: string]: string };
 }
 
@@ -44,13 +48,13 @@ export const makeSpread = (
   const extra = [...new Set(Object.values(colorBy))].filter((s) => !values.includes(s) && !colPivot.includes(s));
   const all = aggtree.spreadColumns([...values, ...extra], colPivot, keys, opts);
   const columns = all.filter((sc) => values.includes(sc.value));
-  const sources = all.filter((sc) => !values.includes(sc.value) && sc.kind === "key");
+  const sources = all.filter((sc) => !values.includes(sc.value) && sc.kind !== "tot");
   const bySortId = new Map(all.map((sc) => [sc.sortId, sc.id]));
   const sourceOf: { [id: string]: string } = {};
   for (const sc of columns) {
     const by = colorBy[sc.value];
-    // (Totals aren't coloured.)
-    const id = by !== undefined && sc.kind === "key" ? bySortId.get(aggtree.spreadSortId(by, "key", sc.key)) : undefined;
+    // (A total's source is the source itself.)
+    const id = by !== undefined && sc.kind !== "tot" ? bySortId.get(aggtree.spreadSortId(by, sc.kind, sc.key)) : undefined;
     if (id !== undefined) {
       sourceOf[sc.id] = id;
     }

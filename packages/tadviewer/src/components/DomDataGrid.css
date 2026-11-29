@@ -661,6 +661,47 @@
   color: var(--tad-grid-text);
 }
 
+/* The row labels' part of the pivot column's header: a button for their colours (the Row labels popover). */
+.tad-grid-cpbtn.tad-grid-rlbtn {
+  position: static;
+  flex: 0 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+  margin-left: -6px;
+  color: inherit;
+}
+
+.tad-grid-rlbtn .tad-grid-header-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* (Narrowed by hand, the tags give way before the title.) */
+.tad-grid-rlbtn .tad-grid-header-title {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+.tad-grid .tad-grid-rlbtn .tad-grid-bytag {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-left: 0;
+}
+
+.tad-grid-rlbtn > svg {
+  flex: none;
+}
+
+/* A label coloured by its pivoted column's colours: its count and toggle take the text's colour. */
+.tad-grid-pivot-cell.tad-grid-colored .tad-grid-pivot-count,
+.tad-grid-pivot-cell.tad-grid-colored .tad-grid-toggle {
+  color: inherit;
+  opacity: 0.8;
+}
+
 /* Totals: the totals row, and subtotal and total columns. */
 .tad-grid .tad-grid-total-row .tad-grid-cell {
   font-weight: 600;

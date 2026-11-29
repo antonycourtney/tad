@@ -1,7 +1,7 @@
 import * as reltab from "reltab";
 import { spreadColumns } from "aggtree";
 import { combineStats, crosstabOf, makeSpread, Spread, spreadSortKey, stackedHeader } from "../src/colPivots";
-import { columnColors } from "../src/colorScales";
+import { canColor, colorSources, columnColors, defaultColorSource } from "../src/colorScales";
 import { ViewParams } from "../src/ViewParams";
 import * as edits from "../src/columnEdits";
 
@@ -196,6 +196,22 @@ describe("colouring by another column", () => {
     expect(edits.setColorBy(on("quantity"), ["revenue"], "").columnColors.revenue).toEqual({ on: true, palette: "rdbu" });
   });
 
+  test("any column can be coloured by a number column; only a number column by its own values", () => {
+    const sorted = vp0.set("sortKey", [["revenue", true]]) as ViewParams;
+    expect(defaultColorSource(sorted, schema, "region")).toBe("revenue");
+    // Not sorted by a number: the first shown number column (not itself).
+    expect(defaultColorSource(vp0, schema, "region")).toBe("order_id");
+    expect(defaultColorSource(vp0, schema, "order_id")).toBe("quantity");
+    expect(canColor(schema, "note")).toBe(true);
+    expect(canColor(schema, "gone")).toBe(false);
+    expect(colorSources(schema, "revenue")).toEqual(["order_id", "quantity"]);
+    const t = edits.setColorPalette(sorted, schema, ["note"], "purples").vp;
+    expect(columnColors(t, schema, "note")?.by).toBe("revenue");
+    // A text column whose source went away isn't coloured:
+    const gone = t.set("columnColors", { note: { ...t.columnColors.note, by: "gone" } }) as ViewParams;
+    expect(columnColors(gone, schema, "note")).toBeNull();
+  });
+
   test("under a column pivot, the source is spread too, for the same keys", () => {
     const opts = { subtotals: false, totals: true, valuesBelow: false };
     const sp = makeSpread(["quarter"], ["revenue"], { revenue: "quantity" }, [["Q1"], ["Q2"]], 2, opts);
@@ -205,6 +221,19 @@ describe("colouring by another column", () => {
       ["_cp1_1", "quantity", ["Q2"]],
     ]);
     expect(sp.sourceOf).toEqual({ _cp0_0: "_cp1_0", _cp0_1: "_cp1_1" });
+    // Subtotals take the source's subtotal for the same key; the totals take the source's plain aggregate.
+    const sub = makeSpread(["region", "quarter"], ["revenue"], { revenue: "quantity" }, [["E", "Q1"], ["E", "Q2"]], 2, {
+      ...opts,
+      subtotals: true,
+    });
+    const vals = sub.columns.filter((c) => c.value === "revenue");
+    expect(vals.map((c) => c.kind).sort()).toEqual(["key", "key", "sub", "tot"]);
+    for (const c of vals.filter((c) => c.kind !== "tot")) {
+      const src = sub.sources.find((s) => s.id === sub.sourceOf[c.id])!;
+      expect([src.value, src.kind, src.key]).toEqual(["quantity", c.kind, c.key]);
+    }
+    expect(sub.sources.some((s) => s.kind === "tot")).toBe(false);
+    expect(sub.sourceOf.revenue).toBeUndefined();
     // A source that's a value too isn't spread twice:
     const two = makeSpread(["quarter"], ["revenue", "quantity"], { revenue: "quantity" }, [["Q1"]], 1, opts);
     expect(two.sources).toEqual([]);

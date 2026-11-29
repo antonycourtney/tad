@@ -157,7 +157,10 @@ function estimateColWidth(
   fonts: GridFonts,
   /** For the pivot column: the column its rows' counts are from, and another title it shows. */
   countColumn?: string,
-  extraTitle?: string
+  extraTitle?: string,
+  /** For the pivot column: its labels' "by" tags, and whether its title opens the Row labels popover (a chevron). */
+  labelTags: string[] = [],
+  labelMenu = false
 ): WidthEstimate {
   let width = 0;
   let hasValues = false;
@@ -189,7 +192,11 @@ function estimateColWidth(
     }
   }
   // (A plain column's header widens for its "by X" tag.)
-  const byTag = meta.coloring?.by ? 15 + measureText("by " + meta.coloring.by, fonts.header.replace(/[\d.]+px/, "10.5px")) : 0;
+  const tagFont = fonts.header.replace(/[\d.]+px/, "10.5px");
+  const byTag =
+    (meta.coloring?.by ? 15 + measureText("by " + meta.coloring.by, tagFont) : 0) +
+    labelTags.reduce((w, t) => w + 13 + measureText("by " + t, tagFont), 0) +
+    (labelMenu ? 15 : 0);
   const headerWidth = Math.max(
     measureText(meta.title, fonts.header) + HEADER_EXTRAS + byTag,
     extraTitle ? measureText(extraTitle, fonts.header) + HEADER_EXTRAS : 0
@@ -339,6 +346,8 @@ interface GridRowProps {
   isPivoted: boolean;
   /** The column holding a pivot row's count of rows, if the pivot cell shows it. */
   countColumn?: string;
+  /** How the pivot column's labels are coloured, at a depth (see DataGridProps). */
+  labelColoring?: (depth: number, isLeaf: boolean) => ColumnColoring | null;
   /** range of selected columns in this row, or -1 */
   selFrom: number;
   selTo: number;
@@ -355,6 +364,7 @@ const GridRow = React.memo(function GridRow({
   frozenCount,
   isPivoted,
   countColumn,
+  labelColoring,
   selFrom,
   selTo,
   focusCol,
@@ -387,21 +397,30 @@ const GridRow = React.memo(function GridRow({
       );
     }
     if (meta.kind === "pivot") {
+      // A label takes the colours of the pivoted column it shows (a leaf
+      // row's, the leaf label column's): by the source's value in the row, or
+      // its own key. (The totals row's label stays plain.)
+      const depth = item._depth ?? 1;
+      const lc = labelColoring && depth > 0 ? labelColoring(depth, !!item._isLeaf) : null;
+      const lv = lc ? (lc.source != null ? item[lc.source] : item._pivot) : null;
+      const lcolor = lc ? lc.cell(lv, depth) : null;
+      const text = item._pivot == null ? "" : String(item._pivot);
       return (
         <div
           key={ci.index}
           role="gridcell"
           aria-colindex={ci.index + 1}
           data-col={ci.index}
-          className={className + " tad-grid-pivot-cell pivot-column"}
-          style={style}
+          className={className + " tad-grid-pivot-cell pivot-column" + (lcolor ? " tad-grid-colored" : "")}
+          style={lcolor ? { ...style, background: lcolor.bg, color: textOn(lcolor) } : style}
+          title={lcolor && lc!.by !== null ? `${text} · ${lc!.by}: ${lc!.sourceText(lv)}` : undefined}
         >
           <PivotCellContent item={item} countColumn={countColumn} />
         </div>
       );
     }
     const [html, extraClass] = cellContent(meta, item[meta.cid], isLeafRow);
-    // Colours by value: from the range of the row's level (none for totals),
+    // Colours by value: from the range of the row's level (or the column's own range),
     // by the cell's value or, coloured by another column, that column's in the row:
     const coloring = meta.coloring;
     const srcVal = coloring?.source != null ? item[coloring.source] : item[meta.cid];
@@ -493,6 +512,9 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     selectedColumns,
     onSelectColumn,
     columnColoring,
+    labelColoring,
+    labelHeader,
+    renderRowLabelOptions,
     previewColumn,
     calcColumn,
     stacked,
@@ -556,7 +578,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
         kind: displayKind(schema.columnType(cid)),
         formatter: getColumnFormatter(schema, cid),
         cellClass: cellClass && picked ? cellClass + " " + picked : cellClass || picked,
-        coloring: stacked?.totals.includes(cid) ? null : columnColoring?.(cid) ?? null,
+        coloring: columnColoring?.(cid) ?? null,
       };
     });
   }, [
@@ -606,7 +628,15 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
         return cached.width;
       }
       const est = isPivot
-        ? estimateColWidth(meta, dataView!, fonts, pivotCountColumn, stacked ? colPivotTitle : undefined)
+        ? estimateColWidth(
+            meta,
+            dataView!,
+            fonts,
+            pivotCountColumn,
+            stacked ? colPivotTitle : undefined,
+            labelHeader?.tags.map((t) => t.by),
+            !!renderRowLabelOptions
+          )
         : estimateColWidth(meta, dataView!, fonts);
       if (cached != null && !isPivot) {
         // (no narrower than before, so the columns don't jump around)
@@ -615,7 +645,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
       estWidths.current[meta.cid] = est;
       return est.width;
     });
-  }, [columns, userWidths, dataView, fonts, pivotCountColumn, stacked, colPivotTitle]);
+  }, [columns, userWidths, dataView, fonts, pivotCountColumn, stacked, colPivotTitle, labelHeader, renderRowLabelOptions]);
 
   const colStarts: number[] = React.useMemo(() => {
     const starts: number[] = [];
@@ -1507,6 +1537,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
   // The column pivot's header options (the popover), and the stacked
   // header's leaf cells (each spread column's own):
   const [cpOptionsOpen, setCpOptionsOpen] = React.useState(false);
+  const [rlOptionsOpen, setRlOptionsOpen] = React.useState(false);
   const stackedLeaf = React.useMemo(() => {
     const m = new Map<string, StackedCell>();
     stacked?.cells.forEach((c) => c.leaf && m.set(c.from, c));
@@ -1655,10 +1686,53 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
               </Popover.Portal>
             </Popover.Root>
           ) : null}
-          <span className="tad-grid-type-icon">
-            <TypeIcon kind={meta.kind} />
-          </span>
-          <span className="tad-grid-header-title">{meta.title}</span>
+          {meta.kind === "pivot" && renderRowLabelOptions ? (
+            // The row labels' part of the pivot column's header: their colours.
+            <Popover.Root open={rlOptionsOpen} onOpenChange={setRlOptionsOpen}>
+              <Popover.Trigger asChild>
+                <button
+                  type="button"
+                  className="tad-grid-cpbtn tad-grid-rlbtn"
+                  aria-haspopup="dialog"
+                  title="Row labels: their colors"
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  <span className="tad-grid-type-icon">
+                    <TypeIcon kind={meta.kind} />
+                  </span>
+                  <span className="tad-grid-header-title">{meta.title}</span>
+                  {labelHeader?.tags.map((t) => (
+                    <span key={t.by} className="tad-grid-bytag" title={t.title}>
+                      by {t.by}
+                    </span>
+                  ))}
+                  <ChevronDownGlyph />
+                </button>
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Content
+                  className="tad-ui tui-pop tui-cphpop"
+                  side="bottom"
+                  align="start"
+                  sideOffset={4}
+                  collisionPadding={8}
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  {renderRowLabelOptions(() => setRlOptionsOpen(false))}
+                </Popover.Content>
+              </Popover.Portal>
+            </Popover.Root>
+          ) : (
+            <>
+              <span className="tad-grid-type-icon">
+                <TypeIcon kind={meta.kind} />
+              </span>
+              <span className="tad-grid-header-title">{meta.title}</span>
+            </>
+          )}
+          {meta.kind === "pivot" && labelHeader ? (
+            <span className="tad-grid-legend" style={{ background: labelHeader.gradient }} title={labelHeader.legendTitle} />
+          ) : null}
           {calc !== null ? (
             <span
               className={"tad-grid-fxtag" + (calc.broken !== null ? " tad-grid-fxtag-bad" : "")}
@@ -1722,6 +1796,9 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     cpOptionsOpen,
     colPivotTitle,
     renderColPivotOptions,
+    rlOptionsOpen,
+    labelHeader,
+    renderRowLabelOptions,
   ]);
 
   // The stacked header's other cells: the values' and the keys' groups, over
@@ -1895,6 +1972,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
         frozenCount={frozenCount}
         isPivoted={!!isPivoted}
         countColumn={pivotCountColumn}
+        labelColoring={labelColoring}
         selFrom={inSel ? selRange!.c0 : -1}
         selTo={inSel ? selRange!.c1 : -1}
         focusCol={selection && selection.focus.row === r ? selection.focus.col : -1}

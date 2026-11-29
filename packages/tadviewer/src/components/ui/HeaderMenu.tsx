@@ -47,7 +47,7 @@ import * as calcActions from "../../calcActions";
 import { kindsOf } from "./ColumnCard";
 import { typeIcon } from "./typeIcon";
 import { aggChoices, aggLabel, aggTitle, inAggOrder } from "./aggs";
-import { colorable, columnColors, colorWords, defaultColorSettings } from "../../colorScales";
+import { canColor, colorable, colorSources, columnColors, colorWords, defaultColorSettings } from "../../colorScales";
 import { directionOptions, NoneGlyph, swatchOptions } from "./ColorControls";
 import { OWN_VALUES } from "./ColorByPicker";
 import { ChevronDown } from "./icons";
@@ -296,12 +296,14 @@ const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) 
             ))}
           </DropdownMenu.RadioGroup>
         </DropdownMenu.Group>
-        {colorable(ct.kind) ? (
+        {canColor(schema, column) ? (
           <DropdownMenu.Group className="tui-mgroup">
-            <DropdownMenu.Label className="tui-mgroup-label">Color by value</DropdownMenu.Label>
+            <DropdownMenu.Label className="tui-mgroup-label">
+              {colorable(ct.kind) ? "Color by value" : "Color by a number column"}
+            </DropdownMenu.Label>
             <MenuSwatches
               value={colors?.palette.id ?? null}
-              defState={typeColors.on ? typeColors.palette : null}
+              defState={colorable(ct.kind) && typeColors.on ? typeColors.palette : null}
               apply={(v) => columnActions.setColorPalette([column], v, stateRef)}
             />
             {colors ? (
@@ -317,9 +319,9 @@ const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) 
                       onKeyDown={(e) => e.stopPropagation()}
                       onChange={(e) => columnActions.setColorBy([column], e.target.value, stateRef)}
                     >
-                      <option value="">{OWN_VALUES}</option>
-                      {schema.columns
-                        .filter((c) => colorable(schema.columnType(c).kind))
+                      {/* (Only a number column can be colored by its own values.) */}
+                      {colorable(ct.kind) ? <option value="">{OWN_VALUES}</option> : null}
+                      {colorSources(schema, column)
                         .map((c) => (
                           <option key={c} value={c}>
                             {schema.displayName(c)}
@@ -387,8 +389,9 @@ const SelectionMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef 
   const fmt0 = fmts[0] ? formatSummary(fmts[0]) : "";
   const fmtAside = fmts.every((f) => f !== null && formatSummary(f) === fmt0) ? fmt0 : "Mixed";
   const textAggs = texts.length > 0 ? aggChoices(schema.columnType(texts[0])).map(aggLabel) : [];
-  // Colours: the palette the number columns share (null: none), or undefined if they differ.
-  const nums = cs.filter((c) => colorable(schema.columnType(c).kind));
+  // Colours: the palette the columns share (null: none), or undefined if they
+  // differ. (Columns that aren't numbers are colored by a number column's values.)
+  const nums = cs.filter((c) => canColor(schema, c));
   const pals = nums.map((c) => columnColors(vp, schema, c)?.palette.id ?? null);
   const palC = pals.every((p) => p === pals[0]) ? pals[0] : undefined;
   return (
@@ -471,7 +474,10 @@ const SelectionMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef 
             <MenuSwatches value={palC} apply={(v) => columnActions.setColorPalette(cs, v, stateRef)} />
             <span className="tui-mgroup-note">
               {(palC === undefined ? "Mixed. " : "") +
-                (nums.length < cs.length ? `For the ${nCols(nums.length, "number column")}. ` : "") +
+                (nums.length < cs.length ? `For ${nums.length} of the ${cs.length} columns. ` : "") +
+                (cs.some((c) => !colorable(schema.columnType(c).kind))
+                  ? "Text and dates take a number column’s colors (the sorted one, until you choose). "
+                  : "") +
                 "Each column keeps its own range."}
             </span>
           </DropdownMenu.Group>

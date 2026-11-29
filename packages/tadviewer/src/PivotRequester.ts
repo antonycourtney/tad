@@ -4,7 +4,7 @@ import { PagedDataView, DataRow } from "./PagedDataView";
 import { ViewParams } from "./ViewParams";
 import { AppState } from "./AppState";
 import { LevelStatsMap, QueryView } from "./QueryView";
-import { columnColors } from "./colorScales";
+import { columnColors, subtotalRangeId, totalRangeId } from "./colorScales";
 import {
   DataSourceConnection,
   getColumnHistogramMap,
@@ -322,33 +322,63 @@ const requestLevelStats = async (
   spread: Spread | null
 ): Promise<{ levelStats: LevelStatsMap | null; levelStatsKey: string | null }> => {
   const specOf = (cid: string) => columnColors(viewParams, baseSchema, cid);
-  // Under a column pivot, a value's key columns share one range:
+  // Each coloured column's ranges are of the values that colour it: its own,
+  // or another column's. A target is a range's id and the columns it spans
+  // (one, or several for a column pivot's value, combined):
   const spreadValues = spread !== null ? spread.values.filter((v) => specOf(v) !== null) : [];
-  const keyCols = (v: string) => spread!.columns.filter((sc) => sc.value === v && sc.kind === "key").map((sc) => sc.id);
-  // Each coloured column's range is of the values that colour it: its own,
-  // or another column's (for a value, its key columns'):
   const targets: [string, string[]][] = viewParams.displayColumns
     .filter((cid) => specOf(cid) !== null && !spreadValues.includes(cid))
     .map((cid): [string, string[]] => [cid, [specOf(cid)!.by ?? cid]]);
+  const combined = new Set<string>();
+  // Under a column pivot, as each row level has a range of its own, so does
+  // each kind of a value's columns: its keys (one range for them all), each
+  // level of its subtotals, and its totals (the value itself):
   for (const v of spreadValues) {
-    const own = keyCols(v);
     const by = specOf(v)!.by;
-    targets.push([v, by === null ? own : own.flatMap((id) => (spread!.sourceOf[id] ? [spread!.sourceOf[id]] : []))]);
+    const of = spread!.columns.filter((sc) => sc.value === v);
+    const srcs = (ids: string[]) => (by === null ? ids : ids.flatMap((id) => (spread!.sourceOf[id] ? [spread!.sourceOf[id]] : [])));
+    targets.push([v, srcs(of.filter((sc) => sc.kind === "key").map((sc) => sc.id))]);
+    combined.add(v);
+    for (const len of _.uniq(of.filter((sc) => sc.kind === "sub").map((sc) => sc.key.length))) {
+      const id = subtotalRangeId(v, len);
+      targets.push([id, srcs(of.filter((sc) => sc.kind === "sub" && sc.key.length === len).map((sc) => sc.id))]);
+      combined.add(id);
+    }
+    if (of.some((sc) => sc.kind === "tot")) {
+      targets.push([totalRangeId(v), [by ?? v]]);
+    }
+  }
+  // The pivot column's labels take the colours of the pivoted columns they
+  // show (and the leaf rows', of the leaf label column), on the same ranges
+  // as those columns' cells. By their own values (a number pivot), every
+  // level's labels take the leaf rows' range, which is of the keys:
+  const nPivots = viewParams.vpivots.length;
+  const labelCols = [...viewParams.vpivots, ...(viewParams.pivotLeafColumn ? [viewParams.pivotLeafColumn] : [])];
+  let ownLabels = false;
+  for (const cid of labelCols) {
+    const spec = specOf(cid);
+    if (spec !== null && !targets.some(([t]) => t === cid)) {
+      targets.push([cid, [spec.by ?? cid]]);
+      ownLabels = ownLabels || (spec.by === null && viewParams.vpivots.includes(cid));
+    }
   }
   const colored = _.uniq(targets.flatMap(([, srcs]) => srcs));
   if (colored.length === 0) {
     return { levelStats: null, levelStatsKey: null };
   }
-  const nPivots = viewParams.vpivots.length;
   // The top groups (or, unpivoted, the rows), and the children of open rows:
   let maxOpen = 0;
   for (const path of viewParams.openPaths.iter()) {
     maxOpen = Math.max(maxOpen, path.length);
   }
   const depths = _.range(1, Math.min(nPivots + 1, maxOpen + 1) + 1);
-  // The histograms' bars are coloured as the leaf rows are:
-  if (viewParams.showColumnHistograms && !depths.includes(nPivots + 1)) {
+  // The histograms' bars are coloured as the leaf rows are, and so are labels by their own keys:
+  if ((viewParams.showColumnHistograms || ownLabels) && !depths.includes(nPivots + 1)) {
     depths.push(nPivots + 1);
+  }
+  // Under a column pivot, the totals row's keys and subtotals are coloured, across the row:
+  if (spread !== null) {
+    depths.unshift(0);
   }
   const key = JSON.stringify([
     filterQuery.toJS(),
@@ -376,7 +406,7 @@ const requestLevelStats = async (
     const at: typeof raw = {};
     for (const [t, srcs] of targets) {
       const ss = srcs.flatMap((s) => (raw[s] ? [raw[s]] : []));
-      if (spreadValues.includes(t)) {
+      if (combined.has(t)) {
         at[t] = combineStats(ss);
       } else if (ss.length > 0) {
         at[t] = ss[0];

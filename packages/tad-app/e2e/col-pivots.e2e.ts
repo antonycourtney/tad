@@ -373,7 +373,7 @@ test("journey 6: a decade for each column, formatted, coloured and sorted as one
       })
       .toBe(true);
   }
-  // One scale for the decades (the darkest is the highest of them all); the total is plain:
+  // One scale for the decades (the darkest is the highest of them all), and one of its own for the Total column:
   const all: { id: string; r: number; v: number }[] = [];
   for (const id of ids.slice(0, -1)) {
     for (let r = 0; r < COUNTRIES.length; r++) {
@@ -385,7 +385,16 @@ test("journey 6: a decade for each column, formatted, coloured and sorted as one
   }
   const top = all.reduce((a, b) => (b.v > a.v ? b : a));
   await expect(await shownCell(grid, await grid.columnIndex(top.id), top.r)).toHaveCSS("background-color", "rgb(0, 109, 44)");
-  await expect(await shownCell(grid, await grid.columnIndex("co2_per_capita"), 0)).not.toHaveClass(/tad-grid-colored/);
+  const tots: number[] = [];
+  for (let r = 0; r < COUNTRIES.length; r++) {
+    const t = await grid.cellText(await grid.columnIndex("co2_per_capita"), r);
+    tots.push(t ? num(t) : -Infinity);
+  }
+  const topTot = tots.indexOf(Math.max(...tots));
+  await expect(await shownCell(grid, await grid.columnIndex("co2_per_capita"), topTot)).toHaveCSS(
+    "background-color",
+    "rgb(0, 109, 44)"
+  );
 
   // Sort by the 2020s, highest first:
   await dom.revealColumn(await grid.columnIndex(ids[7]));

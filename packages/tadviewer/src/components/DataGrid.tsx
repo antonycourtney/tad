@@ -599,6 +599,16 @@ export interface DataGridProps {
   /** Colours by value (new UI, DomDataGrid only): how a column is coloured, or null. */
   columnColoring?: (column: string) => ColumnColoring | null;
   /**
+   * The pivot column's labels (new UI, DomDataGrid only): how the labels at a
+   * depth are coloured (the pivoted column's colours; a leaf row's, the leaf
+   * label column's), or null.
+   */
+  labelColoring?: (depth: number, isLeaf: boolean) => ColumnColoring | null;
+  /** What the pivot column's header says of its labels' colours: a "by" tag for each source, and a legend. */
+  labelHeader?: { tags: { by: string; title: string }[]; gradient: string; legendTitle: string };
+  /** The pivot column's Row labels popover (new UI, with row pivots), from its header's name. */
+  renderRowLabelOptions?: (close: () => void) => React.ReactNode;
+  /**
    * The formula bar's preview column (new UI, DomDataGrid only): its header
    * is marked and named `label`, and it has no menu if `menu` is false.
    */

@@ -28,14 +28,16 @@ export const ColorByPicker: React.FC<{
   onAggChange: (fn: AggFn) => void;
   /** A column, or "" for the columns' own values. */
   onChange: (by: string) => void;
-}> = ({ schema, choices, value, own, agg, onAggChange, onChange }) => {
+  /** The columns can be colored by their own values (number columns). */
+  ownOK?: boolean;
+}> = ({ schema, choices, value, own, agg, onAggChange, onChange, ownOK = true }) => {
   const name = (c: string) => (c === "" ? OWN_VALUES : schema.displayName(c));
   return (
     <ColumnSelect
       schema={schema}
       choices={choices}
       value={value}
-      noneLabel={OWN_VALUES}
+      noneLabel={ownOK ? OWN_VALUES : undefined}
       label="Color by"
       searchLabel="Find a column to color by"
       onChange={onChange}

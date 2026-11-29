@@ -269,6 +269,7 @@ export const ViewSidebar: React.FC<ViewSidebarProps> = ({ expanded, viewState, s
                 canReorder={canReorder}
                 onPick={pick}
                 empty={q === "" && shownOnly ? "No columns are shown" : "No columns match"}
+                setTitle={setCardTitle(selected.length, listed.length, search.trim(), shownOnly)}
               />
             </section>
 
@@ -440,6 +441,12 @@ interface SelectItem {
   tag?: React.ReactNode;
 }
 
+/** The selection's own card's name: "3 selected", or "All 10" (matching a search, or shown) when it's every listed column. */
+const setCardTitle = (nSel: number, nListed: number, search: string, shownOnly: boolean): string =>
+  nSel === nListed && nSel > 1
+    ? `All ${nListed}` + (search !== "" ? ` matching “${search}”` : shownOnly ? " shown" : "")
+    : `${nSel} selected`;
+
 const AllRow: React.FC<{
   schema: Schema;
   viewParams: ViewParams;
@@ -531,10 +538,29 @@ const AllRow: React.FC<{
       {cs !== null ? <span className="tui-mi-aside">{cs.length}</span> : null}
     </DropdownMenu.Item>
   );
+  // The chevron: the settings for the selection, or (with none) for every
+  // listed column, in a card under this row (the selection's own place).
+  const setCard = sel.setCardOpen(colSel);
+  const chevLabel = setCard
+    ? "Close the settings"
+    : "Settings for " +
+      (nSel > 0
+        ? `the ${nSel} selected`
+        : `all ${listed.length}` + (search !== "" ? " matching" : shownOnly ? " shown" : ""));
   return (
     <div className="tui-mrow tui-allrow">
       <span className="tui-grip" />
-      <span className="tui-chev" />
+      <button
+        type="button"
+        className={"tui-chev" + (setCard ? " tui-open" : "")}
+        aria-expanded={setCard}
+        aria-label={chevLabel}
+        title={chevLabel}
+        disabled={listed.length === 0}
+        onClick={() => columnActions.updateSelection((s) => sel.toggleSetCard(s, listed), stateRef)}
+      >
+        <ChevGlyph />
+      </button>
       <span className="tui-ticon">
         <button
           type="button"
@@ -650,10 +676,14 @@ const ColumnList: React.FC<{
   onPick: (c: string, m: sel.Modifiers) => void;
   /** What an empty list says. */
   empty: string;
-}> = ({ viewState, stateRef, listed, order, selected, strategy, canReorder, onPick, empty }) => {
+  /** The selection's own card's name (see setCardTitle). */
+  setTitle: string;
+}> = ({ viewState, stateRef, listed, order, selected, strategy, canReorder, onPick, empty, setTitle }) => {
   const { viewParams: vp, baseSchema: schema, colSel } = viewState;
   const cardAt = sel.cardColumn(colSel);
-  const cardShown = cardAt !== null && listed.includes(cardAt);
+  // The selection's own card is at the top, under the summary row:
+  const setCard = sel.setCardOpen(colSel);
+  const cardShown = setCard || (cardAt !== null && listed.includes(cardAt));
   const oftype = colSel.cardDef;
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -705,7 +735,7 @@ const ColumnList: React.FC<{
       onPick={onPick}
     />
   ));
-  const cut = cardShown ? listed.indexOf(cardAt!) + 1 : rows.length;
+  const cut = setCard ? 0 : cardShown ? listed.indexOf(cardAt!) + 1 : rows.length;
   return (
     <div
       className={"tui-vs-scroll tui-rlist" + (colSel.sel.length > 0 ? " tui-anysel" : "")}
@@ -718,7 +748,11 @@ const ColumnList: React.FC<{
         {rows.slice(0, cut)}
         {cardShown ? (
           <div role="listitem" className="tui-cardwrap">
-            <ColumnCard target={{ columns: selected }} viewState={viewState} stateRef={stateRef} />
+            <ColumnCard
+              target={setCard ? { columns: selected, title: setTitle } : { columns: selected }}
+              viewState={viewState}
+              stateRef={stateRef}
+            />
           </div>
         ) : null}
         {rows.slice(cut)}

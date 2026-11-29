@@ -88,7 +88,8 @@ test("journey 4: Sales by year, coloured by the hidden Profit, with both in the 
   await expect(page.locator(".tad-grid-header-block .tad-grid-bytag")).toHaveText("by Profit");
 
   // Each year's cells take their colour from that year's Profit (red for a
-  // loss, blue for a gain), and the tooltip has both; the totals stay plain.
+  // loss, blue for a gain), and the tooltip has both. The Total column takes
+  // Profit for the region as a whole, on a range of its own.
   const regionRow = async (r: string) => {
     for (let i = 0; i < REGIONS.length; i++) {
       if ((await grid.cellText(0, i)) === r) {
@@ -107,7 +108,12 @@ test("journey 4: Sales by year, coloured by the hidden Profit, with both in the 
       expect(await hue(page, cell)).toBe(sum(r, y, 3) < 0 ? "red" : "blue");
     }
   }
-  await expect(await shownCell(grid, await grid.columnIndex("Sales"), 0)).not.toHaveClass(/tad-grid-colored/);
+  const westTotal = await shownCell(grid, await grid.columnIndex("Sales"), await regionRow("West"));
+  await expect(westTotal).toHaveAttribute(
+    "title",
+    `Sales, the total: ${fmt(sum("West", null, 2))} · Profit: ${fmt(sum("West", null, 3))}`
+  );
+  expect(await hue(page, westTotal)).toBe("blue");
 
   // Profit by its average, from the By list:
   await by.click();
@@ -140,4 +146,68 @@ test("journey 4: Sales by year, coloured by the hidden Profit, with both in the 
     "title",
     new RegExp(`^Sales: ${fmt(sum("West", null, 2))} · Profit: ${fmt(avgAll)}\\b`)
   );
+});
+
+test("any column: a text column, and the pivot column's labels, coloured by a number column", async ({ openInTad }) => {
+  const file = test.info().outputPath("store-text.csv");
+  fs.writeFileSync(file, ["Year,Region,Sales,Profit", ...STORE.map((s) => s.join(","))].join("\n") + "\n");
+  const json = JSON.parse(
+    tadFile(file, { displayColumns: ["Year", "Region", "Sales", "Profit"], sortKey: [["Profit", false]] })
+  );
+  json.tadFileFormatVersion = 5;
+  const fileTad = test.info().outputPath("store-text.tad");
+  fs.writeFileSync(fileTad, JSON.stringify(json, null, 2));
+  const { page, grid, controls } = await openInTad(fileTad);
+  const nc = controls as NewUIControls;
+  const dom = grid as DomGrid;
+  await controls.openViewSettings();
+
+  // Region: Greens, by the sorted number column (Profit) until another is chosen.
+  await row(page, "Region").locator(".tui-mname").click();
+  const card = nc.card;
+  await card.getByRole("group", { name: "Colors" }).getByRole("button", { name: /^Greens/ }).click();
+  const by = card.getByRole("button", { name: "Color by", exact: true });
+  await expect(by).toHaveText("Profit");
+  // (A text column has no values of its own to go by.)
+  await by.click();
+  await expect(page.getByRole("menuitemradio", { name: "Its own values" })).toHaveCount(0);
+  await page.getByRole("menuitemradio", { name: "Sales" }).click();
+  await expect(by).toHaveText("Sales");
+  const regionCol = await grid.columnIndex("Region");
+  const cell = dom.cell(regionCol, 0);
+  await expect(cell).toHaveClass(/tad-grid-colored/);
+  await expect(cell).toHaveAttribute("title", new RegExp(`^Region: \\w+ · Sales: \\d+$`));
+  await expect(page.locator('.tad-grid-header-cell[data-col-id="Region"] .tad-grid-bytag')).toHaveText("by Sales");
+
+  // Pivoted by Region, its labels take its colours: by each region's Sales, on the regions' range.
+  await row(page, "Region").locator(".tui-mname").click(); // (closes the card)
+  await sidebar(page).getByRole("button", { name: "Pivot by Region" }).click();
+  await grid.expectRowCount(REGIONS.length);
+  const pivotHead = page.locator('.tad-grid-header-cell[data-col-id="_pivot"]');
+  await expect(pivotHead.locator(".tad-grid-bytag")).toHaveText("by Sales");
+  const regionRow = async (r: string) => {
+    for (let i = 0; i < 6; i++) {
+      if ((await grid.cellText(0, i)) === r) {
+        return i;
+      }
+    }
+    throw new Error(`no row for ${r}`);
+  };
+  const totals = REGIONS.map((r) => sum(r, null, 2));
+  const top = REGIONS[totals.indexOf(Math.max(...totals))];
+  const label = dom.cell(0, await regionRow(top));
+  await expect(label).toHaveClass(/tad-grid-colored/);
+  await expect(label).toHaveCSS("background-color", "rgb(0, 109, 44)");
+  await expect(label).toHaveAttribute("title", `${top} · Sales: ${fmt(Math.max(...totals))}`);
+
+  // The pivot column's header opens the Row labels popover: no colors, and the labels are plain.
+  await pivotHead.locator(".tad-grid-rlbtn").click();
+  const pop = page.getByRole("dialog", { name: "Row labels" });
+  await expect(pop).toBeVisible();
+  await pop.getByRole("button", { name: "No colors" }).click();
+  await expect(label).not.toHaveClass(/tad-grid-colored/);
+  await expect(pivotHead.locator(".tad-grid-bytag")).toHaveCount(0);
+  // And back, by the sorted Profit:
+  await pop.getByRole("group", { name: "Colors for the Region labels" }).getByRole("button", { name: /^Blues/ }).click();
+  await expect(pivotHead.locator(".tad-grid-bytag")).toHaveText("by Profit");
 });

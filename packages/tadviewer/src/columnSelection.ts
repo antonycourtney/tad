@@ -11,6 +11,9 @@
  *   is in it), or closes it.
  * - In the grid, ⌘-click on a header adds or removes its column, and
  *   Shift-click selects a run of headers; neither opens the card.
+ * - The summary row's chevron opens the card for the selection as a whole
+ *   (or, with nothing selected, for every listed column), under that row:
+ *   the selection's own place (cardAt is SET_CARD).
  * - A type default's card (cardDef) opens under the Defaults row instead.
  *
  * It's the UI's state, not the view's: it isn't saved and isn't undone.
@@ -22,13 +25,23 @@ export interface ColumnSelection {
   readonly sel: readonly string[];
   /** Where Shift-click runs start. */
   readonly anchor: string | null;
-  /** The column whose row the settings card is under (if it's selected). */
+  /** The column whose row the settings card is under (if it's selected), or SET_CARD. */
   readonly cardAt: string | null;
   /** The type default whose card is open under the Defaults row. */
   readonly cardDef: ColumnKind | null;
 }
 
 export const noSelection: ColumnSelection = { sel: [], anchor: null, cardAt: null, cardDef: null };
+
+/** Where the card is for the selection as a whole: under the summary row. (No column's id has a NUL.) */
+export const SET_CARD = "\u0000selection";
+
+/** The card is open for the selection as a whole, under the summary row. */
+export const setCardOpen = (s: ColumnSelection): boolean =>
+  s.cardDef === null && s.cardAt === SET_CARD && s.sel.length > 0;
+
+/** Keeps the card where it is if it's the selection's, or under a column still selected. */
+const keepsCard = (cardAt: string | null, sel: string[]) => cardAt !== null && (cardAt === SET_CARD || sel.includes(cardAt));
 
 export interface Modifiers {
   metaKey?: boolean;
@@ -60,13 +73,13 @@ export function pickColumn(
   let anchor: string | null = c;
   if (isAdd(m)) {
     sel = s.sel.includes(c) ? s.sel.filter((x) => x !== c) : [...s.sel, c];
-    if (cardAt === null || !sel.includes(cardAt)) {
+    if (!keepsCard(cardAt, sel)) {
       cardAt = sel.includes(c) ? c : order.find((x) => sel.includes(x)) ?? null;
     }
   } else if (m.shiftKey && s.anchor !== null && order.includes(s.anchor) && order.includes(c)) {
     sel = run(order, s.anchor, c);
     anchor = s.anchor;
-    if (cardAt === null || !sel.includes(cardAt)) {
+    if (!keepsCard(cardAt, sel)) {
       cardAt = s.anchor;
     }
   } else if (s.sel.length === 1 && s.sel[0] === c && s.cardAt === c) {
@@ -89,6 +102,20 @@ export function toggleCard(s: ColumnSelection, c: string): ColumnSelection {
   return { sel: [c], anchor: c, cardAt: c, cardDef: null };
 }
 
+/**
+ * The summary row's chevron: open the card for the selection, or (with none)
+ * for every listed column, under the summary row; or close it.
+ */
+export function toggleSetCard(s: ColumnSelection, listed: readonly string[]): ColumnSelection {
+  if (setCardOpen(s)) {
+    return noSelection;
+  }
+  if (s.sel.length > 0) {
+    return { ...s, cardAt: SET_CARD, cardDef: null };
+  }
+  return listed.length === 0 ? s : { sel: listed.slice(), anchor: null, cardAt: SET_CARD, cardDef: null };
+}
+
 /** ⌘-click on a grid header: add or remove the column. The card stays as it is. */
 export function toggleSelected(s: ColumnSelection, c: string): ColumnSelection {
   const sel = s.sel.includes(c) ? s.sel.filter((x) => x !== c) : [...s.sel, c];
@@ -108,10 +135,15 @@ export function selectColumns(s: ColumnSelection, cs: readonly string[]): Column
   return cs.length === 0 ? noSelection : { ...s, sel: cs.slice(), anchor: null };
 }
 
-/** Select these columns and open their card under the first (in `order`). */
+/**
+ * Select these columns and open their card: one column's under its row,
+ * several's under the summary row (their own place).
+ */
 export function openCard(cs: readonly string[], order: readonly string[]): ColumnSelection {
   const first = order.find((c) => cs.includes(c)) ?? cs[0] ?? null;
-  return first === null ? noSelection : { sel: cs.slice(), anchor: first, cardAt: first, cardDef: null };
+  return first === null
+    ? noSelection
+    : { sel: cs.slice(), anchor: first, cardAt: cs.length > 1 ? SET_CARD : first, cardDef: null };
 }
 
 /** Open (or close, if it's open) a type default's card. */
@@ -130,7 +162,7 @@ export function targets(s: ColumnSelection, c: string, order: readonly string[])
 /** The selection without columns the view no longer has. */
 export function pruneSelection(s: ColumnSelection, columns: readonly string[]): ColumnSelection {
   const known = new Set(columns);
-  if (s.sel.every((c) => known.has(c)) && (s.cardAt === null || known.has(s.cardAt))) {
+  if (s.sel.every((c) => known.has(c)) && (s.cardAt === null || s.cardAt === SET_CARD || known.has(s.cardAt))) {
     return s;
   }
   const sel = s.sel.filter((c) => known.has(c));
@@ -139,7 +171,7 @@ export function pruneSelection(s: ColumnSelection, columns: readonly string[]): 
     : {
         sel,
         anchor: s.anchor !== null && known.has(s.anchor) ? s.anchor : null,
-        cardAt: s.cardAt !== null && known.has(s.cardAt) ? s.cardAt : null,
+        cardAt: s.cardAt !== null && (known.has(s.cardAt) || (s.cardAt === SET_CARD && sel.length > 0)) ? s.cardAt : null,
         cardDef: s.cardDef,
       };
 }

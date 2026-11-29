@@ -23,8 +23,8 @@ export const ColumnSelect: React.FC<{
   choices: string[];
   /** The choice: a column, "" for the first choice (none), or null when they differ ("Mixed"). */
   value: string | null;
-  /** The words for "" (as "Nothing", or "Its own values"). */
-  noneLabel: string;
+  /** The words for "" (as "Nothing", or "Its own values"); without them, there's no "". */
+  noneLabel?: string;
   /** The select's name (and the popover's). */
   label: string;
   /** The search's name. */
@@ -64,14 +64,14 @@ export const ColumnSelect: React.FC<{
   const listed = (az ? byName(choices, schema) : choices).filter(
     (c) => q === "" || schema.displayName(c).toLowerCase().includes(q)
   );
-  const items = q === "" ? ["", ...listed] : listed;
+  const items = q === "" && noneLabel !== undefined ? ["", ...listed] : listed;
   const pick = (c: string) => {
     setOpen(false);
     if (c !== value) {
       onChange(c);
     }
   };
-  const name = (c: string) => (c === "" ? noneLabel : schema.displayName(c));
+  const name = (c: string) => (c === "" ? noneLabel ?? "" : schema.displayName(c));
   return (
     <span className={"tui-aggwrap" + (wrapClassName ? " " + wrapClassName : "")}>
       <Popover.Root

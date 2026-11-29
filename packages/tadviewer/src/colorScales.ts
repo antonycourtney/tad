@@ -47,10 +47,35 @@ const BY_ID: Record<string, Palette> = Object.fromEntries(PALETTES.map((p) => [p
 export const paletteById = (id: string | undefined): Palette | undefined =>
   id === undefined ? undefined : BY_ID[id];
 
-/** The column kinds that can be coloured by value. */
+/**
+ * The column kinds that can be coloured by their own values, and can colour
+ * other columns. A column of any other kind can be coloured by one of these.
+ */
 export const COLOR_KINDS: reltab.ColumnKind[] = ["integer", "real"];
 
 export const colorable = (kind: reltab.ColumnKind) => COLOR_KINDS.includes(kind);
+
+/** The number columns that can colour column `cid` (all but itself). */
+export const colorSources = (schema: reltab.Schema, cid: string): string[] =>
+  schema.columns.filter((c) => c !== cid && colorable(schema.columnType(c).kind));
+
+/**
+ * The column whose values colour `cid`, when it isn't a number and none has
+ * been chosen: the sorted number column, or else the first shown one, or
+ * else the first number column (null if there's none).
+ */
+export const defaultColorSource = (vp: ViewParams, schema: reltab.Schema, cid: string): string | null => {
+  const ok = (c: string) => c !== cid && schema.columnIndex(c) != null && colorable(schema.columnType(c).kind);
+  const sorted = vp.sortKey.map(([c]) => c).find(ok);
+  if (sorted !== undefined) {
+    return sorted;
+  }
+  return vp.displayColumns.find(ok) ?? vp.values.find(ok) ?? schema.columns.find(ok) ?? null;
+};
+
+/** Whether column `cid` can be coloured: by its own values, or (any other kind) by a number column's. */
+export const canColor = (schema: reltab.Schema, cid: string): boolean =>
+  schema.columnIndex(cid) != null && (colorable(schema.columnType(cid).kind) || colorSources(schema, cid).length > 0);
 
 /** Each kind's palette until one is chosen (as in the mock-up). */
 export const KIND_PALETTES: Partial<Record<reltab.ColumnKind, string>> = {
@@ -69,7 +94,9 @@ export interface ColorSpec {
 
 /**
  * How a column of `kind` is coloured, from its own settings over its type
- * default's (each field on its own), or null if it isn't.
+ * default's (each field on its own), or null if it isn't. (Only number kinds
+ * have type defaults for colours: another kind is coloured by its own
+ * settings, and only by another column: see columnColors.)
  */
 export const resolveColors = (
   kind: reltab.ColumnKind,
@@ -77,10 +104,10 @@ export const resolveColors = (
   def: ColorSettings | undefined
 ): ColorSpec | null => {
   if (!colorable(kind)) {
-    return null;
+    def = undefined;
   }
   const on = own?.on ?? def?.on ?? false;
-  const palette = paletteById(own?.palette ?? def?.palette ?? KIND_PALETTES[kind]);
+  const palette = paletteById(own?.palette ?? def?.palette ?? KIND_PALETTES[kind] ?? "blues");
   if (!on || palette === undefined) {
     return null;
   }
@@ -107,10 +134,11 @@ export const columnColors = (
     return null;
   }
   // Coloured by another column: a number column of the table. If it's gone,
-  // the column's own values set the colours.
+  // a number column's own values set the colours, and another kind's aren't
+  // coloured.
   const by = vp.columnColors[cid]?.by;
   const ok = by !== undefined && by !== cid && schema.columnIndex(by) != null && colorable(schema.columnType(by).kind);
-  return ok ? { ...spec, by: by! } : spec;
+  return ok ? { ...spec, by: by! } : colorable(kind) ? spec : null;
 };
 
 /** The settings a kind's columns start with: the type default, with its palette. */
@@ -254,6 +282,25 @@ export interface ColumnColoring {
 type StatsByDepth = { [depth: number]: { [cid: string]: ValueRange } } | null | undefined;
 
 /**
+ * The ranges of a column pivot's value v other than its keys' (which are
+ * under v itself): as each row level has a range of its own, so do v's
+ * subtotals (one for each level of them: `len` is their keys' length) and
+ * its totals.
+ */
+export const subtotalRangeId = (v: string, len: number) => `${v}\u0000sub${len}`;
+export const totalRangeId = (v: string) => `${v}\u0000tot`;
+
+/** Where a coloured column's ranges are, if not under its id (see columnColoring). */
+export interface RangeOptions {
+  /** The id its ranges are under (as subtotalRangeId). */
+  rangeId?: string;
+  /** It's coloured in the totals row too (a column pivot's keys and subtotals, across the row). */
+  totalRow?: boolean;
+  /** Every depth takes this depth's range (a pivot's labels by their own keys: the leaf rows' range). */
+  fixedDepth?: number;
+}
+
+/**
  * How the grid colours column `cid`, given the ranges of its values at each
  * depth on screen (see QueryView's levelStats), or null if it isn't coloured.
  * `format` shows a value as the column's cells do (for the legend's range);
@@ -267,12 +314,14 @@ export const columnColoring = (
   nPivots: number,
   format: (v: any) => string | null | undefined,
   /** Coloured by another column, which isn't shown. */
-  sourceHidden = false
+  sourceHidden = false,
+  opts: RangeOptions = {}
 ): ColumnColoring | null => {
   if (spec === null) {
     return null;
   }
-  const range = (depth: number) => stats?.[depth]?.[cid] ?? null;
+  const rangeId = opts.rangeId ?? cid;
+  const range = (depth: number) => stats?.[opts.fixedDepth ?? depth]?.[rangeId] ?? null;
   const top = range(1);
   const leaf = range(nPivots + 1);
   const fromTo = top && top.lo !== null && top.hi !== null ? `${format(top.lo) ?? top.lo} to ${format(top.hi) ?? top.hi}` : "";
@@ -285,7 +334,7 @@ export const columnColoring = (
           colorWords(spec) +
           (fromTo ? "; " + fromTo : "") +
           ". Hover a cell for both values",
-    cell: (value, depth) => (depth > 0 ? colorFor(spec, value, range(depth)) : null),
+    cell: (value, depth) => (depth > 0 || opts.totalRow ? colorFor(spec, value, range(depth)) : null),
     by: spec.by,
     source: spec.by,
     sourceText: (v) => (v == null ? "NULL" : format(v) ?? String(v)),

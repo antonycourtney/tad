@@ -21,7 +21,7 @@ import { TextFormatOptions } from "./TextFormatOptions";
 import { builtinDefaultFormat, CalcColumn, ColorSettings, ColPivotOptions, ViewParams } from "./ViewParams";
 import { sortIdValue } from "aggtree";
 import { renameRefs } from "./calcColumns";
-import { colorable, KIND_PALETTES } from "./colorScales";
+import { canColor, colorable, defaultColorSource, KIND_PALETTES } from "./colorScales";
 
 /** The ViewParams with columnOrder set (from the current order) if it wasn't. */
 export const withColumnOrder = (vp: ViewParams, columns: string[]): ViewParams =>
@@ -406,17 +406,23 @@ const withoutColorKeys = (
 };
 
 /**
- * Colour each number column of `cs` with `palette`, or (null) take its
- * colours off. Off, for a column whose type default colours it, is a
- * setting of its own (as in the mock-up's setHeat).
+ * Colour each column of `cs` with `palette`, or (null) take its colours off.
+ * Off, for a column whose type default colours it, is a setting of its own
+ * (as in the mock-up's setHeat). A column that isn't a number is coloured by
+ * a number column's values: the one it has, or else the default source (the
+ * sorted number column, or the first shown).
  */
 export function setColorPalette(vp: ViewParams, schema: Schema, cs: string[], palette: string | null): ColorChange {
-  const applied = cs.filter((c) => colorable(schema.columnType(c).kind));
+  const applied = cs.filter((c) => canColor(schema, c));
   const colors = { ...vp.columnColors };
   for (const c of applied) {
+    const num = colorable(schema.columnType(c).kind);
     if (palette !== null) {
       colors[c] = { ...colors[c], on: true, palette };
-    } else if (vp.defaultColors[schema.columnType(c).kind]?.on) {
+      if (!num && colors[c].by === undefined) {
+        colors[c].by = defaultColorSource(vp, schema, c) ?? undefined;
+      }
+    } else if (num && vp.defaultColors[schema.columnType(c).kind]?.on) {
       colors[c] = { on: false };
     } else {
       delete colors[c];

@@ -8,6 +8,8 @@ import {
   rampColor,
   rampPosition,
   resolveColors,
+  subtotalRangeId,
+  totalRangeId,
 } from "../src/colorScales";
 
 const blues = paletteById("blues")!;
@@ -83,8 +85,12 @@ describe("resolveColors", () => {
     expect(resolveColors("integer", { on: true }, undefined)?.palette.id).toBe("greens");
   });
 
-  test("only numbers are coloured", () => {
-    expect(resolveColors("string", { on: true }, undefined)).toBeNull();
+  test("type defaults are for numbers; another kind is coloured only by its own settings", () => {
+    expect(resolveColors("string", undefined, { on: true })).toBeNull();
+    expect(resolveColors("string", { on: true, palette: "purples" }, { on: true, palette: "greens" })?.palette.id).toBe(
+      "purples"
+    );
+    expect(resolveColors("string", { on: true }, undefined)?.palette.id).toBe("blues");
   });
 });
 
@@ -116,6 +122,25 @@ describe("columnColoring", () => {
     expect(cc.cell(30, 0)).toBeNull();
     // Histogram bars, as the leaf rows:
     expect(cc.bar(1)).toBe("#deebf7");
+  });
+
+  test("a range of its own (a spread column's subtotals or totals), the totals row, or one level for every row", () => {
+    const st = {
+      0: { [totalRangeId("x")]: { lo: 100, hi: 300, mean: 200 } },
+      1: { [subtotalRangeId("x", 1)]: { lo: 10, hi: 20, mean: 15 } },
+      2: { x: { lo: 1, hi: 3, mean: 2 } },
+    };
+    expect(subtotalRangeId("x", 1)).not.toBe(totalRangeId("x"));
+    const sub = columnColoring(spec, "x", st, 1, fmt, false, { rangeId: subtotalRangeId("x", 1), totalRow: true })!;
+    expect(sub.cell(20, 1)?.bg).toBe("#08519c");
+    // (The totals row has no subtotal range here.)
+    expect(sub.cell(20, 0)).toBeNull();
+    const tot = columnColoring(spec, "x", st, 1, fmt, false, { rangeId: totalRangeId("x"), totalRow: true })!;
+    expect(tot.cell(300, 0)?.bg).toBe("#08519c");
+    // Every row on the leaf range (a number pivot's own labels):
+    const fixed = columnColoring(spec, "x", st, 1, fmt, false, { fixedDepth: 2 })!;
+    expect(fixed.cell(3, 1)?.bg).toBe("#08519c");
+    expect(fixed.cell(1, 1)?.bg).toBe("#deebf7");
   });
 
   test("the legend says the top level's range", () => {

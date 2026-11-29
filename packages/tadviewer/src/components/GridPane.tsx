@@ -10,9 +10,18 @@ import { FX_ID } from "../calcColumns";
 import * as actions from "../actions";
 import * as columnActions from "../columnActions";
 import * as colSel from "../columnSelection";
-import { ColumnColoring, columnColoring, columnColors } from "../colorScales";
+import {
+  ColumnColoring,
+  columnColoring,
+  columnColors,
+  gradientCss,
+  RangeOptions,
+  subtotalRangeId,
+  totalRangeId,
+} from "../colorScales";
 import { stackedHeader } from "../colPivots";
 import { ColPivotOptionsPanel } from "./ui/ColPivotOptions";
+import { labelColumns, RowLabelsPanel } from "./ui/RowLabels";
 import { aggLabel } from "./ui/aggs";
 import * as util from "../util";
 import { DataGrid, DataGridProps, HeaderPanel } from "./DataGrid";
@@ -173,6 +182,46 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
         : undefined,
     [spread, viewState, stateRef]
   );
+
+  // The pivot column's Row labels popover (new UI, with row pivots), and what
+  // its header says of the labels' colours: a "by" tag for each source, and a legend.
+  const renderRowLabelOptions = React.useMemo(
+    () =>
+      newUI && viewParams.vpivots.length > 0
+        ? (close: () => void) => <RowLabelsPanel viewState={viewState} stateRef={stateRef} onClose={close} />
+        : undefined,
+    [viewParams.vpivots, viewState, stateRef]
+  );
+  const labelHeader = React.useMemo(() => {
+    if (!newUI || viewParams.vpivots.length === 0) {
+      return undefined;
+    }
+    const colored = labelColumns(viewParams.vpivots, viewParams.pivotLeafColumn).flatMap((c) => {
+      const spec = baseSchema.columnIndex(c) != null ? columnColors(viewParams, baseSchema, c) : null;
+      return spec !== null ? [{ c, spec, src: spec.by ?? c }] : [];
+    });
+    if (colored.length === 0) {
+      return undefined;
+    }
+    const srcs = _.uniq(colored.map((x) => x.src));
+    const hidden = (c: string) => !viewParams.displayColumns.includes(c) && !viewParams.values.includes(c);
+    return {
+      tags: srcs.map((src) => {
+        const of = colored.filter((x) => x.src === src).map((x) => baseSchema.displayName(x.c));
+        return {
+          by: baseSchema.displayName(src),
+          title:
+            `The ${of.join(" and ")} labels are colored by ${baseSchema.displayName(src)}` +
+            (hidden(src) ? " (hidden as a column)" : "") +
+            ". Each level has its own range" +
+            (viewParams.colPivot.length > 0 ? ", for each row as a whole" : "") +
+            ". Hover a label for its value",
+        };
+      }),
+      gradient: gradientCss(colored[0].spec.palette, colored[0].spec.reversed),
+      legendTitle: `Labels colored by ${srcs.map((c) => baseSchema.displayName(c)).join(" and ")}. Each level has its own range.`,
+    };
+  }, [viewParams, baseSchema]);
 
   const onViewportChanged = React.useCallback(
     (top: number, bottom: number) => {
@@ -375,7 +424,7 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
 
   // Colours by value (new UI), from each level's range of values:
   const levelStats = viewState.queryView?.levelStats;
-  const columnColoringFor = React.useMemo(() => {
+  const colorings = React.useMemo(() => {
     if (!newUI) {
       return undefined;
     }
@@ -383,39 +432,71 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     const nPivots = viewParams.vpivots.length;
     const cache = new Map<string, ColumnColoring | null>();
     const shown = new Set(displayColumns);
-    // (A spread column is coloured as its value: on one range for the
-    // value's columns. The grid leaves the totals plain.)
-    const coloringOf = (cid: string): ColumnColoring | null => {
-      if (!cache.has(cid)) {
+    // Column cid's colouring, on the ranges under rangeId (see columnColoring):
+    const coloringOf = (cid: string, opts: RangeOptions = {}): ColumnColoring | null => {
+      const key = JSON.stringify([cid, opts]);
+      if (!cache.has(key)) {
         const spec = columnColors(viewParams, schema, cid);
         const src = spec?.by ?? cid;
         cache.set(
-          cid,
+          key,
           columnColoring(
             spec,
             cid,
             levelStats,
             nPivots,
             viewParams.getColumnFormatter(schema, src),
-            spec?.by != null && !shown.has(spec.by) && !(spread?.values.includes(spec.by) ?? false)
+            spec?.by != null && !shown.has(spec.by) && !(spread?.values.includes(spec.by) ?? false),
+            opts
           )
         );
       }
-      return cache.get(cid)!;
+      return cache.get(key)!;
     };
-    return (cid0: string): ColumnColoring | null => {
+    const spreadKind = new Map(spread?.columns.map((sc) => [sc.id, sc]) ?? []);
+    // A grid column's colouring. A column pivot's columns are coloured as
+    // their value, each kind on ranges of its own: the keys (one range for
+    // them all), each level of subtotals, and the totals. The totals row's
+    // keys and subtotals are coloured across the row; its total, alone, isn't.
+    const column = (cid0: string): ColumnColoring | null => {
       const value = stacked?.valueOf[cid0];
       if (value === undefined) {
         return coloringOf(cid0);
       }
-      const c = coloringOf(value);
-      if (c === null || c.by === null || cid0 === value) {
+      const sc = spreadKind.get(cid0);
+      const kind = sc?.kind ?? "tot";
+      const c = coloringOf(
+        value,
+        kind === "key"
+          ? { totalRow: true }
+          : kind === "sub"
+          ? { rangeId: subtotalRangeId(value, sc!.key.length), totalRow: true }
+          : { rangeId: totalRangeId(value) }
+      );
+      if (c === null || c.by === null) {
         return c;
       }
-      // A key column coloured by another column: by that column's for the same key.
+      // Coloured by another column: by that column's for the same key (a total, by the source itself).
+      if (kind === "tot") {
+        return c;
+      }
       const source = spread?.sourceOf[cid0];
       return source === undefined ? null : { ...c, source };
     };
+    // The pivot column's labels, at a depth: coloured as the pivoted column
+    // they show is (a leaf row's, as the leaf label column), on its ranges.
+    // By their own values (a number pivot), every level takes the leaf rows'
+    // range, which is of the keys. Under a column pivot, a label shows its
+    // row as a whole, as the Total column does.
+    const label = (depth: number, isLeaf: boolean): ColumnColoring | null => {
+      const cid = isLeaf ? viewParams.pivotLeafColumn : viewParams.vpivots[depth - 1];
+      if (cid == null || schema.columnIndex(cid) == null) {
+        return null;
+      }
+      const spec = columnColors(viewParams, schema, cid);
+      return coloringOf(cid, spec !== null && spec.by === null && !isLeaf ? { fixedDepth: nPivots + 1 } : {});
+    };
+    return { column, label };
   }, [viewParams, baseSchema, levelStats, stacked, spread, displayColumns]);
 
   const dataGridProps: DataGridProps = {
@@ -439,7 +520,10 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     renderHeaderPanel,
     selectedColumns,
     onSelectColumn: newUI ? onSelectColumn : undefined,
-    columnColoring: columnColoringFor,
+    columnColoring: colorings?.column,
+    labelColoring: colorings?.label,
+    labelHeader,
+    renderRowLabelOptions,
     previewColumn,
     calcColumn,
     stacked,

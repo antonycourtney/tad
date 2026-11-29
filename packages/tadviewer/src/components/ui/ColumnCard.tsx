@@ -23,7 +23,7 @@ import * as columnActions from "../../columnActions";
 import { nCols } from "../../columnActions";
 import * as sel from "../../columnSelection";
 import { builtinColors, hasOwnDisplay } from "../../columnEdits";
-import { colorable, columnColors, ColorSpec, defaultColorSettings, paletteById } from "../../colorScales";
+import { canColor, colorable, columnColors, ColorSpec, defaultColorSettings, paletteById } from "../../colorScales";
 import { ColorByPicker } from "./ColorByPicker";
 import { directionOptions, Swatches, swatchOptions } from "./ColorControls";
 import { AppState } from "../../AppState";
@@ -42,7 +42,8 @@ import { DateFormatOptions, formatDateAs, GRAIN_FORMATS } from "../../DateFormat
 import { canCalc, NewColumnSub } from "./NewColumnMenu";
 import "./ui.css";
 
-export type CardTarget = { columns: string[] } | { kind: ColumnKind };
+/** A card's columns (`title`: its name, when it's the selection's own card, as "3 selected"), or a type default. */
+export type CardTarget = { columns: string[]; title?: string } | { kind: ColumnKind };
 
 /** The kinds of column that have a type default card. */
 export const DEFAULT_KINDS: ColumnKind[] = ["integer", "real", "string"];
@@ -393,7 +394,7 @@ export const ColumnCard: React.FC<ColumnCardProps> = (props) =>
   "kind" in props.target ? (
     <DefaultCard {...props} kind={props.target.kind} />
   ) : (
-    <ColumnsCard {...props} columns={props.target.columns} />
+    <ColumnsCard {...props} columns={props.target.columns} setTitle={props.target.title} />
   );
 
 /** The largest loaded value of a number column (it shows the most of a format). */
@@ -503,8 +504,9 @@ export const labelChoices = (viewState: ViewState, c: string, example?: any): La
   return null;
 };
 
-const ColumnsCard: React.FC<ColumnCardProps & { columns: string[] }> = ({
+const ColumnsCard: React.FC<ColumnCardProps & { columns: string[]; setTitle?: string }> = ({
   columns: SC,
+  setTitle,
   viewState,
   stateRef,
   beak,
@@ -708,9 +710,10 @@ const ColumnsCard: React.FC<ColumnCardProps & { columns: string[] }> = ({
     );
   }
 
-  // Colours by value
-  if (nums.length > 0) {
-    rows.push(...colorRows(nums, SC.length, one, vp, schema, stateRef, viewState));
+  // Colours by value: a number column's own, or (any column) a number column's.
+  const tinted = SC.filter((c) => canColor(schema, c));
+  if (tinted.length > 0) {
+    rows.push(...colorRows(tinted, SC.length, one, vp, schema, stateRef, viewState));
   }
 
   // The footer: where the rest comes from.
@@ -771,7 +774,7 @@ const ColumnsCard: React.FC<ColumnCardProps & { columns: string[] }> = ({
     <CardShell
       className="tui-cols"
       ariaLabel={"Settings for " + (one ? schema.displayName(one) : nCols(SC.length))}
-      title={one ? schema.displayName(one) : nCols(SC.length)}
+      title={setTitle ?? (one ? schema.displayName(one) : nCols(SC.length))}
       sub={one ? kn + (hidden(one) ? ", hidden" : "") : `${kindsOf(schema, SC)}: ${names.join(", ")}`}
       subTitle={one ? undefined : names.join(", ")}
       actions={actions}
@@ -791,7 +794,7 @@ const CENTERS: SegOption<"zero" | "mean">[] = [
   { v: "mean", label: "Average" },
 ];
 
-/** The number columns' colour rows. */
+/** The colour rows of the columns that can be coloured (`nums`: numbers by their own values, or any column by a number column's). */
 const colorRows = (
   nums: string[],
   nSelected: number,
@@ -813,20 +816,32 @@ const colorRows = (
   };
   const mix = tally(colV, (v) => (v ? paletteById(v)?.name ?? v : "no colors"));
   const inh = one ? defaultColorSettings(vp, kindOf(one)) : null;
-  const note = nums.length < nSelected ? `For the ${nCols(nums.length, "number column")}` : undefined;
+  const allNums = nums.every((c) => colorable(kindOf(c)));
+  // A pivoted column's colours colour its labels in the pivot column (the leaf label column's, the leaf rows').
+  const labelNote =
+    one !== null && vp.vpivots.includes(one)
+      ? `Colors the ${schema.displayName(one)} labels in the pivot column`
+      : one !== null && vp.pivotLeafColumn === one && vp.vpivots.length > 0
+      ? "Colors the leaf rows’ labels in the pivot column too"
+      : undefined;
+  const note = nums.length < nSelected ? `For ${nums.length} of the ${nSelected} columns` : labelNote;
   rows.push(
     <CardRow
       key="colors"
       label="Colors"
       tip={
-        "Color the cells by value: one color light to dark, or two either side of a center" +
+        (allNums
+          ? "Color the cells by value: one color light to dark, or two either side of a center"
+          : "Color the cells by a number column’s values: the sorted one, until you choose") +
         (mix ? ". Now " + mix : "")
       }
       reset={
         nums.some(colOwn)
           ? {
               title: inh
-                ? `Use the ${kindName(kindOf(one!))} default (${inh.on ? paletteById(inh.palette)?.name : "no colors"})`
+                ? colorable(kindOf(one!))
+                  ? `Use the ${kindName(kindOf(one!))} default (${inh.on ? paletteById(inh.palette)?.name : "no colors"})`
+                  : "No colors"
                 : "Use each column’s type default",
               onReset: () => columnActions.clearColors(nums, stateRef),
             }
@@ -837,7 +852,10 @@ const colorRows = (
       <Swatches
         label="Colors"
         vals={colV}
-        options={swatchOptions(def1 ? (def1.on ? def1.palette : null) : undefined, nk1 ? kindName(nk1) : "")}
+        options={swatchOptions(
+          def1 && nk1 && colorable(nk1) ? (def1.on ? def1.palette : null) : undefined,
+          nk1 && colorable(nk1) ? kindName(nk1) : ""
+        )}
         allOwn={nums.every(colOwn)}
         apply={(v) => columnActions.setColorPalette(nums, v, stateRef)}
       />
@@ -852,6 +870,8 @@ const colorRows = (
     const sameBy = byV.every((b) => b === byV[0]);
     const byOwn = byV.some((b) => b !== "");
     const src = sameBy && byV[0] !== "" ? byV[0] : null;
+    // (Only number columns can be coloured by their own values.)
+    const ownOK = colored.every((c) => colorable(kindOf(c)));
     const byNotes: string[] = [];
     if (src !== null && !vp.displayColumns.includes(src) && !vp.values.includes(src)) {
       byNotes.push(`${src} is hidden, but its values still set the colors`);
@@ -867,14 +887,21 @@ const colorRows = (
         key="by"
         label="By"
         tip={
-          "Whose values set the colors: the column’s own, or another number column’s, hidden or not" +
+          "Whose values set the colors: " +
+          (ownOK ? "the column’s own, or another number column’s" : "a number column’s") +
+          ", hidden or not" +
           (sameBy ? "" : ". Now " + tally(byV, (b) => b || "their own"))
         }
         reset={
-          byOwn
+          byOwn && colored.some((c) => colorable(kindOf(c)))
             ? {
                 title: `Color by ${colored.length === 1 ? "its" : "their"} own values`,
-                onReset: () => columnActions.setColorBy(colored, "", stateRef),
+                onReset: () =>
+                  columnActions.setColorBy(
+                    colored.filter((c) => colorable(kindOf(c))),
+                    "",
+                    stateRef
+                  ),
               }
             : null
         }
@@ -882,9 +909,10 @@ const colorRows = (
       >
         <ColorByPicker
           schema={schema}
-          choices={schema.columns.filter((c) => colorable(schema.columnType(c).kind))}
+          choices={schema.columns.filter((c) => colorable(schema.columnType(c).kind) && !(one !== null && c === one))}
           value={sameBy ? byV[0] : null}
           own={byOwn}
+          ownOK={ownOK}
           agg={src !== null && pivoted ? vp.getAggFn(schema, src) : null}
           onAggChange={(fn) => columnActions.setAggs([src!], fn, stateRef)}
           onChange={(b) => columnActions.setColorBy(colored, b, stateRef)}
@@ -1126,7 +1154,7 @@ const DefaultCard: React.FC<ColumnCardProps & { kind: ColumnKind }> = ({
     );
   }
 
-  const back = sel.cardColumn({ ...colSel, cardDef: null });
+  const back = sel.cardColumn({ ...colSel, cardDef: null }) ?? (sel.setCardOpen({ ...colSel, cardDef: null }) ? sel.SET_CARD : null);
   const SC = schema.columns.filter((c) => colSel.sel.includes(c));
   const foot = (
     <div className="tui-dfoot">

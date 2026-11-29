@@ -3183,6 +3183,23 @@ body.tui-col-resize * {
   width: 300px;
 }
 
+/* The Row labels popover (RowLabels.tsx): each level's colours. */
+.tui-rlp .tui-rlp-level {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px 6px 8px;
+}
+
+.tui-rlp .tui-rlp-name {
+  font-size: 12px;
+  color: var(--tui-text-2);
+}
+
+.tui-rlp .tui-dirrow .tui-aggwrap {
+  margin-right: 0;
+}
+
 .tui-cph .tui-poph-note.tui-cph-sub {
   margin-left: 0;
   font-size: 11px;

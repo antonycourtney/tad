@@ -597,9 +597,9 @@ The order the user cares about is the grid's, so the grid is the most direct pla
   | Shown-only list (built) | 8: the same, the eye, and 2 drags within 4 rows | 1 | 1 (the list's contents) | 0 |
   | Header drag (proposed) | 7: hide all, 4 Show boxes, 2 header drags | 2 (list, then grid) | 0 | 0 with the grab hand, 1 without |
 
-### Settings for a selection, and colouring any column by another: designs for review (2026-11-28)
+### Settings for a selection, and colouring any column by another: done (2026-11-28)
 
-Two challenges from the user's review. Neither is built.
+Two challenges from the user's review. The user approved both designs below, and they're built (see "Built" at the end). The mock-up has three boards for them: settings for a selection under the summary row, row labels and totals coloured under a column pivot, and a text column coloured by a number column.
 
 #### 1. Settings for a selection have a place of their own
 
@@ -680,3 +680,37 @@ In the journeys, the operations in the table above are the only ones this change
 **For the user to decide:**
 - Is "a column pivot's row as a whole, on its label" what was meant by "when there are column pivots"? Or was something else missing, such as colouring the Total column?
 - Should a text column's swatch choose the source as proposed, or should the By row ask for one before anything is coloured?
+
+**The user's answers:**
+- **On column pivots:** "please think through column pivots and make sure it makes sense and is consistent with the rest of the design". The user wasn't sure leaving the Total column plain was right, and noted that row pivots colour aggregate cells.
+- **On the default source:** the sorted number column is "a great default" for text columns.
+
+#### Built
+
+- **Settings for a selection:**
+  - The summary row's chevron opens the card for the selection, or (with none) for every listed column, which it selects. The card goes under the summary row and is named for its set: "3 selected", "All 10", or "All 4 matching “price”".
+  - The same chevron closes the card and clears the selection.
+  - The card stays there while the selection changes (⌘-click, Shift-click). A plain click on a row moves it to that row.
+  - In `columnSelection.ts`, the selection's own place is `cardAt = SET_CARD`.
+- **Colouring any column by another:**
+  - Any column with a number column to go by can be coloured: in the card, from the header menu, and in the Row labels popover. A text, date or boolean column's By list has no "Its own values".
+  - A pivoted column's colours colour its labels in the pivot column, and the leaf label column's colour the leaf rows' labels. A label's tooltip gives the source's value ("East · Sales: 1,047").
+  - The pivot column's header shows a "by" tag for each source and a legend.
+- **Tests:**
+  - Unit tests for the default source, colouring a text column, the range options, the spread's subtotal sources and the selection's card.
+  - Two e2e tests: `view-sidebar.e2e.ts` for the selection's card, and `color-by.e2e.ts` for a text column and the row labels.
+  - The two column-pivot e2e tests now expect the Total column to be coloured.
+
+**Decided:**
+- **Under a column pivot, the totals are coloured, each kind of column on a range of its own.** In each row level, the keys of a value share one range, each subtotal level has its own, and the Total column has its own. The Total column takes the source's value for the row as a whole, as a label does. This is the row pivots' rule (each level of aggregates has its own range) applied to the columns. One range for keys and totals together would leave every key pale beside the totals.
+  - The Total row is coloured across its keys and across each subtotal level. Its lone grand total stays plain: it's a range of one value.
+  - Without a column pivot, the Total row stays plain, as before.
+  - This changes the design, which proposed the Total column and Total row stay plain.
+- **The labels' colours have a popover of their own, Row labels.** It opens from the pivot column header's row part, with row pivots whether or not there's a column pivot. It has one level per pivoted column (and the leaf label column), each with swatches and a By list.
+  - This deviates from the design, which put a Colors section in the column-headers popover. That popover exists only under a column pivot and is about the column headers.
+  - The mock-up does the same.
+- **A number column that's pivoted and coloured by its own values** colours its labels on the leaf rows' range of its values: a group's key is one of those values.
+- **A text column's source** is chosen when it's first given a palette: the sorted number column, or else the first shown number column, or else Values' first number column. The choice stays when the palette changes. ∅ removes the colours, and the source with them.
+- **Several columns' card goes under the summary row** when opened from a header menu's Format… or a type default's "Select the N … columns". One column's card still goes under its row, and a member's chevron still opens the set's card under that member.
+- **A shown-only list (the eye) adds "shown"** to the chevron's title and the card's name ("All 5 shown"), as in the summary row's own label. The mock-up has no shown-only list.
+- **The pivot column widens for its "by" tags.** A plain column already widens for its tag. If the pivot column is narrowed by hand, the tags shrink before the title.

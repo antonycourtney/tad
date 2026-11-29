@@ -174,13 +174,32 @@ describe("formats", () => {
 });
 
 describe("colours by value", () => {
-  test("a palette colours the number columns; text columns are skipped", () => {
+  test("a palette colours number columns by their own values, and text columns by a number column's", () => {
     const { vp, applied } = edits.setColorPalette(vp0, schema, ["quantity", "note", "unit_price"], "oranges");
-    expect(applied).toEqual(["quantity", "unit_price"]);
+    expect(applied).toEqual(["quantity", "note", "unit_price"]);
     expect(vp.columnColors).toEqual({
       quantity: { on: true, palette: "oranges" },
+      // (No column is sorted: the first shown number column.)
+      note: { on: true, palette: "oranges", by: "quantity" },
       unit_price: { on: true, palette: "oranges" },
     });
+    // A text column's source is the sorted number column, and stays when its palette changes:
+    const sorted = vp0.set("sortKey", [["unit_price", false]]) as ViewParams;
+    const t = edits.setColorPalette(sorted, schema, ["region"], "greens").vp;
+    expect(t.columnColors.region).toEqual({ on: true, palette: "greens", by: "unit_price" });
+    const by = edits.setColorBy(t, ["region"], "quantity");
+    expect(edits.setColorPalette(by, schema, ["region"], "blues").vp.columnColors.region?.by).toBe("quantity");
+    // No colors: nothing of its own (there's no type default for text).
+    expect(edits.setColorPalette(t, schema, ["region"], null).vp.columnColors).toEqual({});
+  });
+
+  test("a text column can't be coloured without a number column to go by", () => {
+    const texts = new reltab.Schema(reltab.DuckDBDialect, ["region", "note"], {
+      region: { displayName: "region", columnType: "VARCHAR" },
+      note: { displayName: "note", columnType: "VARCHAR" },
+    });
+    const vp = new ViewParams({ displayColumns: ["region", "note"] });
+    expect(edits.setColorPalette(vp, texts, ["region", "note"], "blues").applied).toEqual([]);
   });
 
   test("no colors: nothing of its own, or off when its type default colours it", () => {

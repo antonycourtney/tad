@@ -43,6 +43,30 @@ describe("the column selection", () => {
     expect(cs.toggleCard(two, "e")).toEqual({ sel: ["e"], anchor: "e", cardAt: "e", cardDef: null });
   });
 
+  test("the summary row's chevron: the selection's own card, under that row", () => {
+    const two = cs.pickColumn(cs.pickColumn(none, "b", {}, order), "d", { metaKey: true }, order);
+    const set = cs.toggleSetCard(two, order);
+    expect(set).toEqual({ ...two, cardAt: cs.SET_CARD });
+    expect(cs.setCardOpen(set)).toBe(true);
+    expect(cs.cardColumn(set)).toBeNull();
+    // It stays as the selection changes, and closes with the chevron:
+    const three = cs.pickColumn(set, "e", { metaKey: true }, order);
+    expect(three.sel).toEqual(["b", "d", "e"]);
+    expect(three.cardAt).toBe(cs.SET_CARD);
+    expect(cs.pickColumn(three, "a", { shiftKey: true }, order).cardAt).toBe(cs.SET_CARD);
+    expect(cs.toggleSetCard(three, order)).toEqual(none);
+    // With nothing selected: every listed column.
+    expect(cs.toggleSetCard(none, ["c", "a"])).toEqual({ sel: ["c", "a"], anchor: null, cardAt: cs.SET_CARD, cardDef: null });
+    expect(cs.toggleSetCard(none, [])).toEqual(none);
+    // A plain click on a row takes the card to it:
+    expect(cs.pickColumn(set, "c", {}, order).cardAt).toBe("c");
+    // Several columns' card (as from a header menu's Format…) is the selection's own:
+    expect(cs.openCard(["d", "b"], order)).toEqual({ sel: ["d", "b"], anchor: "b", cardAt: cs.SET_CARD, cardDef: null });
+    expect(cs.openCard(["d"], order).cardAt).toBe("d");
+    // It's kept when columns go away, while some are left:
+    expect(cs.pruneSelection({ ...set, sel: ["b", "z"] }, order).cardAt).toBe(cs.SET_CARD);
+  });
+
   test("grid headers select without opening the card", () => {
     const one = cs.toggleSelected(none, "c");
     expect(one.sel).toEqual(["c"]);
