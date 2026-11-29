@@ -1692,7 +1692,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
               <Popover.Trigger asChild>
                 <button
                   type="button"
-                  className="tad-grid-cpbtn tad-grid-rlbtn"
+                  className="tad-grid-rlbtn"
                   aria-haspopup="dialog"
                   title="Row labels: their colors"
                   onPointerDown={(e) => e.stopPropagation()}

@@ -656,19 +656,31 @@
 }
 
 .tad-grid-cpbtn:hover,
-.tad-grid-cpbtn[data-state="open"] {
+.tad-grid-cpbtn[data-state="open"],
+.tad-grid-rlbtn:hover,
+.tad-grid-rlbtn[data-state="open"] {
   background: var(--tad-grid-menu-btn-bg);
   color: var(--tad-grid-text);
 }
 
 /* The row labels' part of the pivot column's header: a button for their colours (the Row labels popover). */
-.tad-grid-cpbtn.tad-grid-rlbtn {
-  position: static;
+.tad-grid-rlbtn {
   flex: 0 1 auto;
   min-width: 0;
+  display: flex;
+  align-items: center;
   justify-content: flex-start;
+  gap: 4px;
+  height: 22px;
+  padding: 0 6px;
   margin-left: -6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
   color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
 }
 
 .tad-grid-rlbtn .tad-grid-header-title {
