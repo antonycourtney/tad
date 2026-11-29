@@ -23,6 +23,16 @@ import fs from "fs";
 const dialog = electron.dialog;
 const app = electron.app;
 
+/** Whether a URL is an http or https address. */
+const isWebAddress = (url: string): boolean => {
+  try {
+    const u = new URL(url);
+    return (u.protocol === "http:" || u.protocol === "https:") && u.hostname !== "";
+  } catch {
+    return false;
+  }
+};
+
 // Testing hook: use a separate user data directory. This also gives the app
 // its own single instance lock, so that tests don't hand their files to an
 // already running Tad (the dev and packaged apps share a user data directory
@@ -490,6 +500,24 @@ const initApp =
               reportFatalError(error.message);
             }
           }); // Quit when all windows are closed.
+
+          // Tad's windows show only Tad's own pages: a link or a file
+          // dropped on a window doesn't replace its page, and a page can't
+          // open windows of its own (a web address opens in the browser).
+          app.on("web-contents-created", (_e, contents) => {
+            contents.on("will-navigate", (event, url) => {
+              if (url !== contents.getURL()) {
+                log.warn("Not navigating a window to: " + url);
+                event.preventDefault();
+              }
+            });
+            contents.setWindowOpenHandler(({ url }) => {
+              if (isWebAddress(url)) {
+                electron.shell.openExternal(url);
+              }
+              return { action: "deny" };
+            });
+          });
 
           app.on("window-all-closed", function () {
             // On OS X it is common for applications and their menu bar
