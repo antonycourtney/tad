@@ -164,7 +164,7 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
 - **Checked locally** with an unsigned build (`CSC_IDENTITY_AUTO_DISCOVERY=false`, which `tools/notarize.js` now skips). The Intel app (under Rosetta) and the Apple silicon app each opened a CSV. Each is the same size as today's.
 - **CI's artifacts** now keep `latest-mac.yml` and the blockmaps, so a release can be made from them.
 - **Signing and notarization work today.** CI signs and notarizes every macOS build: build 474's app passes `spctl` as "Notarized Developer ID", and `stapler validate` passes. The signing certificate expires on **20 February 2027**, so renewing it is the item **for you**. `tools/notarize.js` now logs when it notarizes, and imports `@electron/notarize` (an ES module) so that it also runs on Node 21.
-- **Still to check on CI:** the first run with both Macs (time, notarizing twice), and both apps from its artifacts.
+- **The first CI run with both Macs works** (build 479, 796fe13). The log shows each app keeping only its own DuckDB package, each one notarized, and the four files: `Tad-<version>.dmg` and `-mac.zip` (Intel), and `Tad-<version>-arm64.dmg` and `-arm64-mac.zip`. The macOS job took 19 minutes, up from 12; packaging took 12 minutes, up from 6. Both apps are opened from the artifacts in §3's checks on real machines.
 
 ### App §4, release notes and README (2026-11-29)
 
