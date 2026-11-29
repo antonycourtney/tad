@@ -443,20 +443,33 @@ export class VPivotTree {
     return stq;
   }
 }
-export const getBaseSchema = (
+/** The record count column added to a table: 1 on every row, so its sum counts rows. */
+export const recordCountColumn = "Rec";
+
+/**
+ * A table's schema, with the record count column (`recordCount`) when
+ * `showRecordCount` is set, unless the table has a column of that name.
+ */
+export const getTableSchema = async (
   rt: DataSourceConnection,
   baseQuery: QueryExp,
   showRecordCount = true
-): Promise<Schema> => {
-  // add a count column and do the usual SQL where 1=0 trick:
-  let schemaQuery = baseQuery.filter(reltab.and().eq(constVal(1), constVal(0)));
-  if (showRecordCount) {
-    schemaQuery = schemaQuery.extend("Rec", constVal(1));
+): Promise<{ schema: Schema; recordCount: boolean }> => {
+  // the usual SQL where 1=0 trick:
+  const schemaQuery = baseQuery.filter(reltab.and().eq(constVal(1), constVal(0)));
+  const own = (await rt.evalQuery(schemaQuery)).schema;
+  if (!showRecordCount || own.columns.includes(recordCountColumn)) {
+    return { schema: own, recordCount: false };
   }
-
-  const schemap = rt.evalQuery(schemaQuery);
-  return schemap.then((schemaRes) => schemaRes.schema);
+  const schema = (await rt.evalQuery(schemaQuery.extend(recordCountColumn, constVal(1)))).schema;
+  return { schema, recordCount: true };
 };
+
+export const getBaseSchema = async (
+  rt: DataSourceConnection,
+  baseQuery: QueryExp,
+  showRecordCount = true
+): Promise<Schema> => (await getTableSchema(rt, baseQuery, showRecordCount)).schema;
 export function vpivot(
   rt: DataSourceConnection,
   baseQuery: QueryExp,
@@ -476,7 +489,7 @@ export function vpivot(
   const aggMap = inAggMap; // just for Flow
 
   if (showRecordCount) {
-    baseQuery = baseQuery.extend("Rec", constVal(1));
+    baseQuery = baseQuery.extend(recordCountColumn, constVal(1));
   }
   const hiddenCols = ["_tad_depth", "_tad_pivot", "_tad_isRoot"];
   const outCols = baseSchema.columns.concat(hiddenCols);

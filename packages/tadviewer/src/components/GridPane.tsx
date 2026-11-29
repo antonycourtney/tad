@@ -32,9 +32,8 @@ import { SimpleClipboard } from "./SimpleClipboard";
 
 import { CellClickData } from "./CellClickData";
 import { Cell, ColumnData, SelectionChangeData } from "./SelectionChangeData";
+import * as aggtree from "aggtree";
 
-/** The record count column aggtree adds to every view ("Rec", 1 per row). */
-const REC_COLUMN = "Rec";
 
 export type { OpenURLFn } from "./gridTypes";
 
@@ -344,10 +343,8 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
   // Each pivot row shows its count of rows (as the mock-up does), from the
   // record count column, while that sums:
   const pivotCountColumn =
-    isPivoted &&
-    baseSchema.columns.includes(REC_COLUMN) &&
-    viewParams.getAggFn(baseSchema, REC_COLUMN) === "sum"
-      ? REC_COLUMN
+    isPivoted && viewState.recordCount && viewParams.getAggFn(baseSchema, aggtree.recordCountColumn) === "sum"
+      ? aggtree.recordCountColumn
       : undefined;
 
   const renderHeaderPanel = React.useMemo(

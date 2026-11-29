@@ -7,7 +7,6 @@ import {
   N_ROWS,
   PARQUET_FILE,
   PIVOT_TAD_FILE,
-  REC_COLUMN,
   REGIONS,
   ROWS_PER_COUNTRY,
   SORTED_TAD_FILE,
@@ -18,8 +17,9 @@ test.describe("flat table", () => {
   test("opens a Parquet file", async ({ openInTad }) => {
     const { grid } = await openInTad(testFile(PARQUET_FILE));
     await grid.expectRowCount(N_ROWS);
-    expect(await grid.columnIds()).toEqual([...COLUMNS, REC_COLUMN]);
-    expect(await grid.headerTitles()).toEqual([...COLUMNS, REC_COLUMN]);
+    // (Not the record count column, Rec: it's hidden until shown, #9.)
+    expect(await grid.columnIds()).toEqual(COLUMNS);
+    expect(await grid.headerTitles()).toEqual(COLUMNS);
   });
 
   test("sorts by clicking a column header", async ({ openInTad }) => {

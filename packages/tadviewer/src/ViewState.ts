@@ -10,6 +10,7 @@ import { ColumnSelection, noSelection, pruneSelection } from "./columnSelection"
 import { calcBaseQuery, calcBaseSchema, FX_ID, orderCalcs } from "./calcColumns";
 import { addCalcColumn, deleteColumns, setCalcSql } from "./columnEdits";
 import { FormatOptions } from "./FormatOptions";
+import { recordCountColumn } from "aggtree";
 
 /**
  * The formula bar (FormulaBar.tsx), while it's open: what it was opened
@@ -72,6 +73,11 @@ export interface ViewStateProps {
   baseQuery: reltab.QueryExp | null;
   baseSchema: reltab.Schema | null; // always in sync with baseQuery
   /**
+   * Whether the schema has the record count column, Rec, that aggtree adds
+   * (not when the table has a column of its own by that name).
+   */
+  recordCount: boolean;
+  /**
    * The calculated columns that don't work, and why. (Entries for deleted
    * columns stay, for undo; a column added again clears its own.)
    */
@@ -103,6 +109,7 @@ const defaultViewStateProps: ViewStateProps = {
   tableSchema: null,
   baseQuery: null,
   baseSchema: null,
+  recordCount: false,
   calcErrors: {},
   fx: null,
   fxPreview: null,
@@ -131,6 +138,7 @@ export class ViewState
   public readonly fxPreview!: FxPreview | null;
   public readonly baseQuery!: reltab.QueryExp;
   public readonly baseSchema!: reltab.Schema; // always in sync with baseQuery
+  public readonly recordCount!: boolean;
   public readonly viewParams!: ViewParams;
   public readonly initialViewParams!: ViewParams;
   public readonly loadingTimer!: Timer;
@@ -280,3 +288,10 @@ export const listedView = (vs: ViewState): ViewState => {
 export const shownParams = (vs: ViewState): ViewParams => vs.fxPreview?.params ?? cleanParams(vs);
 export const shownQuery = (vs: ViewState): reltab.QueryExp => vs.fxPreview?.query ?? vs.baseQuery;
 export const shownSchema = (vs: ViewState): reltab.Schema => vs.fxPreview?.schema ?? vs.baseSchema;
+
+/**
+ * The table's own columns (and calculated ones): all but the record count
+ * column, Rec, which "all columns" leaves out (#9).
+ */
+export const ownColumns = (vs: ViewState): string[] =>
+  vs.recordCount ? vs.baseSchema.columns.filter((c) => c !== recordCountColumn) : vs.baseSchema.columns;

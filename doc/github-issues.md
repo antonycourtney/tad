@@ -282,10 +282,12 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
 - tadweb-server drops node-fetch (8566760).
 - Phase 7 (d537df5): the old UI, the old grids, Blueprint, SlickGrid, Glide, react-dnd, Less and Sass are gone.
 - #292: internal columns are named `_tad_…`, so a table's own `_id`, `_depth` or `_pivot` keeps its values. The grid also stops treating every column that starts with `_` as internal: such a column now gets a header menu and can be dragged.
+- #9: the record count column, Rec, is hidden when a table opens. It's still in the column list, where it can be shown, and the pivot column's counts come from it. A table with its own column named Rec gets no record count column, so the two don't clash.
 
 **Decided:**
 - **#261:** instead of an "All N files" entry in every folder of the data sources panel, which cluttered it, dataset folders (a Spark `x.parquet/`, or Hive `key=value/` partitions) open as one table. The Open dialog's multi-select opens several files of one format as one table.
 - **File associations:** none were added for `.json` or `.xlsx`, so Tad doesn't take over files that other apps open by default.
+- **#9:** the column list's All box means the table's own columns: its "show all" leaves Rec hidden, and the "· N hidden" note doesn't count it. "Hide all" hides Rec too. Saved views keep the columns they show, Rec included. The id stays `Rec`, so saved views still find it; a table's own `Rec` column takes its place.
 - **#292:** aggtree's names changed, so code outside Tad that read `_depth` or `_pivot` from aggtree's rows needs `_tad_depth` and `_tad_pivot`. `aggtree.isInternalColumn` tells the two kinds apart.
 
 **Not verified:**

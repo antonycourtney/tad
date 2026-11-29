@@ -632,7 +632,7 @@ export class PivotRequester {
       baseQuery,
       shownSchema(viewState),
       viewParams,
-      appState.showRecordCount,
+      viewState.recordCount,
       viewState.queryView,
       this.onViewRowCount,
       this.onViewRowCountResolved

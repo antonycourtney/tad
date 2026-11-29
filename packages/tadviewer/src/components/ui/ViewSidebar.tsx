@@ -46,7 +46,7 @@ import { ColumnSelection } from "../../columnSelection";
 import { AppState } from "../../AppState";
 import { ViewParams } from "../../ViewParams";
 import { colorable, columnColors, defaultColorSettings, gradientCss, paletteById } from "../../colorScales";
-import { ViewState } from "../../ViewState";
+import { ownColumns, ViewState } from "../../ViewState";
 import { aggLabel } from "./aggs";
 import { ColumnCard, DEFAULT_KINDS, isNumKind } from "./ColumnCard";
 import { byName, OrderToggle, SearchField, useColumnsAZ } from "./ColumnSearch";
@@ -252,6 +252,7 @@ export const ViewSidebar: React.FC<ViewSidebarProps> = ({ expanded, viewState, s
               </div>
               <AllRow
                 schema={schema}
+                own={ownColumns(viewState)}
                 viewParams={viewParams}
                 stateRef={stateRef}
                 colSel={colSel}
@@ -449,6 +450,8 @@ const setCardTitle = (nSel: number, nListed: number, search: string, shownOnly: 
 
 const AllRow: React.FC<{
   schema: Schema;
+  /** The columns that "all" means: not the record count column (#9). */
+  own: string[];
   viewParams: ViewParams;
   stateRef: StateRef<AppState>;
   colSel: ColumnSelection;
@@ -456,13 +459,12 @@ const AllRow: React.FC<{
   search: string;
   /** The list has only the shown columns. */
   shownOnly: boolean;
-}> = ({ schema, viewParams: vp, stateRef, colSel, listed, search, shownOnly }) => {
+}> = ({ schema, own, viewParams: vp, stateRef, colSel, listed, search, shownOnly }) => {
   const nSel = colSel.sel.length;
   const allSel = listed.length > 0 && listed.every((c) => colSel.sel.includes(c));
-  const nHidden = listed.filter((c) => !vp.displayColumns.includes(c)).length;
-  const total = schema.columns.length;
+  const nHidden = listed.filter((c) => own.includes(c) && !vp.displayColumns.includes(c)).length;
   const nShown = vp.displayColumns.length;
-  const allShown = nShown === total;
+  const allShown = own.every((c) => vp.displayColumns.includes(c));
   const setSel = (cs: string[]) => columnActions.updateSelection((s) => sel.selectColumns(s, cs), stateRef);
   const kindOf = (c: string) => schema.columnType(c).kind as ColumnKind;
   const groups: [string, SelectItem[]][] = [

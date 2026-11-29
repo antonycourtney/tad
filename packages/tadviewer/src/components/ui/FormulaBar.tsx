@@ -38,9 +38,9 @@ import {
 import { applyFix, friendlyError, FxError, precheck } from "../../formulaErrors";
 import { argType, FNS, KW_ITEMS, mockType, scanAt } from "../../formulaDocs";
 import { typeIcon } from "./typeIcon";
+import { recordCountColumn } from "aggtree";
 
 const CHECK_MS = 300;
-const REC = "Rec";
 
 // --- The editor ---
 
@@ -227,8 +227,11 @@ const Bar: React.FC<{ fx: FxState; viewState: ViewState; stateRef: StateRef<AppS
     [editing, calcs]
   );
   const usable = React.useMemo(
-    () => schema.columns.filter((c) => c !== REC && c !== FX_ID && !excluded.has(c)),
-    [schema, excluded]
+    () =>
+      schema.columns.filter(
+        (c) => !(viewState.recordCount && c === recordCountColumn) && c !== FX_ID && !excluded.has(c)
+      ),
+    [schema, excluded, viewState.recordCount]
   );
 
   // The query the draft is described against:

@@ -74,6 +74,14 @@ export async function stopAppLoadingTimer(
   );
 }
 
+/**
+ * The columns a table first shows: all of them but the record count column,
+ * Rec, which people took for their data (#9). The pivot column shows its
+ * counts, and it can be shown from the column list.
+ */
+const initialColumns = (schema: reltab.Schema, recordCount: boolean): string[] =>
+  schema.columns.filter((c) => !(recordCount && c === aggtree.recordCountColumn));
+
 // replace current view in AppState with a query on the specified
 // dataSource
 export const setQueryView = async (
@@ -87,14 +95,14 @@ export const setQueryView = async (
   // console.log("replaceCurrentView: queryTableName: ", dsPath, queryTableName);
 
   const baseQuery = reltab.sqlQuery(sqlQuery);
-  const baseSchema = await aggtree.getBaseSchema(
+  const { schema: baseSchema, recordCount } = await aggtree.getTableSchema(
     dsc,
     baseQuery,
     appState.showRecordCount
   );
 
-  // start off with all columns displayed:
-  const displayColumns = baseSchema.columns.slice();
+  // start off with all columns displayed (but Rec: #9):
+  const displayColumns = initialColumns(baseSchema, recordCount);
 
   const openPaths = new PathTree();
   const initialViewParams = new ViewParams({
@@ -108,6 +116,7 @@ export const setQueryView = async (
     tableSchema: baseSchema,
     tableQuery: baseQuery,
     baseSchema,
+    recordCount,
     baseQuery,
     viewParams: initialViewParams,
     initialViewParams,
@@ -148,14 +157,14 @@ export const replaceCurrentView = async (
   // console.log("replaceCurrentView: queryTableName: ", dsPath, queryTableName);
 
   const baseQuery = reltab.tableQuery(queryTableName);
-  const baseSchema = await aggtree.getBaseSchema(
+  const { schema: baseSchema, recordCount } = await aggtree.getTableSchema(
     dbc,
     baseQuery,
     appState.showRecordCount
   );
 
-  // start off with all columns displayed:
-  const displayColumns = baseSchema.columns.slice();
+  // start off with all columns displayed (but Rec: #9):
+  const displayColumns = initialColumns(baseSchema, recordCount);
 
   const openPaths = new PathTree();
   if (!viewParams) {
@@ -180,6 +189,7 @@ export const replaceCurrentView = async (
     tableQuery: baseQuery,
     baseSchema: calcBaseSchema(baseSchema, viewParams.calcColumns, calcErrors),
     baseQuery: calcBaseQuery(baseQuery, viewParams.calcColumns, calcErrors),
+    recordCount,
     calcErrors,
     viewParams,
     initialViewParams,

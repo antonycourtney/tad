@@ -102,15 +102,17 @@ test("the column list: drag to reorder, show all, search", async ({ openInTad })
   const moved = before.filter((c) => c !== "quantity");
   moved.splice(moved.indexOf("region"), 0, "quantity");
   await expect.poll(() => listOrder(page)).toEqual(moved);
-  await expect.poll(() => grid.columnIds()).toEqual(moved);
+  // (The record count column, Rec, is listed but hidden: #9.)
+  await expect.poll(() => grid.columnIds()).toEqual(moved.filter((c) => c !== "Rec"));
 
-  // With one column hidden, "all" is mixed; a click shows every column:
+  // With one column hidden, "all" is mixed; a click shows every column but Rec:
   const all = sidebar(page).getByRole("button", { name: "Show all columns" });
   await controls.setShown("note", false);
   await expect(all).toHaveAttribute("aria-pressed", "mixed");
   await all.click();
   await expect(all).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => grid.columnIds()).toContain("note");
+  expect(await grid.columnIds()).not.toContain("Rec");
 
   // Search narrows the list:
   const search = sidebar(page).getByRole("textbox", { name: "Find a column" });

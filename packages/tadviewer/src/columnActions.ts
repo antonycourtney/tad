@@ -19,7 +19,7 @@ import { pivotHideToasts, PIVOT_HIDE_TOASTS } from "./components/ui/prefs";
 import { aggLabel } from "./components/ui/aggs";
 import { ChangeOptions } from "./undo";
 import { ColorSettings, ViewParams } from "./ViewParams";
-import { ViewState } from "./ViewState";
+import { ownColumns, ViewState } from "./ViewState";
 
 /** "1 column", "3 columns". */
 export const nCols = (n: number, what = "column") => `${n} ${what}${n === 1 ? "" : "s"}`;
@@ -30,7 +30,7 @@ const forN = (cs: readonly string[], what: string) =>
 
 const current = (stateRef: StateRef<AppState>) => {
   const vs = mutableGet(stateRef).viewState;
-  return { vp: vs.viewParams, schema: vs.baseSchema, columns: vs.baseSchema.columns };
+  return { vp: vs.viewParams, schema: vs.baseSchema, columns: vs.baseSchema.columns, own: ownColumns(vs) };
 };
 
 interface ToastSpec {
@@ -73,10 +73,11 @@ export const showOnly = (cs: string[], stateRef: StateRef<AppState>): void => {
 };
 
 /** The All row's box: show every column, or hide them all if they're all shown. */
+/** Show the table's own columns (not Rec, #9), or if they're all shown, hide every column. */
 export const toggleAllShown = (stateRef: StateRef<AppState>): void => {
-  const { vp, columns } = current(stateRef);
-  const allShown = columns.every((c) => vp.displayColumns.includes(c));
-  commit(stateRef, edits.setShown(vp, columns, columns, !allShown));
+  const { vp, columns, own } = current(stateRef);
+  const allShown = own.every((c) => vp.displayColumns.includes(c));
+  commit(stateRef, edits.setShown(vp, columns, allShown ? columns : own, !allShown));
 };
 
 // --- Order ---

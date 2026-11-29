@@ -76,3 +76,15 @@ test("columns named _id and _depth keep their values, and pivot (#292)", async (
   await grid.expectRowCount(2); // a and b (the totals are in the footer)
   await grid.expectCellText(0, 0, "a");
 });
+
+test("a table's own Rec column is shown, and pivots (#9)", async ({ openInTad }, testInfo) => {
+  const file = testInfo.outputPath("rec.csv");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, "Rec,kind\n5,a\n6,b\n7,a\n");
+  const { grid, controls } = await openInTad(file);
+  expect(await grid.columnIds()).toEqual(["Rec", "kind"]);
+  await grid.expectCellText(0, 1, "6");
+  await controls.setPivot(["kind"]);
+  await grid.expectRowCount(2);
+  await grid.expectCellText(await grid.columnIndex("Rec"), 0, "12"); // a's sum
+});
