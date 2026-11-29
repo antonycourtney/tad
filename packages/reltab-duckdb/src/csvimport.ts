@@ -316,7 +316,15 @@ const csvParams = (opts: CsvImportOptions): string[] => {
 
 const readerSql = (format: FileFormat, source: string | string[], isGlob: boolean, params: string[]): string => {
   const fn = { csv: "read_csv_auto", parquet: "read_parquet", json: "read_json_auto", excel: "read_xlsx" }[format];
-  const ps = isGlob && format !== "excel" ? [...params, "union_by_name=true"] : params;
+  // Several files are one table, with any Hive partitions' columns. A
+  // single file is just itself: a folder named date=2024-01-01 above it
+  // doesn't add or retype a column (#286).
+  const ps =
+    format === "excel"
+      ? params
+      : isGlob
+      ? [...params, "union_by_name=true"]
+      : [...params, "hive_partitioning=false"];
   const src = Array.isArray(source) ? `[${source.map(sqlString).join(", ")}]` : sqlString(source);
   return `${fn}(${[src, ...ps].join(", ")})`;
 };

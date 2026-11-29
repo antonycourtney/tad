@@ -27,6 +27,10 @@ const createTimestampStringRenderer = (dateOnly = false) => ({
     if (isDuckDBStringRenderer(val)) {
       return val.toDuckDBString();
     }
+    // Past the millisecond, which a Date would drop (#221):
+    if (typeof val === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{4,9}Z$/.test(val)) {
+      return dateOnly ? val.split("T")[0] : val;
+    }
     let retStr: string;
     try {
       retStr = new Date(val).toISOString();

@@ -133,6 +133,12 @@ test("a directory or a glob of Parquet files as one table (#261)", async () => {
   expect(await reltabDuckDB.datasetDirFormat(dir)).toBe(null);
   const h = await reltabDuckDB.importFile(db, hive);
   expect(await columns(h)).toEqual(["x:INTEGER", "year:BIGINT"]);
+
+  // A single file in a partition's folder is just itself (#286):
+  const one = await writeParquet(path.join(dir, "parts", "date=2024-01-01", "f.parquet"), "SELECT 'a' AS id, '2024-01-01' AS date");
+  expect(await columns(await reltabDuckDB.importFile(db, one))).toEqual(["id:VARCHAR", "date:VARCHAR"]);
+  const oneCsv = write(path.join("parts", "k=7", "f.csv"), "a\n1\n");
+  expect(await columns(await reltabDuckDB.importFile(db, oneCsv))).toEqual(["a:BIGINT"]);
 });
 
 test("database files: by name, or by their first bytes", async () => {
@@ -155,4 +161,28 @@ test("database files: by name, or by their first bytes", async () => {
     const name = await driver.getTableName({ sourceId: driver.sourceId, path: [c.id] });
     expect((await driver.runSqlQuery(`SELECT count(*) AS n FROM ${name}`))[0]["n"]).toEqual(BigInt(1));
   }
+});
+
+test("an in-memory database spills to the system's temp folder (#156, #187)", async () => {
+  const dsConn = (await reltab.getConnection({ providerName: "duckdb", resourceId: ":memory:" })) as DbDataSource;
+  const driver = dsConn.db as reltabDuckDB.DuckDBDriver;
+  const rows = await driver.runSqlQuery("SELECT current_setting('temp_directory') AS t");
+  expect(String(rows[0]["t"]).startsWith(os.tmpdir())).toBe(true);
+});
+
+test("timestamps keep their microseconds and nanoseconds (#221)", async () => {
+  const dsConn = (await reltab.getConnection({ providerName: "duckdb", resourceId: ":memory:" })) as DbDataSource;
+  const q = reltab.sqlQuery(
+    `SELECT TIMESTAMP '2024-05-01 12:00:00.123456' AS us, '2024-05-01 12:00:00.123456789'::TIMESTAMP_NS AS ns,
+       TIMESTAMP '1960-01-01 00:00:00.000001' AS old, TIMESTAMP '2024-05-01 12:00:00.5' AS ms`
+  );
+  const res = await dsConn.evalQuery(q);
+  const row = res.rowData[0];
+  expect(row["us"]).toBe("2024-05-01T12:00:00.123456Z");
+  expect(row["ns"]).toBe("2024-05-01T12:00:00.123456789Z");
+  expect(row["old"]).toBe("1960-01-01T00:00:00.000001Z");
+  expect(row["ms"]).toBeInstanceOf(Date);
+  const render = (cid: string) => res.schema.columnType(cid).stringRender(row[cid]);
+  expect(render("us")).toBe("2024-05-01T12:00:00.123456Z");
+  expect(render("ms")).toBe("2024-05-01T12:00:00.500Z");
 });

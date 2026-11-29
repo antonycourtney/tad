@@ -7,6 +7,8 @@ import {
   JSDuckDBValueConverter,
 } from "@duckdb/node-api";
 import * as log from "loglevel";
+import * as os from "os";
+import * as path from "path";
 import {
   colIsNumeric,
   ColumnMetadata,
@@ -64,6 +66,33 @@ const typeLookup = (tnm: string): ColumnType => {
  * display (e.g. TIME as a bigint of micros). For those we fall back to
  * DuckDb's own string rendering of the value.
  */
+/**
+ * A timestamp with digits past the millisecond, as an ISO string that keeps
+ * them (2024-05-01T12:00:00.123456Z), since a JS Date stops at the
+ * millisecond (#221). Null when there are none, or it's out of a Date's
+ * range: then it's a Date, as before. `units` are the value's micro- or
+ * nanoseconds since the epoch, `perMs` of them to a millisecond.
+ */
+export const preciseTimestamp = (units: bigint | undefined, perMs: bigint, digits: number): string | null => {
+  if (typeof units !== "bigint") {
+    return null;
+  }
+  let ms = units / perMs;
+  let rest = units % perMs;
+  if (rest === BigInt(0)) {
+    return null;
+  }
+  if (rest < BigInt(0)) {
+    rest += perMs;
+    ms -= BigInt(1);
+  }
+  const d = new Date(Number(ms));
+  if (isNaN(d.getTime())) {
+    return null;
+  }
+  return d.toISOString().replace(/Z$/, rest.toString().padStart(digits, "0") + "Z");
+};
+
 const tadValueConverter: DuckDBValueConverter<JS> = (
   value,
   type,
@@ -73,6 +102,18 @@ const tadValueConverter: DuckDBValueConverter<JS> = (
     return null;
   }
   switch (type.typeId) {
+    case DuckDBTypeId.TIMESTAMP:
+    case DuckDBTypeId.TIMESTAMP_TZ:
+      return (
+        preciseTimestamp((value as any).micros, BigInt(1000), 3) ??
+        JSDuckDBValueConverter(value, type, converter)
+      );
+    case DuckDBTypeId.TIMESTAMP_NS:
+    case DuckDBTypeId.TIMESTAMP_TZ_NS:
+      return (
+        preciseTimestamp((value as any).nanos, BigInt(1000000), 6) ??
+        JSDuckDBValueConverter(value, type, converter)
+      );
     case DuckDBTypeId.TIME:
     case DuckDBTypeId.TIME_TZ:
     case DuckDBTypeId.TIME_NS:
@@ -408,11 +449,22 @@ export class DuckDBDriver implements DbDriver {
   }
 }
 
+/**
+ * Where an in-memory database spills what doesn't fit in memory: the
+ * system's temp folder. DuckDB's default, .tmp in the working directory,
+ * is / for an app opened from the Finder (so a file bigger than memory
+ * didn't open, #156, #187), and the home folder from a Linux desktop.
+ */
+const instanceOptions = (dbfile: string): Record<string, string> | undefined =>
+  dbfile === ":memory:" || dbfile === ""
+    ? { temp_directory: path.join(os.tmpdir(), `tad-duckdb-${process.pid}`) }
+    : undefined;
+
 const duckdbDataSourceProvider: DataSourceProvider = {
   providerName: "duckdb",
   connect: async (resourceId: any): Promise<DataSourceConnection> => {
     const dbfile = resourceId as string;
-    const db = await trackWork(() => DuckDBInstance.create(dbfile));
+    const db = await trackWork(() => DuckDBInstance.create(dbfile, instanceOptions(dbfile)));
     // Extensions (httpfs for s3:// and https://, sqlite, excel) are installed
     // and loaded by DuckDB when a query first needs one, not at startup.
     // turn on fast parallel CSV loading:

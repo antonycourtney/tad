@@ -287,6 +287,19 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
   - A table that doesn't open from the data sources panel says why in the window: "Couldn't open <name>", with the first paragraph of DuckDB's error.
   - A file that doesn't open at startup shows the same text in the Retry / Close Window dialog.
 - #212: View › Reload (⌘R / Ctrl+R) reads the table again and keeps the view, its unsaved changes and its undo history. A file that changed is imported again.
+- #156, #187: large files were measured. Tad's in-memory DuckDB now spills to the system's temp folder. Before, it tried `.tmp` in the working directory: `/` for an app opened from the Finder, so a CSV bigger than DuckDB's memory limit didn't open.
+  - **Measured** on an M-series Mac with 64 GB, through reltab-duckdb as Tad opens files, using a 10-column table:
+
+    | File | Opening | Count, first rows, sort, pivot, stats | Memory |
+    |---|---|---|---|
+    | CSV, 10M rows (1.2 GB) | 0.7 s | under 0.1 s each | 2.2 GB |
+    | Parquet, 10M rows (0.45 GB) | instant (a view) | under 0.1 s each | 1.9 GB |
+    | CSV, 50M rows (5.9 GB) | 2.8 s | under 0.3 s each | 7.7 GB |
+    | Parquet, 50M rows (2.2 GB) | instant | under 0.4 s each | 3–4 GB |
+
+  - **With a 2 GB memory limit**, the 5.9 GB CSV opens in 3.5 s, spilling to disk. Without a usable temp folder, it failed.
+- #221: timestamps keep their micro- and nanoseconds (2024-05-01T12:00:00.123456Z). Values without them are unchanged.
+- #286: a single file is read with `hive_partitioning=false`, so a folder named `date=2024-01-01` above it doesn't retype its `date` column. Folders and globs still get the partition columns.
 - #9: the record count column, Rec, is hidden when a table opens. It's still in the column list, where it can be shown, and the pivot column's counts come from it. A table with its own column named Rec gets no record count column, so the two don't clash.
 
 **Decided:**
