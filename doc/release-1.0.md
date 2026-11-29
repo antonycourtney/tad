@@ -191,7 +191,16 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
   - Contact points to Help › Report a Problem and GitHub issues, as the app does, in place of the feedback email.
   - Small fixes: a meta description; the title "Tad: a free CSV and Parquet viewer with a pivot table"; an https `og:image`; zooming allowed on phones; the IE 8 shims removed; "DuckDB" spelled so throughout.
   - Checked in Chrome at 1280 and 390 pixels wide: no errors and no sideways scrolling. On a Mac, the button reads "Download for Mac (Apple silicon)".
-- **At the release,** on that branch: the version in the note, the links' `v0.14.0` and file names (`tadviewer_1.0.0_amd64.deb`), a link to the portable Windows build, and 1.0's entry in the Release Notes from `doc/release-notes-1.0.md`. Then merge and push, which publishes it.
-- **Not done (ask first):** the look (restyling), the 10–15 second video, "What's new in 1.0" pictures, a page of its own for the release notes, the footer, and moving the mailing list up.
+- **The redesign (approved, done on `website-1.0`, for review):**
+  - The look is the app's: Inter (in `doc/site/fonts`, with its licence), the app's colours, light and dark. Bootstrap, jQuery, the glyph font and the old icons are gone.
+  - A 17-second video of a pivot being built on 2,000,000 rows, light or dark with the system. It plays muted, without controls, and has a pause button. It doesn't play by itself when motion is reduced. `e2e/site-media.e2e.ts` records the frames and takes the pictures, only with `SITE_MEDIA=1`. `tools/encodeSiteVideo.js` encodes the frames as an H.264 MP4 (2 MB) with Chrome's WebCodecs.
+  - "What's new in 1.0", with four pictures: a column pivot with colours, the filter bar and its histogram, the formula bar, and dark mode with a column's menu.
+  - The trust line (MIT, since 2017, over 260,000 downloads) and the measured speed, with the machine named.
+  - The downloads already have 1.0's links and file names, so they 404 until the release. The portable Windows build and the .rpm are included.
+  - The release notes are on their own page, `release-notes.html`: 1.0 from `doc/release-notes-1.0.md`, with links for its issue numbers, then every earlier version.
+  - The mailing list and "Found a problem?" come before a footer that names who makes Tad.
+  - Checked in Chrome, light and dark, at 1280 and 390 pixels wide: no errors and no sideways scrolling. Each mode loads only its own video.
+- **At the release,** on that branch: the date in the release notes, then merge and push, which publishes it.
+- **Not done:** the Quick Start keeps its own look, without the site's header. The copy tool (`tools/copyQuickStart.js`) is where a header would go, so this waits until other work on that file is merged.
 - **For you:** the analytics tag (Universal Analytics, which records nothing since 2023: remove it, or replace it with a counter that doesn't track people). Netlify's settings, if master shouldn't publish the site straight away until 1.0 (Netlify's "Stop auto publishing" holds the live version). The GitHub Pages setting, which could be turned off.
 
