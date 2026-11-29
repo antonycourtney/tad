@@ -161,7 +161,8 @@ function estimateColWidth(
   extraTitle?: string,
   /** For the pivot column: its labels' "by" tags, and whether its title opens the Row labels popover (a chevron). */
   labelTags: string[] = [],
-  labelMenu = false
+  labelMenu = false,
+  pivotText: PivotText = rawPivotText
 ): WidthEstimate {
   let width = 0;
   let hasValues = false;
@@ -173,7 +174,7 @@ function estimateColWidth(
       continue;
     }
     if (meta.kind === "pivot") {
-      const text = item._tad_depth === 0 ? "Total" : item._tad_pivot == null ? "" : String(item._tad_pivot);
+      const text = pivotText(item);
       const count = countColumn && !item._tad_isLeaf ? formatCount(item[countColumn]) : null;
       const w =
         (item._tad_depth ?? 0) * INDENT_PER_LEVEL +
@@ -282,11 +283,16 @@ const TypeIcon = ({ kind }: { kind: string }) => {
   }
 };
 
+/** A pivot row's label: its key, in its column's format when there's `pivotLabel` (#268). */
+type PivotText = (item: DataRow) => string;
+const rawPivotText: PivotText = (item) =>
+  item._tad_depth === 0 ? "Total" : item._tad_pivot == null ? "" : String(item._tad_pivot);
+
 /** A pivot row's count of rows, as the mock-up shows it (with 1,000s separators). */
 const formatCount = (v: unknown): string | null =>
   typeof v === "number" || typeof v === "bigint" ? v.toLocaleString("en-US") : null;
 
-const PivotCellContent = ({ item, countColumn }: { item: DataRow; countColumn?: string }) => {
+const PivotCellContent = ({ item, countColumn, text }: { item: DataRow; countColumn?: string; text: string }) => {
   const count = countColumn && !item._tad_isLeaf ? formatCount(item[countColumn]) : null;
   return (
     <>
@@ -297,9 +303,7 @@ const PivotCellContent = ({ item, countColumn }: { item: DataRow; countColumn?: 
       <span className="tad-grid-toggle">
         {item._tad_isLeaf || item._tad_depth === 0 ? null : item._tad_isOpen ? <ChevronDownGlyph /> : <ChevronRightGlyph />}
       </span>
-      <span className="tad-grid-pivot-text">
-        {item._tad_depth === 0 ? "Total" : item._tad_pivot == null ? "" : String(item._tad_pivot)}
-      </span>
+      <span className="tad-grid-pivot-text">{text}</span>
       {count !== null ? (
         <span className="tad-grid-pivot-count" title={`${count} rows`}>
           {count}
@@ -349,6 +353,8 @@ interface GridRowProps {
   countColumn?: string;
   /** How the pivot column's labels are coloured, at a depth (see DataGridProps). */
   labelColoring?: (depth: number, isLeaf: boolean) => ColumnColoring | null;
+  /** A pivot row's label. */
+  pivotText: PivotText;
   /** range of selected columns in this row, or -1 */
   selFrom: number;
   selTo: number;
@@ -366,6 +372,7 @@ const GridRow = React.memo(function GridRow({
   isPivoted,
   countColumn,
   labelColoring,
+  pivotText,
   selFrom,
   selTo,
   focusCol,
@@ -405,7 +412,7 @@ const GridRow = React.memo(function GridRow({
       const lc = labelColoring && depth > 0 ? labelColoring(depth, !!item._tad_isLeaf) : null;
       const lv = lc ? (lc.source != null ? item[lc.source] : item._tad_pivot) : null;
       const lcolor = lc ? lc.cell(lv, depth) : null;
-      const text = item._tad_pivot == null ? "" : String(item._tad_pivot);
+      const text = pivotText(item);
       return (
         <div
           key={ci.index}
@@ -416,7 +423,7 @@ const GridRow = React.memo(function GridRow({
           style={lcolor ? { ...style, background: lcolor.bg, color: textOn(lcolor) } : style}
           title={lcolor && lc!.by !== null ? `${text} · ${lc!.by}: ${lc!.sourceText(lv)}` : undefined}
         >
-          <PivotCellContent item={item} countColumn={countColumn} />
+          <PivotCellContent item={item} countColumn={countColumn} text={text} />
         </div>
       );
     }
@@ -514,6 +521,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     onSelectColumn,
     columnColoring,
     labelColoring,
+    pivotLabel,
     labelHeader,
     renderRowLabelOptions,
     previewColumn,
@@ -527,6 +535,15 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
 
   const schema = dataView?.schema;
   const rowCount = dataView ? dataView.getLength() : 0;
+
+  const pivotText: PivotText = React.useMemo(
+    () =>
+      pivotLabel
+        ? (item: DataRow) =>
+            item._tad_depth === 0 ? "Total" : pivotLabel(item._tad_depth ?? 1, !!item._tad_isLeaf, item._tad_pivot)
+        : rawPivotText,
+    [pivotLabel]
+  );
 
   // ---------------------------------------------------------------- columns
 
@@ -636,7 +653,8 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
             pivotCountColumn,
             stacked ? colPivotTitle : undefined,
             labelHeader?.tags.map((t) => t.by),
-            !!renderRowLabelOptions
+            !!renderRowLabelOptions,
+            pivotText
           )
         : estimateColWidth(meta, dataView!, fonts);
       if (cached != null && !isPivot) {
@@ -646,7 +664,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
       estWidths.current[meta.cid] = est;
       return est.width;
     });
-  }, [columns, userWidths, dataView, fonts, pivotCountColumn, stacked, colPivotTitle, labelHeader, renderRowLabelOptions]);
+  }, [columns, userWidths, dataView, fonts, pivotCountColumn, stacked, colPivotTitle, labelHeader, renderRowLabelOptions, pivotText]);
 
   const colStarts: number[] = React.useMemo(() => {
     const starts: number[] = [];
@@ -1974,6 +1992,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
         isPivoted={!!isPivoted}
         countColumn={pivotCountColumn}
         labelColoring={labelColoring}
+        pivotText={pivotText}
         selFrom={inSel ? selRange!.c0 : -1}
         selTo={inSel ? selRange!.c1 : -1}
         focusCol={selection && selection.focus.row === r ? selection.focus.col : -1}

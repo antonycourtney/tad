@@ -80,6 +80,11 @@ export interface DataGridProps {
    * label column's), or null.
    */
   labelColoring?: (depth: number, isLeaf: boolean) => ColumnColoring | null;
+  /**
+   * A pivot row's label, from its key (text), at a depth: in the pivoted
+   * column's format (#268). Without it, the key as it is.
+   */
+  pivotLabel?: (depth: number, isLeaf: boolean, key: unknown) => string;
   /** What the pivot column's header says of its labels' colours: a "by" tag for each source, and a legend. */
   labelHeader?: { tags: { by: string; title: string }[]; gradient: string; legendTitle: string };
   /** The pivot column's Row labels popover (with row pivots), from its header's name. */

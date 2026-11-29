@@ -439,6 +439,48 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     return { column, label };
   }, [viewParams, baseSchema, levelStats, stacked, spread, displayColumns]);
 
+  // A pivot row's label in its column's format (#268): the keys come as
+  // text. A real number's key is formatted (its text can be
+  // 0.30000000000000004); an integer's only when the column has a format of
+  // its own (a year stays 2024, not 2,024); a date's as the column shows
+  // dates. Other keys stay as they are.
+  const pivotLabel = React.useMemo(() => {
+    const formatters = new Map<string, (key: string) => string>();
+    const formatterFor = (cid: string): ((key: string) => string) => {
+      let f = formatters.get(cid);
+      if (f === undefined) {
+        const kind = baseSchema.columnType(cid).kind;
+        const own = viewParams.columnFormats.has(cid);
+        const fmt = viewParams.getColumnFormatter(baseSchema, cid, baseSchema);
+        const isNumber = (key: string) => /^-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(key);
+        f = (key: string) => {
+          let v: unknown;
+          if (kind === "real" || (kind === "integer" && own)) {
+            if (!isNumber(key) || (kind === "integer" && key.replace("-", "").length > 15)) {
+              return key;
+            }
+            v = Number(key);
+          } else if (kind === "date") {
+            v = key;
+          } else {
+            return key;
+          }
+          const out = fmt(v);
+          return out == null || out === "" ? key : String(out);
+        };
+        formatters.set(cid, f);
+      }
+      return f;
+    };
+    return (depth: number, isLeaf: boolean, key: unknown): string => {
+      if (key == null) {
+        return "";
+      }
+      const cid = isLeaf ? viewParams.pivotLeafColumn : viewParams.vpivots[depth - 1];
+      return cid != null && baseSchema.columnIndex(cid) != null ? formatterFor(cid)(String(key)) : String(key);
+    };
+  }, [viewParams, baseSchema]);
+
   const dataGridProps: DataGridProps = {
     dataView,
     showColumnHistograms,
@@ -462,6 +504,7 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     onSelectColumn,
     columnColoring: colorings?.column,
     labelColoring: colorings?.label,
+    pivotLabel,
     labelHeader,
     renderRowLabelOptions,
     previewColumn,
