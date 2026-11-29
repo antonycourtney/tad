@@ -74,6 +74,16 @@ h1.ornament{
 .download {
 	text-align: center;
 }
+/* Under the header's download button: */
+header .download-note{
+	margin-top: 12px;
+}
+header .download-note a, header .download-note code{
+	color: #FFF;
+}
+header .download-note code{
+	background: rgba(255, 255, 255, 0.15);
+}
 footer{
 	text-align: center;
 }
