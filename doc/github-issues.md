@@ -304,6 +304,7 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
 - #297: Median, P75, P95 and P99 aggregations, for number columns. DuckDB uses `quantile_cont`; the other dialects use their own percentile functions.
 - #232: Edit › Copy with Headers (⇧⌘C / Shift+Ctrl+C) copies the grid's selection with its columns' titles as the first line.
 - #92: a cell whose text is cut off shows all of it in a tooltip when the pointer is over it. ⌘C copies a cell's whole value, as before.
+- #300: the selection's rows are tinted across the grid, so a row can be followed while scrolling sideways. Clicking a cell and Shift-clicking selects several rows.
 - #9: the record count column, Rec, is hidden when a table opens. It's still in the column list, where it can be shown, and the pivot column's counts come from it. A table with its own column named Rec gets no record count column, so the two don't clash.
 
 **Decided:**
@@ -314,6 +315,7 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
 - **#268:** an integer key is formatted only when its column has a format of its own, so a `year` pivot stays 2024, not 2,024. Two real keys that format alike (0.3 and 0.30000001) show the same label in separate rows, as in a spreadsheet's pivot table.
 - **#297:** the percentiles are the issue's (P50 as Median, P75, P95, P99), interpolated. As with averages, an integer column's show as whole numbers under Automatic. They go after Avg in the menus: Sum, Avg, Median, Min, Max, P75, P95, P99, Count… The header menu wraps them onto three rows. The "By rank" colour scale doesn't use them yet.
 - **#92:** a native tooltip rather than a popover on double-click. It needs no new control, and copying covers taking the text elsewhere. A popover with wrapping and a Copy button could come later if the tooltip isn't enough for very long text.
+- **#300:** the tint follows the cell selection rather than adding a separate row selection. NULL and coloured cells keep their own backgrounds.
 - **#292:** aggtree's names changed, so code outside Tad that read `_depth` or `_pivot` from aggtree's rows needs `_tad_depth` and `_tad_pivot`. `aggtree.isInternalColumn` tells the two kinds apart.
 
 **Not verified:**

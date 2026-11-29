@@ -64,6 +64,7 @@
   --tad-grid-header-line: rgba(0, 0, 0, 0.15);
   --tad-grid-hover-bg: #fafaf9;
   --tad-grid-selection-bg: #e3f2ff;
+  --tad-grid-selected-row-bg: #f3f9ff;
   --tad-grid-selection-ring: #2ba5ff;
   --tad-grid-null-text: #67625d;
   --tad-grid-null-bg: #f9f9f7;
@@ -116,6 +117,7 @@
   --tad-grid-header-line: rgba(243, 238, 233, 0.12);
   --tad-grid-hover-bg: #282523;
   --tad-grid-selection-bg: #274c6c;
+  --tad-grid-selected-row-bg: #21303d;
   --tad-grid-null-text: #bdb2a6;
   --tad-grid-null-bg: #191817;
   --tad-grid-true-text: #cfc5bc;
@@ -357,6 +359,11 @@
 
 .tad-grid-row:hover .tad-grid-cell {
   background: var(--tad-grid-hover-bg);
+}
+
+/* The selection's rows, across the grid (#300): */
+.tad-grid .tad-grid-row-insel .tad-grid-cell {
+  background: var(--tad-grid-selected-row-bg);
 }
 
 .tad-grid .tad-grid-cell.data-cell-numeric {

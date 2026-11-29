@@ -1,9 +1,11 @@
 /*
  * Features from the GitHub issues: pivot labels in their column's format
- * (#268), median and percentiles (#297), long text (#92).
+ * (#268), median and percentiles (#297), long text (#92), the selection's
+ * rows (#300).
  */
 import * as fs from "fs";
 import * as path from "path";
+import { PARQUET_FILE, testFile } from "./test-data";
 import { DomGrid } from "./dom-grid";
 import { expect, test } from "./fixtures";
 
@@ -50,4 +52,16 @@ test("a cut-off cell shows all its text in a tooltip (#92)", async ({ openInTad 
   // A cell that fits has none:
   await dom.cell(answer, 1).hover();
   await expect(dom.cell(answer, 1)).not.toHaveAttribute("title");
+});
+
+test("the selection's rows are tinted across the grid (#300)", async ({ openInTad }) => {
+  const { grid, page } = await openInTad(testFile(PARQUET_FILE));
+  const dom = grid as DomGrid;
+  await dom.clickCell(0, 2);
+  await page.keyboard.press("Shift+ArrowDown");
+  const rowOf = (r: number) => page.locator(`.tad-grid-row[data-row="${r}"]`);
+  await expect(rowOf(2)).toHaveClass(/tad-grid-row-insel/);
+  await expect(rowOf(3)).toHaveClass(/tad-grid-row-insel/);
+  await expect(rowOf(1)).not.toHaveClass(/tad-grid-row-insel/);
+  await expect(rowOf(4)).not.toHaveClass(/tad-grid-row-insel/);
 });

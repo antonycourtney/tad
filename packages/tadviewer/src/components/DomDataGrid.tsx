@@ -500,7 +500,9 @@ const GridRow = React.memo(function GridRow({
         "tad-grid-row" +
         (isAggregate ? " grid-aggregate-row" : "") +
         (item != null && item._tad_depth === 0 ? " tad-grid-total-row" : "") +
-        (item == null ? " tad-grid-loading-row" : "")
+        (item == null ? " tad-grid-loading-row" : "") +
+        // A row in the selection is tinted across the grid, to follow it (#300):
+        (selFrom >= 0 ? " tad-grid-row-insel" : "")
       }
       style={{ width: totalWidth }}
     >
