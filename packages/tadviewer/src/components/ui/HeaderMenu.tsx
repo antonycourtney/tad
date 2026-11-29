@@ -161,13 +161,18 @@ const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) 
 
   // Sorting by a column the view already sorts by changes its direction;
   // otherwise it replaces the sort (as clicking the header does).
-  const sortBy = (asc: boolean) =>
+  const sortBy = (asc: boolean, by: string = column) =>
     actions.setSortKey(
-      sortIdx >= 0
-        ? sortKey.map(([c, a]) => [c, c === column ? asc : a] as [string, boolean])
-        : [[column, asc]],
+      sortKey.some(([c]) => c === by)
+        ? sortKey.map(([c, a]) => [c, c === by ? asc : a] as [string, boolean])
+        : [[by, asc]],
       stateRef
     );
+  // Coloured by another column: sorting by the colours sorts by that column,
+  // aggregated as the colours are (phase 6, proposal 2).
+  const colorBy = colors?.by ?? null;
+  const colorByAsc = colorBy === null ? null : sortKey.find(([c]) => c === colorBy)?.[1] ?? null;
+  const colorByName = colorBy === null ? "" : schema.displayName(colorBy);
 
   return (
     <DropdownMenu.Portal>
@@ -192,11 +197,21 @@ const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) 
         <Item icon={<SortDownGlyph />} checked={sortAsc === false} onSelect={() => sortBy(false)}>
           Sort descending
         </Item>
-        {sortIdx >= 0 ? (
+        {colorBy !== null ? (
+          <>
+            <Item icon={<SortDownGlyph />} checked={colorByAsc === false} onSelect={() => sortBy(false, colorBy)}>
+              Sort by {colorByName} (the colors), high to low
+            </Item>
+            <Item icon={<SortUpGlyph />} checked={colorByAsc === true} onSelect={() => sortBy(true, colorBy)}>
+              Sort by {colorByName} (the colors), low to high
+            </Item>
+          </>
+        ) : null}
+        {sortIdx >= 0 || colorByAsc !== null ? (
           <Item
             onSelect={() =>
               actions.setSortKey(
-                sortKey.filter(([c]) => c !== column),
+                sortKey.filter(([c]) => c !== column && c !== colorBy),
                 stateRef
               )
             }

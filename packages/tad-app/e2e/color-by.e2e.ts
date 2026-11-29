@@ -208,3 +208,66 @@ test("any column: a text column, and the pivot column's labels, coloured by a nu
   await pop.getByRole("group", { name: "Colors for the Region labels" }).getByRole("button", { name: /^Blues/ }).click();
   await expect(pivotHead.locator(".tad-grid-bytag")).toHaveText("by Profit");
 });
+
+test("sorting by a column's colors sorts by the column that sets them (phase 6)", async ({ openInTad }) => {
+  // Two rows a region: by Sales, Central, East, West; by Profit, East, West, Central.
+  const rows: [string, number, number][] = [
+    ["Central", 150, -10],
+    ["East", 100, 25],
+    ["West", 50, 5],
+  ];
+  const file = test.info().outputPath("store-sortcolors.csv");
+  fs.writeFileSync(file, ["Region,Sales,Profit", ...rows.flatMap((r) => [r.join(","), r.join(",")])].join("\n") + "\n");
+  // Regions down the side, Sales coloured by the hidden Profit:
+  const json = JSON.parse(
+    tadFile(file, {
+      displayColumns: ["Sales"],
+      vpivots: ["Region"],
+      pivotHidden: ["Region"],
+      columnColors: { Sales: { on: true, palette: "rdbu", by: "Profit" } },
+    })
+  );
+  json.tadFileFormatVersion = 5;
+  const fileTad = test.info().outputPath("store-sortcolors.tad");
+  fs.writeFileSync(fileTad, JSON.stringify(json, null, 2));
+  const { page, grid, controls } = await openInTad(fileTad);
+  await expect(page.locator(`.tad-grid-header-cell[data-col-id="Sales"] .tad-grid-bytag`)).toHaveText("by Profit");
+
+  const regions = async () => {
+    const out: string[] = [];
+    for (let i = 0; i < rows.length; i++) {
+      out.push((await grid.cellText(0, i)) ?? "");
+    }
+    return out;
+  };
+  const byProfit = (dir: 1 | -1) => (dir < 0 ? ["East", "West", "Central"] : ["Central", "West", "East"]);
+  const bySales = ["Central", "East", "West"];
+
+  const menu = page.getByRole("menu", { name: "Sales column" });
+  const openMenu = async () => {
+    await page.locator(`.tad-grid-header-cell[data-col-id="Sales"]`).click({ button: "right" });
+    await expect(menu).toBeVisible();
+  };
+  await openMenu();
+  await menu.getByRole("menuitem", { name: "Sort by Profit (the colors), high to low" }).click();
+  await expect.poll(regions).toEqual(byProfit(-1));
+  await (controls as NewUIControls).openViewSettings();
+  await expect.poll(() => (controls as NewUIControls).shelfOrder("Sort")).toEqual(["Profit"]);
+
+  await openMenu();
+  await expect(menu.getByRole("menuitem", { name: /high to low/ }).locator(".tui-mi-check")).toHaveCount(1);
+  await menu.getByRole("menuitem", { name: "Sort by Profit (the colors), low to high" }).click();
+  await expect.poll(regions).toEqual(byProfit(1));
+
+  // Sorting by Sales itself replaces it:
+  await openMenu();
+  await menu.getByRole("menuitem", { name: "Sort descending" }).click();
+  await expect.poll(regions).toEqual(bySales);
+
+  // A column coloured by its own values has no such items:
+  await page.locator(`.tad-grid-header-cell[data-col-id="Sales"]`).click({ button: "right" });
+  await menu.getByRole("combobox", { name: "Color by" }).selectOption("");
+  await page.keyboard.press("Escape");
+  await openMenu();
+  await expect(menu.getByRole("menuitem", { name: /the colors/ })).toHaveCount(0);
+});

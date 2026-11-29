@@ -721,3 +721,9 @@ In the journeys, the operations in the table above are the only ones this change
 - **Decided:** the global rules the new UI still relied on are kept in `components/ui/base.css`, so nothing changes visually. Its rules can be folded into `ui.css` over time.
 - **Decided:** the grid's loading indicator is the new UI's (`LoadingOverlay`), as the app pane's already was.
 - CI runs the UI tests once per platform now, without the old UI's second run on Linux.
+
+### Phase 6, proposal 2: sorting by a column's colours: done (2026-11-29)
+
+- A column coloured by another has two more sort items in its header menu: "Sort by Profit (the colors), high to low" and "low to high". They put the source on the Sort shelf, so pivot rows sort by the source aggregated as the colours are. Clear sort removes either.
+- e2e: `color-by.e2e.ts`, regions sorted by a hidden Profit.
+- **Decided:** high to low comes first: sorting by colours is usually to bring the strongest to the top. The items use the source's sort, so the Sort shelf shows Profit rather than a new kind of key.
