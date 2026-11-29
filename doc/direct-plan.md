@@ -770,3 +770,10 @@ In the journeys, the operations in the table above are the only ones this change
 - Changes are plain arithmetic, so they skip the DuckDB-only safety check (`isPlainArithmetic`) and work on every data source.
 - It's stored per value in the column pivot options (`showAs`).
 - Tests: aggtree's `formulas.test.ts` (change, % change, with the newest first, of a formula, and the leaf rows), and the e2e test above, which checks East's % changes, the total, the margins under each year and a sort by 2023's % change.
+
+### Phase 6, proposal 5: an order of your own for a text pivot: not built (2026-11-29)
+
+- Left for your decision. The proposal had no recommendation ("needed less than 1–4"), and each design adds UI the mock-up doesn't have:
+  - an order editor in the pivot's chip (drag the values; what happens to values added later; a cap for long lists);
+  - or a "Sort keys by" column for a column pivot.
+- **What works now, for row pivots:** a calculated column such as `CASE priority WHEN 'Low' THEN 1 WHEN 'Medium' THEN 2 ELSE 3 END`, aggregated by Min, and the pivot sorted by it. Column pivots' keys are always in value order (A–Z, or newest first).
