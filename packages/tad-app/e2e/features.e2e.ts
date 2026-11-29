@@ -1,9 +1,10 @@
 /*
  * Features from the GitHub issues: pivot labels in their column's format
- * (#268), median and percentiles (#297).
+ * (#268), median and percentiles (#297), long text (#92).
  */
 import * as fs from "fs";
 import * as path from "path";
+import { DomGrid } from "./dom-grid";
 import { expect, test } from "./fixtures";
 
 test("pivot labels use the column's format (#268)", async ({ openInTad }, testInfo) => {
@@ -34,4 +35,19 @@ test("median and percentiles in pivot rows (#297)", async ({ openInTad }, testIn
   await expect.poll(value).toBeCloseTo(3.25, 2);
   await controls.setAggregation("v", "p75");
   await expect.poll(value).toBeCloseTo(5.625, 1);
+});
+
+test("a cut-off cell shows all its text in a tooltip (#92)", async ({ openInTad }, testInfo) => {
+  const file = testInfo.outputPath("survey.csv");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const long = "I liked it, mostly. " + "The longer answer goes on and on. ".repeat(20);
+  fs.writeFileSync(file, `id,answer\n1,"${long}"\n2,short\n`);
+  const { grid } = await openInTad(file);
+  const dom = grid as DomGrid;
+  const answer = await grid.columnIndex("answer");
+  await dom.cell(answer, 0).hover();
+  await expect(dom.cell(answer, 0)).toHaveAttribute("title", long);
+  // A cell that fits has none:
+  await dom.cell(answer, 1).hover();
+  await expect(dom.cell(answer, 1)).not.toHaveAttribute("title");
 });

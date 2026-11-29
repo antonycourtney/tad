@@ -283,6 +283,29 @@ const TypeIcon = ({ kind }: { kind: string }) => {
   }
 };
 
+/**
+ * A cell whose text is cut off shows all of it in a tooltip (#92), as the
+ * pointer comes over it. (Only then is it measured; a cell with a tooltip
+ * of its own, such as a coloured one's, keeps it.)
+ */
+const showCutOffText = (e: React.MouseEvent) => {
+  const cell = (e.target as HTMLElement).closest?.('[role="gridcell"]') as HTMLElement | null;
+  if (cell === null) {
+    return;
+  }
+  if (cell.scrollWidth > cell.clientWidth + 1) {
+    // (Set again each time: React reuses the cell for other rows' values.)
+    if (!cell.title || cell.dataset.cutOff) {
+      cell.title = cell.textContent ?? "";
+      cell.dataset.cutOff = "1";
+    }
+  } else if (cell.dataset.cutOff) {
+    // (A cell reused for another value, or a wider column.)
+    cell.removeAttribute("title");
+    delete cell.dataset.cutOff;
+  }
+};
+
 /** The window event that copies the grid's selection with its columns' titles (#232). */
 export const COPY_WITH_HEADERS = "tad-copy-with-headers";
 
@@ -2057,6 +2080,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
               ref={scrollerRef}
               className="tad-grid-scroller"
               onScroll={handleScroll}
+              onMouseOver={showCutOffText}
             >
               <div
                 className="tad-grid-sizer"
