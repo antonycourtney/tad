@@ -52,6 +52,7 @@ import {
   SortUpGlyph,
 } from "./ui/glyphs";
 import * as ss from "./scaledScroll";
+import { getNumberLocale } from "../numberLocale";
 
 const ROW_HEIGHT = 28; // 27px of content plus a 1px grid line
 const HEADER_HEIGHT = 28;
@@ -316,7 +317,7 @@ const rawPivotText: PivotText = (item) =>
 
 /** A pivot row's count of rows, as the mock-up shows it (with 1,000s separators). */
 const formatCount = (v: unknown): string | null =>
-  typeof v === "number" || typeof v === "bigint" ? v.toLocaleString("en-US") : null;
+  typeof v === "number" || typeof v === "bigint" ? v.toLocaleString(getNumberLocale()) : null;
 
 const PivotCellContent = ({ item, countColumn, text }: { item: DataRow; countColumn?: string; text: string }) => {
   const count = countColumn && !item._tad_isLeaf ? formatCount(item[countColumn]) : null;

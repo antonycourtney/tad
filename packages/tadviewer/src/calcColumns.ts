@@ -16,6 +16,7 @@ import * as reltab from "reltab";
 import { DateGrain, formatDateAs, GRAIN_FORMATS } from "./DateFormatOptions";
 import { col, constVal, DataSourceConnection, QueryExp, Schema, sqlExp } from "reltab";
 import type { CalcColumn } from "./ViewParams";
+import { getNumberLocale } from "./numberLocale";
 
 /** The id of the formula bar's new column, while it's a preview. */
 export const FX_ID = "__fx";
@@ -421,7 +422,7 @@ export const templatesFor = (
     if (stats !== null) {
       const step = niceStep((stats.hi - stats.lo) / 8);
       const cut = Math.max(step, Math.round(stats.mid / step) * step);
-      const n = (x: number) => x.toLocaleString("en-US");
+      const n = (x: number) => x.toLocaleString(getNumberLocale());
       add(`Ranges of ${n(step)}`, "range", `floor(${q} / ${step}) * ${step}`, { format: { rangeStep: step } });
       add("High or low", "level", `CASE WHEN ${q} >= ${cut} THEN 'High' ELSE 'Low' END`, { example: `over ${n(cut)}` });
     }
@@ -584,7 +585,7 @@ export const partName = (part: DatePart | undefined, v: number): string | null =
 /** Whether a part's numbers have names (month, weekday, quarter). */
 export const hasPartNames = (part: DatePart | undefined) => part === "month" || part === "isodow" || part === "quarter";
 
-const RANGE_NUM = (x: number) => x.toLocaleString("en-US", { maximumFractionDigits: 6 });
+const RANGE_NUM = (x: number) => x.toLocaleString(getNumberLocale(), { maximumFractionDigits: 6 });
 
 /** A range's start shown as the range: 500–1,000 (or 5–9 for whole numbers). */
 export const rangeLabel = (v: number, step: number, whole: boolean): string =>

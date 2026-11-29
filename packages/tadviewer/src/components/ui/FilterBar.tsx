@@ -28,6 +28,7 @@ import {
 import { onColumnFilterRequest } from "../../uiEvents";
 import { ChipEditor, ChipEditorContext } from "./ChipEditor";
 import "./ui.css";
+import { getNumberLocale } from "../../numberLocale";
 
 /** How long to wait after a change before filtering (ms). */
 const APPLY_DELAY_MS = 300;
@@ -60,7 +61,7 @@ const load = (fe: FilterExp, schema: Schema): BarState => {
   return { match, chips: withIds(chips) };
 };
 
-const fmtCount = (n: number) => n.toLocaleString(undefined, { useGrouping: true });
+const fmtCount = (n: number) => n.toLocaleString(getNumberLocale(), { useGrouping: true });
 
 export const FilterBar: React.FC<FilterBarProps> = ({
   appState,

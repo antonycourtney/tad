@@ -52,6 +52,7 @@ import { ColumnSelect } from "./ColumnSelect";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ColPivotGlyph, PivotGlyph, SortRowsGlyph, TickGlyph, ValuesGlyph } from "./glyphs";
 import { ArrowDown, ArrowUp, ChevronDown, X } from "./icons";
+import { getNumberLocale } from "../../numberLocale";
 
 /** Sensors for dragging by mouse (after a few pixels, so clicks work) or keyboard. */
 export const useDragSensors = () =>
@@ -343,7 +344,7 @@ const CapNote: React.FC<{
   const fixes: { label: string; pick: () => void }[] = [];
   if (total <= CP_MAX && !viewParams.colPivotOptions.allKeys) {
     fixes.push({
-      label: `Show all ${total.toLocaleString("en-US")}`,
+      label: `Show all ${total.toLocaleString(getNumberLocale())}`,
       pick: () => columnActions.setColPivotOptions({ allKeys: true }, stateRef),
     });
   }
@@ -363,7 +364,7 @@ const CapNote: React.FC<{
   return (
     <div className="tui-cpnote" role="status">
       <span>
-        {names} has {total.toLocaleString("en-US")} values, so only the first {keys.length} get columns.
+        {names} has {total.toLocaleString(getNumberLocale())} values, so only the first {keys.length} get columns.
       </span>
       {fixes.map((x) => (
         <button key={x.label} type="button" className="tui-link" onClick={x.pick}>

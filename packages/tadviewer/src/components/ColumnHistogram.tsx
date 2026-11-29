@@ -11,6 +11,7 @@ import {
   VictoryBrushContainer,
   VictoryChart,
 } from "victory";
+import { getNumberLocale } from "../numberLocale";
 
 export interface NumericColumnHistogramProps {
   histData: NumericColumnHistogramData;
@@ -91,7 +92,7 @@ export const NumericColumnHistogram = React.memo(function NumericColumnHistogram
     const domainMax = niceMinVal + binData.length * binWidth;
     const plotWidth = Math.max(1, width - padding.left - padding.right);
     const barWidth = Math.max(1, plotWidth / binData.length - 1);
-    const label = (tick: number) => tick.toLocaleString(undefined, fmtOpts);
+    const label = (tick: number) => tick.toLocaleString(getNumberLocale(), fmtOpts);
     // Only draw the brush when it selects part of the range:
     const brushed = brushMinVal > niceMinVal || brushMaxVal < niceMaxVal;
     return (
@@ -169,7 +170,7 @@ export const NumericColumnHistogram = React.memo(function NumericColumnHistogram
     >
       <VictoryAxis
         tickValues={[niceMinVal, niceMaxVal]}
-        tickFormat={(tick: number) => tick.toLocaleString(undefined, fmtOpts)}
+        tickFormat={(tick: number) => tick.toLocaleString(getNumberLocale(), fmtOpts)}
         style={{
           axis: { stroke: "none" },
           tickLabels: { fontSize: 40 },

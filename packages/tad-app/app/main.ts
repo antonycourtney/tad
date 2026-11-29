@@ -137,6 +137,8 @@ const remotableNewWindowFromDSPath = (
 const appInit = (options: any) => {
   // log.log('appInit: ', options)
   ipcMain.handle("initMain", async (event) => initMainAsync(options));
+  // The region's locale, for numbers (#175); TAD_NUMBER_LOCALE overrides it (tests):
+  ipcMain.handle("numberLocale", () => process.env.TAD_NUMBER_LOCALE || app.getSystemLocale());
   ipcMain.handle("errorDialog", (event, title, msg, fatal) =>
     errorDialog(title, msg, fatal, BrowserWindow.fromWebContents(event.sender))
   );

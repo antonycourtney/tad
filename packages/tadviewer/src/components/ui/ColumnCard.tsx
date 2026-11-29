@@ -41,6 +41,7 @@ import { calcInfo, hasPartNames, partName, rangeLabel } from "../../calcColumns"
 import { DateFormatOptions, formatDateAs, GRAIN_FORMATS } from "../../DateFormatOptions";
 import { canCalc, NewColumnSub } from "./NewColumnMenu";
 import "./ui.css";
+import { getNumberLocale } from "../../numberLocale";
 
 /** A card's columns (`title`: its name, when it's the selection's own card, as "3 selected"), or a type default. */
 export type CardTarget = { columns: string[]; title?: string } | { kind: ColumnKind };
@@ -496,7 +497,7 @@ export const labelChoices = (viewState: ViewState, c: string, example?: any): La
       label: "Show as",
       options: [
         { text: rangeLabel(v, step, ct.kind === "integer"), patch: { rangeStep: step }, what: "Ranges" },
-        { text: v.toLocaleString("en-US"), patch: { rangeStep: null }, what: "Numbers" },
+        { text: v.toLocaleString(getNumberLocale()), patch: { rangeStep: null }, what: "Numbers" },
       ],
       on: num?.rangeStep ? 0 : 1,
     };

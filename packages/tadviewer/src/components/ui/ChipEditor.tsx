@@ -37,6 +37,7 @@ import {
   ValueCounts,
   VALUE_LIMIT,
 } from "../../filterQueries";
+import { getNumberLocale } from "../../numberLocale";
 
 export interface ChipEditorContext {
   dbc: DataSourceConnection;
@@ -75,7 +76,7 @@ function useQueryResult<T>(run: () => Promise<T>, deps: any[], delay = 0): T | n
   return data;
 }
 
-const fmtCount = (n: number) => n.toLocaleString();
+const fmtCount = (n: number) => n.toLocaleString(getNumberLocale());
 
 /** "N of M rows pass", for the popover's footer. */
 function usePassingSummary(chip: Chip, context: ChipEditorContext): string {

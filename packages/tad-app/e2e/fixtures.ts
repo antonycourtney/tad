@@ -33,6 +33,8 @@ export interface OpenOptions {
   waitForData?: boolean;
   /** Window size (CSS pixels), if not the default. */
   windowSize?: { width: number; height: number };
+  /** More environment variables for the app. */
+  env?: { [name: string]: string };
 }
 
 /**
@@ -74,6 +76,9 @@ export const test = base.extend<TadFixtures>({
           ...process.env,
           TAD_TEST_HOOKS: "1",
           TAD_USER_DATA_DIR: userDataDir,
+          // Numbers as the tests expect them, whatever this machine's region (#175):
+          TAD_NUMBER_LOCALE: "en-US",
+          ...options.env,
         },
       });
       const entry: (typeof launched)[number] = { app, userDataDir };

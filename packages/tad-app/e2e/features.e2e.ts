@@ -1,7 +1,7 @@
 /*
  * Features from the GitHub issues: pivot labels in their column's format
  * (#268), median and percentiles (#297), long text (#92), the selection's
- * rows (#300).
+ * rows (#300), numbers in the region's format (#175).
  */
 import * as fs from "fs";
 import * as path from "path";
@@ -64,4 +64,10 @@ test("the selection's rows are tinted across the grid (#300)", async ({ openInTa
   await expect(rowOf(3)).toHaveClass(/tad-grid-row-insel/);
   await expect(rowOf(1)).not.toHaveClass(/tad-grid-row-insel/);
   await expect(rowOf(4)).not.toHaveClass(/tad-grid-row-insel/);
+});
+
+test("numbers use the region's separators (#175)", async ({ openInTad }) => {
+  const { grid } = await openInTad(testFile(PARQUET_FILE), { env: { TAD_NUMBER_LOCALE: "pt-BR" } });
+  const revenue = await grid.columnIndex("revenue");
+  await grid.expectCellText(revenue, 1, "4.351,32"); // 4,351.32 in en-US
 });

@@ -14,7 +14,7 @@ import {
 import { PivotRequester } from "tadviewer";
 import { AppState } from "tadviewer";
 import { ViewParams, actions } from "tadviewer";
-import { COPY_WITH_HEADERS, initAppState, openErrorText, openTitle } from "tadviewer";
+import { COPY_WITH_HEADERS, initAppState, openErrorText, openTitle, setNumberLocale } from "tadviewer";
 import * as reltab from "reltab";
 import log from "loglevel";
 import { ElectronTransportClient } from "./electronClient";
@@ -143,6 +143,7 @@ const init = async () => {
 
   try {
     await initMainProcess();
+    setNumberLocale(await ipcRenderer.invoke("numberLocale"));
     const tconn = new ElectronTransportClient();
 
     const rtc = new RemoteReltabConnection(tconn);

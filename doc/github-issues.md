@@ -305,6 +305,7 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
 - #232: Edit › Copy with Headers (⇧⌘C / Shift+Ctrl+C) copies the grid's selection with its columns' titles as the first line.
 - #92: a cell whose text is cut off shows all of it in a tooltip when the pointer is over it. ⌘C copies a cell's whole value, as before.
 - #300: the selection's rows are tinted across the grid, so a row can be followed while scrolling sideways. Clicking a cell and Shift-clicking selects several rows.
+- #175: numbers use the system region's separators, such as 4.351,32 for pt-BR. The desktop app takes the region from `app.getSystemLocale()`, which follows the region's formats rather than the UI language. The web app uses the browser's locale.
 - #9: the record count column, Rec, is hidden when a table opens. It's still in the column list, where it can be shown, and the pivot column's counts come from it. A table with its own column named Rec gets no record count column, so the two don't clash.
 
 **Decided:**
@@ -316,7 +317,11 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
 - **#297:** the percentiles are the issue's (P50 as Median, P75, P95, P99), interpolated. As with averages, an integer column's show as whole numbers under Automatic. They go after Avg in the menus: Sum, Avg, Median, Min, Max, P75, P95, P99, Count… The header menu wraps them onto three rows. The "By rank" colour scale doesn't use them yet.
 - **#92:** a native tooltip rather than a popover on double-click. It needs no new control, and copying covers taking the text elsewhere. A popover with wrapping and a Copy button could come later if the tooltip isn't enough for very long text.
 - **#300:** the tint follows the cell selection rather than adding a separate row selection. NULL and coloured cells keep their own backgrounds.
+- **#175:** every number Tad formats follows the locale: cells, counts, the filter bar, histograms and the format editor. That includes counts the mock-up shows with US separators. The UI tests pin `TAD_NUMBER_LOCALE=en-US`.
 - **#292:** aggtree's names changed, so code outside Tad that read `_depth` or `_pivot` from aggtree's rows needs `_tad_depth` and `_tad_pivot`. `aggtree.isInternalColumn` tells the two kinds apart.
+
+**Deferred:**
+- #134, line numbers. DuckDB gives a table's rows a `rowid` but a CSV no line numbers, and a Parquet view has neither. A line number would be a column added at import, hidden like Rec, with the same name-clash question. It needs a small design decision; left for later.
 
 **Not verified:**
 - #212, Windows file locking. A CSV is copied into DuckDB when it opens, so Tad shouldn't hold it open. A Parquet file is a view that DuckDB opens for each query. Neither was checked on Windows. Reloading by itself when the file changes (the issue's second half) wasn't built.

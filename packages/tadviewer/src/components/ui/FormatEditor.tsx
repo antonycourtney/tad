@@ -16,6 +16,7 @@ import { ViewParams } from "../../ViewParams";
 import { ViewState } from "../../ViewState";
 import { X } from "./icons";
 import { typeIcon } from "./typeIcon";
+import { getNumberLocale } from "../../numberLocale";
 
 /** A column's own format, or the default for a kind of column. */
 export type FormatTarget = { column: string } | { kind: ColumnKind };
@@ -106,7 +107,7 @@ export function formatSummary(opts: NumFormatOptions | TextFormatOptions | DateF
     return "As names";
   }
   if (opts.rangeStep) {
-    return "Ranges of " + opts.rangeStep.toLocaleString("en-US");
+    return "Ranges of " + opts.rangeStep.toLocaleString(getNumberLocale());
   }
   if (opts.percent) {
     const dp = opts.decimalPlaces ?? 0;

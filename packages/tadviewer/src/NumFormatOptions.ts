@@ -1,5 +1,6 @@
 import * as Immutable from "immutable";
 import { CellFormatter, ClickHandler, FormatOptions } from "./FormatOptions";
+import { getNumberLocale } from "./numberLocale";
 
 /**
  * How numbers are formatted:
@@ -59,7 +60,7 @@ const roundWhole = (v: number): number => {
 const autoFormat = (val: any, useGrouping: boolean): string => {
   if (typeof val === "bigint") {
     // integer values are exact; don't round them
-    return val.toLocaleString(undefined, { useGrouping });
+    return val.toLocaleString(getNumberLocale(), { useGrouping });
   }
   if (typeof val !== "number") {
     return val.toString();
@@ -69,13 +70,13 @@ const autoFormat = (val: any, useGrouping: boolean): string => {
     abs !== 0 &&
     (abs < AUTO_EXPONENTIAL_MIN || abs >= AUTO_EXPONENTIAL_MAX)
   ) {
-    return val.toLocaleString(undefined, {
+    return val.toLocaleString(getNumberLocale(), {
       notation: "scientific",
       maximumSignificantDigits: AUTO_SIGNIFICANT_DIGITS,
     });
   }
   // Round to AUTO_SIGNIFICANT_DIGITS, but never within the integer part:
-  return val.toLocaleString(undefined, {
+  return val.toLocaleString(getNumberLocale(), {
     maximumSignificantDigits: AUTO_SIGNIFICANT_DIGITS,
     maximumFractionDigits: 0,
     roundingPriority: "morePrecision",
@@ -118,7 +119,7 @@ export class NumFormatOptions
 
       if (this.percent) {
         const n = typeof val === "bigint" ? Number(val) : val;
-        ret = typeof n === "number" ? (n * 100).toLocaleString(undefined, fmtOpts) + "%" : String(val);
+        ret = typeof n === "number" ? (n * 100).toLocaleString(getNumberLocale(), fmtOpts) + "%" : String(val);
       } else if (this.formatMethod === "auto") {
         ret = autoFormat(whole && typeof val === "number" ? roundWhole(val) : val, this.commas);
       } else if (this.formatMethod === "toString") {
@@ -132,9 +133,9 @@ export class NumFormatOptions
             expFmtOpts.minimumFractionDigits = this.decimalPlaces as any;
             expFmtOpts.maximumFractionDigits = this.decimalPlaces as any;
           }
-          ret = val.toLocaleString(undefined, expFmtOpts);
+          ret = val.toLocaleString(getNumberLocale(), expFmtOpts);
         } else {
-          ret = val.toLocaleString(undefined, fmtOpts);
+          ret = val.toLocaleString(getNumberLocale(), fmtOpts);
         }
       }
       return ret;

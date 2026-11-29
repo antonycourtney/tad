@@ -15,6 +15,7 @@ import {
 } from "../../AppState";
 import { FolderOpen, X } from "./icons";
 import "./ui.css";
+import { getNumberLocale } from "../../numberLocale";
 
 const TadDialog: React.FC<{
   open: boolean;
@@ -60,7 +61,7 @@ const TadDialog: React.FC<{
 /** The number of rows the view's filter keeps, as text. */
 const filteredRows = (appState: AppState): string => {
   const n = appState.viewState?.queryView?.filterRowCount;
-  return n == null ? "" : n.toLocaleString(undefined, { useGrouping: true });
+  return n == null ? "" : n.toLocaleString(getNumberLocale(), { useGrouping: true });
 };
 
 const FORMATS: [ExportFormat, string][] = [
