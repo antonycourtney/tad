@@ -171,3 +171,21 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
 - **Release notes:** `doc/release-notes-1.0.md`, for the GitHub release and the website's Release Notes once 1.0 has a date. What's new, "Before you upgrade" (each item in §4's list, plus Shift-click selecting columns), and what's fixed, with issue numbers. It takes in `doc/ui-todo.md`'s draft. #278 and #170 are left out until they're checked.
 - **README:** the formats Tad opens, the pivot table's features, its own grid in place of SlickGrid, the website's current screenshot in place of 2023's, the Quick Start, the Mac builds, and Homebrew and Scoop.
 - **Package managers, checked:** Homebrew's cask (`tad`) and Scoop's Extras bucket have 0.14.0. Chocolatey's `tad` stops at 0.11.0, so it isn't mentioned. Homebrew's cask fetches `Tad-<version>-arm64.dmg` and `Tad-<version>.dmg`, names 1.0 keeps.
+
+### The website (2026-11-29)
+
+- **How it's deployed (the brief was wrong here).** tadviewer.com is served by Netlify, not GitHub Pages. Netlify publishes `doc/site` from master on every push. The live Quick Start already has today's changes: the new UI's Quick Start (#173) and the "Your data, and updates" section, which describes the 1.0 update check. GitHub Pages is set to build from a workflow with `/docs` as its source, and its status is "errored". It isn't used.
+- **So the 1.0 copy isn't on master.** Pushing it would publish it before 1.0 exists. It's on a local branch, `website-1.0` (not pushed), to merge when 1.0 is released.
+- **On that branch** (§3, §4 and the proposed copy):
+  - The headline, the line under it, the three points, and "Tad is free and open source (MIT). Found a problem? …" in place of the caveat.
+  - The second point reads "Rows, columns, totals and colours by value, by dragging. Calculated columns from templates or a short formula." Calculated columns past the templates do take a formula.
+  - The header's button downloads the visitor's system's build: Apple silicon's on a Mac, as most Macs are now; the Windows installer; the .deb. Phones, and systems the script doesn't know, get the list. Under it: "Version … · other downloads · `brew install --cask tad`".
+  - The downloads, Apple silicon first: "Mac (Apple silicon)", "Mac (Intel)", "Windows", "Linux (.deb)", each with an id of its own. Homebrew and Scoop are mentioned, and the .rpm and .tar.bz2 are on the Releases page.
+  - A line on where the data goes, including the update check.
+  - Contact points to Help › Report a Problem and GitHub issues, as the app does, in place of the feedback email.
+  - Small fixes: a meta description; the title "Tad: a free CSV and Parquet viewer with a pivot table"; an https `og:image`; zooming allowed on phones; the IE 8 shims removed; "DuckDB" spelled so throughout.
+  - Checked in Chrome at 1280 and 390 pixels wide: no errors and no sideways scrolling. On a Mac, the button reads "Download for Mac (Apple silicon)".
+- **At the release,** on that branch: the version in the note, the links' `v0.14.0` and file names (`tadviewer_1.0.0_amd64.deb`), a link to the portable Windows build, and 1.0's entry in the Release Notes from `doc/release-notes-1.0.md`. Then merge and push, which publishes it.
+- **Not done (ask first):** the look (restyling), the 10–15 second video, "What's new in 1.0" pictures, a page of its own for the release notes, the footer, and moving the mailing list up.
+- **For you:** the analytics tag (Universal Analytics, which records nothing since 2023: remove it, or replace it with a counter that doesn't track people). Netlify's settings, if master shouldn't publish the site straight away until 1.0 (Netlify's "Stop auto publishing" holds the live version). The GitHub Pages setting, which could be turned off.
+
