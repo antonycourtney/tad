@@ -1,6 +1,8 @@
 # GitHub issues: a review for the next release (2026-11-29)
 
-There are 160 open issues and 4 open pull requests. Each was checked against master: the new UI, DuckDB 2.0.1 and Electron 45. Where an issue had a sample file or sample data, it was opened the way Tad opens it, with DuckDB 2.0.1. Nothing on GitHub has been changed yet.
+There were 160 open issues and 4 open pull requests. Each was checked against master: the new UI, DuckDB 2.0.1 and Electron 45. Where an issue had a sample file or sample data, it was opened the way Tad opens it, with DuckDB 2.0.1.
+
+**Done 2026-11-29:** the 92 issues in §7 were closed, each with a comment saying why (duplicates with "Duplicate of #N"). 68 issues remain open. The pull requests (§6) and the decisions (§8) haven't been acted on.
 
 | Group | Issues | What to do |
 |---|---|---|
@@ -9,9 +11,9 @@ There are 160 open issues and 4 open pull requests. Each was checked against mas
 | Opening and importing files | 15 | Two clusters need a design pass (§3) |
 | Features for the new UI | 19 | Requests still open (§4) |
 | Website and docs | 3 | Refresh for the new UI (§5) |
-| Close now | 36 | Obsolete, answered, or done in 0.14 (§7) |
-| Close as duplicates | 27 | Each points at the issue that stays open (§7) |
-| Close when the next release ships | 29 | Fixed on master (§7) |
+| Closed: obsolete or answered | 36 | Obsolete, answered, or done (§7) |
+| Closed: duplicates | 27 | Each points at the issue that stays open (§7) |
+| Closed: fixed on master | 29 | Each comment says the fix is in the next release (§7) |
 | For you to decide | 7 | Probably "not planned" (§8) |
 
 The four pull requests are in §6.
@@ -34,13 +36,20 @@ Homebrew maintains its own cask (`brew install --cask tad`), so macOS is covered
 **Updates on Windows and Linux.** The Mac's update feed (`latest-mac.yml`) has been fetched 15,833 times, but Windows's (`latest.yml`) only 145 times. That suggests the Windows app doesn't check for updates on its own. Nor can Windows and Linux users see which version they're running, because About and Check for Updates are only in the Mac's Tad menu ([#72](https://github.com/antonycourtney/tad/issues/72), [#258](https://github.com/antonycourtney/tad/issues/258)).
 
 **Recommended, in order:**
-1. **Rename the Linux package to `tad-viewer`** ([#250](https://github.com/antonycourtney/tad/issues/250), +8; duplicates [#193](https://github.com/antonycourtney/tad/issues/193) and [#228](https://github.com/antonycourtney/tad/issues/228)).
-   - Since Debian 12 and Ubuntu 22.04, those distributions ship an unrelated `tad` package (a JavaScript test runner) with a higher version number. `apt upgrade` replaces Tad with it.
+1. **Rename the Linux package to `tadviewer`** ([#250](https://github.com/antonycourtney/tad/issues/250), +8; duplicates [#193](https://github.com/antonycourtney/tad/issues/193) and [#228](https://github.com/antonycourtney/tad/issues/228)). The name matches the website, tadviewer.com. (Decided 2026-11-29; #250 suggested `tad-viewer`.)
+   - Since Debian 12 and Ubuntu 22.04, those distributions ship an unrelated `tad` package (a JavaScript test runner, version 3.1) with a higher version number. `apt upgrade` replaces Tad with it.
+   - `tadviewer` is free: no package has that name in Debian, Fedora, Flathub, or any repository Repology tracks (checked 2026-11-29).
    - electron-builder sets the name with `deb.packageName` and `rpm.packageName`.
-   - Check that the `tad` command doesn't collide with that package's files. If electron-builder allows it, also move the install from `/opt/Tad` to a lowercase directory ([#176](https://github.com/antonycourtney/tad/issues/176)).
-   - Plan the upgrade from 0.14's `tad` package, since both packages would install `/opt/Tad`.
+   - **The upgrade from 0.14's `tad` package.** Both packages install `/opt/Tad`, so the new package should declare `Conflicts: tad (<< 1.0)` and `Replaces: tad (<< 1.0)`, through electron-builder's `fpm` option (`--conflicts`, `--replaces`).
+     - That version range matches Tad's old package (0.x), not Debian's test runner (3.x), so apt removes the old Tad and leaves the test runner alone.
+     - The rpm needs the same through `Obsoletes`. Check what fpm writes for each.
+   - **The command stays `tad`.** Debian's test runner also installs `/usr/bin/tad`, so a machine with both gets whichever was installed last. That's rare enough to leave.
+   - If electron-builder allows it, also move the install from `/opt/Tad` to a lowercase directory ([#176](https://github.com/antonycourtney/tad/issues/176)).
+   - The npm package `tadviewer` (the viewer, if it's published for [#220](https://github.com/antonycourtney/tad/issues/220)) is a separate namespace, so the two names don't clash.
+   - Others already package Tad under the name `tad`: Chocolatey and Scoop on Windows, `tad-bin` in Arch's AUR, and Homebrew's cask. Those don't need to change.
 2. **Flatpak on Flathub** ([#226](https://github.com/antonycourtney/tad/issues/226), +2; duplicate [#262](https://github.com/antonycourtney/tad/issues/262)). It's the most requested Linux channel: one package for every distribution, with updates.
    - Flathub builds from a manifest in its own repository. Electron apps there usually repackage the release's Linux build on the Electron base app.
+   - The Flatpak's ID can be `com.tadviewer.Tad`, to match the package name. Flathub verifies it through a file on tadviewer.com (`/.well-known/org.flathub.VerifiedApps.txt`). It's separate from electron-builder's `appId` (`com.antonycourtney.tad`), which should stay as it is. Changing it would make macOS and Windows treat the next release as a different app: on macOS for file associations and permissions; on Windows, the installer derives its uninstall entry from it.
    - It needs PNG icons ([#118](https://github.com/antonycourtney/tad/issues/118)), a desktop file and AppStream metadata.
    - electron-builder also has a `flatpak` target, for building one locally.
 3. **openSUSE's rpm dependency** ([#259](https://github.com/antonycourtney/tad/issues/259)). The rpm requires `libuuid`, which openSUSE calls `libuuid1`. electron-builder's `rpm.depends` can replace the default list.
@@ -147,9 +156,11 @@ conda ([#206](https://github.com/antonycourtney/tad/issues/206)) and Homebrew on
 | [#138](https://github.com/antonycourtney/tad/issues/138), About on Windows | Changes `app/appMenu.js`, which no longer exists. Close it, and fix [#72](https://github.com/antonycourtney/tad/issues/72) instead. |
 | [#231](https://github.com/antonycourtney/tad/issues/231), Dependabot: node-fetch in tadweb-server | Node has `fetch` built in now. Drop node-fetch from `testClient.ts` and close this. |
 
-## 7. Issues to close
+## 7. Issues closed (2026-11-29)
 
-### Close now (36)
+All 92 were closed on 2026-11-29. Each one's comment asks the reporter to reopen it if they still see the problem after upgrading.
+
+### Obsolete or answered (36)
 
 | Issue | Why |
 |---|---|
@@ -187,7 +198,7 @@ conda ([#206](https://github.com/antonycourtney/tad/issues/206)) and Homebrew on
 | [#255](https://github.com/antonycourtney/tad/issues/255) | VSync lines in the log: harmless Chromium logging. |
 | [#294](https://github.com/antonycourtney/tad/issues/294) | Python 3.12 and 3.13: no description. |
 
-### Close as duplicates (27)
+### Duplicates (27)
 
 | Keep open | Close as its duplicates |
 |---|---|
@@ -204,7 +215,9 @@ conda ([#206](https://github.com/antonycourtney/tad/issues/206)) and Homebrew on
 | [#92](https://github.com/antonycourtney/tad/issues/92) (long text) | [#140](https://github.com/antonycourtney/tad/issues/140) |
 | [#241](https://github.com/antonycourtney/tad/issues/241) (import options) | [#107](https://github.com/antonycourtney/tad/issues/107), [#113](https://github.com/antonycourtney/tad/issues/113), [#117](https://github.com/antonycourtney/tad/issues/117), [#119](https://github.com/antonycourtney/tad/issues/119), [#168](https://github.com/antonycourtney/tad/issues/168), [#201](https://github.com/antonycourtney/tad/issues/201), [#202](https://github.com/antonycourtney/tad/issues/202), [#236](https://github.com/antonycourtney/tad/issues/236), [#252](https://github.com/antonycourtney/tad/issues/252) |
 
-### Close when the next release ships (29)
+### Fixed on master, for the next release (29)
+
+#130, #242, #249 and #273 were checked with DuckDB 2.0.1 before closing. #170 and #278 weren't checked.
 
 - **Fixed by the new UI:**
   - [#23](https://github.com/antonycourtney/tad/issues/23) (a search in the column list)
