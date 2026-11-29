@@ -259,6 +259,107 @@ test("clicking a link in a cell opens it", async ({ openInTad }) => {
     .toEqual(["https://example.com/orders/0"]);
 });
 
+/** Record the URLs Tad asks the system to open, instead of opening them. */
+const stubOpenExternal = async (page: import("@playwright/test").Page) => {
+  const stubbed = await page.evaluate(() => {
+    const { shell } = (window as any).require("electron");
+    const opened: string[] = [];
+    (window as any).__openedURLs = opened;
+    const stub = async (url: string) => {
+      opened.push(url);
+    };
+    shell.openExternal = stub;
+    return shell.openExternal === stub;
+  });
+  expect(stubbed).toBe(true);
+};
+
+/** A small file whose values and column names hold markup (bold and italic tags only). */
+const markupFile = (): string => {
+  const csv = testFile("markup-cells.csv");
+  fs.writeFileSync(
+    csv,
+    [
+      "n,name,<i>title</i>,link",
+      "1,<b>plain</b>,a &amp; b,http://example.com/<b>x</b>",
+      '2,plain,"it\'s ""quoted""",file:///tmp/x.csv',
+      "3,more,x,https://example.com/ok",
+    ].join("\n") + "\n"
+  );
+  return csv;
+};
+
+test("values and column names show as written, markup included", async ({ openInTad }) => {
+  const { grid } = await openInTad(markupFile());
+  const dom = grid as DomGrid;
+  const titles = await dom.headerTitles();
+  const name = titles.indexOf("name");
+  const title = titles.indexOf("<i>title</i>");
+  const link = titles.indexOf("link");
+  expect([name, title, link].every((i) => i >= 0)).toBe(true);
+  await dom.expectCellText(name, 0, "<b>plain</b>");
+  await dom.expectCellText(title, 0, "a &amp; b");
+  await dom.expectCellText(title, 1, `it's "quoted"`);
+  await dom.expectCellText(link, 0, "http://example.com/<b>x</b>");
+  // Nothing from the file became an element: the only one in a cell is a link's <a>.
+  expect(await dom.root.locator("b, i").count()).toBe(0);
+  for (const col of [name, title]) {
+    expect(await dom.cell(col, 0).locator("*").count()).toBe(0);
+  }
+  const a = dom.cell(link, 0).locator("a");
+  await expect(a).toHaveCount(1);
+  expect(await a.locator("*").count()).toBe(0);
+  expect(await a.getAttribute("href")).toBe("http://example.com/%3Cb%3Ex%3C/b%3E");
+  // A file: address isn't a link:
+  await dom.expectCellText(link, 1, "file:///tmp/x.csv");
+  await expect(dom.cell(link, 1).locator("a")).toHaveCount(0);
+});
+
+test("lists and structs show as JSON text", async ({ openInTad }) => {
+  const file = testFile("markup-nested.json");
+  fs.writeFileSync(file, JSON.stringify([{ n: 1, tags: ["<b>y</b>", "z"], s: { k: "<b>z</b>" } }]));
+  const { grid } = await openInTad(file);
+  const dom = grid as DomGrid;
+  const titles = await dom.headerTitles();
+  await dom.expectCellText(titles.indexOf("tags"), 0, '["<b>y</b>","z"]');
+  await dom.expectCellText(titles.indexOf("s"), 0, '{"k":"<b>z</b>"}');
+  expect(await dom.root.locator("b").count()).toBe(0);
+});
+
+test("only web addresses open, and windows stay on Tad's page", async ({ openInTad }) => {
+  const { grid, page } = await openInTad(markupFile());
+  const dom = grid as DomGrid;
+  await stubOpenExternal(page);
+  const link = (await dom.headerTitles()).indexOf("link");
+  await dom.expectCellText(link, 1, "file:///tmp/x.csv");
+  await dom.clickCell(link, 1);
+  await dom.cell(link, 2).locator("a").click();
+  await dom.cell(link, 0).locator("a").click();
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__openedURLs))
+    .toEqual(["https://example.com/ok", "http://example.com/%3Cb%3Ex%3C/b%3E"]);
+
+  // The page's policy allows only its own scripts:
+  const ran = await page.evaluate(() => {
+    const s = document.createElement("script");
+    s.textContent = "window.__inlineRan = true";
+    document.body.appendChild(s);
+    return (window as any).__inlineRan === true;
+  });
+  expect(ran).toBe(false);
+  // The window doesn't open others, or leave Tad's page:
+  expect(await page.evaluate(() => window.open("file:///tmp/") === null)).toBe(true);
+  const url = page.url();
+  const other = testFile("other-page.html");
+  fs.writeFileSync(other, "<!DOCTYPE html><p>Another page</p>");
+  await page.evaluate((u) => {
+    location.href = u;
+  }, "file://" + other);
+  await page.waitForTimeout(1000);
+  expect(page.url()).toBe(url);
+  await dom.expectCellText(link, 2, "https://example.com/ok");
+});
+
 test("brushing a column histogram filters the rows", async ({ openInTad }) => {
   const file = testFile("orders-histograms.tad");
   fs.writeFileSync(
