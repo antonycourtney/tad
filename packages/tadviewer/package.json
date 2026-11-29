@@ -5,7 +5,7 @@
   "main": "dist/tadviewer.js",
   "types": "dist/tadviewer.d.ts",
   "scripts": {
-    "prepublishOnly": "npm run build",
+    "prepublishOnly": "npm run clean && npm run build",
     "clean": "rimraf dist",
     "build-dev": "webpack --mode development",
     "build-prod": "webpack --env prod --mode production",
@@ -68,5 +68,18 @@
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "reltab": "^0.14.0"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/antonycourtney/tad.git",
+    "directory": "packages/tadviewer"
+  },
+  "homepage": "https://www.tadviewer.com",
+  "bugs": {
+    "url": "https://github.com/antonycourtney/tad/issues"
   }
 }

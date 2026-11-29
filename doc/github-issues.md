@@ -319,6 +319,7 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
   - #118: PNG icons from 16 to 512 pixels (`buildRes/icons`), for Linux packages and packagers, in the same new shape.
   - Windows keeps its full-bleed icon (`buildRes/winIcon.png`, the old artwork).
   - #226: Flatpak files for a Flathub submission, in `packaging/flatpak`: a manifest that repackages the release's Linux tarball on the Electron base app, the launcher, a desktop entry and AppStream data, with the steps for each release and for submitting. **For you:** the submission, and the verification file on tadviewer.com. They weren't built here (that needs Linux).
+- #220, ready for npm: `reltab`, `aggtree`, `reltab-duckdb`, `reltab-fs` and `tadviewer` each have a README, `files` (just `dist`), and repository and homepage fields. aggtree no longer lists `reltab-sqlite` as a peer. `doc/npm-publishing.md` has the order and the steps. **For you:** publishing, which needs your npm account.
 - #9: the record count column, Rec, is hidden when a table opens. It's still in the column list, where it can be shown, and the pivot column's counts come from it. A table with its own column named Rec gets no record count column, so the two don't clash.
 
 **Decided:**

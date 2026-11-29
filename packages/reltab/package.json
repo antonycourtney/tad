@@ -31,5 +31,18 @@
     "mkdirp": "^1.0.4",
     "ts-jest": "^29.4.15",
     "typescript": "^5.9.3"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/antonycourtney/tad.git",
+    "directory": "packages/reltab"
+  },
+  "homepage": "https://www.tadviewer.com",
+  "bugs": {
+    "url": "https://github.com/antonycourtney/tad/issues"
   }
 }

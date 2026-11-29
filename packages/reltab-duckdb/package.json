@@ -36,5 +36,18 @@
   },
   "peerDependencies": {
     "reltab": "^0.14.0"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/antonycourtney/tad.git",
+    "directory": "packages/reltab-duckdb"
+  },
+  "homepage": "https://www.tadviewer.com",
+  "bugs": {
+    "url": "https://github.com/antonycourtney/tad/issues"
   }
 }
