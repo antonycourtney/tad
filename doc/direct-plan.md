@@ -596,3 +596,87 @@ The order the user cares about is the grid's, so the grid is the most direct pla
   | Before | 7: hide all, 4 Show boxes, 2 drags of 10 and 15 rows (past hidden ones, scrolling) | 1 | 0 | 0 |
   | Shown-only list (built) | 8: the same, the eye, and 2 drags within 4 rows | 1 | 1 (the list's contents) | 0 |
   | Header drag (proposed) | 7: hide all, 4 Show boxes, 2 header drags | 2 (list, then grid) | 0 | 0 with the grab hand, 1 without |
+
+### Settings for a selection, and colouring any column by another: designs for review (2026-11-28)
+
+Two challenges from the user's review. Neither is built.
+
+#### 1. Settings for a selection have a place of their own
+
+**The problem.** To format all the columns, you tick the All box and then open one column's card, using its chevron, which shows only on hover. A plain click on the name would instead select that column alone and drop the rest. The card then applies to the whole selection, yet it sits under one member, as if it were about that column. This is the same fault the review of type defaults found: settings for a group must have a place of their own, never only through one of its members.
+
+**What other tools do.** Two patterns are well established, and Tad has only the second:
+- **The selection's own header** (Gmail, Google Drive, Notion, Airtable, Linear; Material's contextual action bar). While items are selected, the list's header shows "3 selected", and that is where actions for the set start.
+- **Any selected item as a handle** (Excel, Sheets, Finder). Right-click any selected item and the menu acts on them all. Tad's grid headers and row chevrons already do this.
+
+Panels that show "Mixed" (Figma's, Finder's Inspector) are left out, because Tad has no implicit panels.
+
+**Proposed:**
+- **The summary row** ("All 10", "3 selected") gets a chevron in the slot it already reserves, above the rows' chevrons. It opens the same card, under the summary row, for the set:
+  - with a selection, for the selection ("Settings for the 3 selected");
+  - with none, for every listed column, selecting them: "Settings for all 10", "for all 4 matching" after a search, or "for all 5 shown" when only the shown columns are listed.
+- **The card's heading names its set,** since a set's card isn't under a column of its own: "3 selected: budget, gross, imdb_score", or "All 4 matching “price”".
+- **Unchanged:**
+  - A member's chevron still opens the set's card under that member, where the pointer is (the second pattern).
+  - The All menu still only selects, so the summary row keeps one purpose per control.
+  - The All row's Show box still shows or hides every column.
+- **Rejected:**
+  - "Settings for the selected" as an item in the All menu: two actions, inside a menu that selects.
+  - A labelled "Edit" button that appears with a selection: a second idiom on a row that already has the chevron.
+
+| Operation | Now | Proposed |
+|---|---|---|
+| A setting for every column | 1 + 1 + the setting: the All box, then a member's chevron (a hover-only step) | 1 + the setting: the summary row's chevron |
+| A setting for the columns matching a search | 1 + 1 + 1 + the setting: the search, the All box, a member's chevron | 1 + 1 + the setting: the search, the chevron |
+| A setting for every number column | 2 + 1 + the setting: the All menu (Numbers), then a member's chevron | 2 + 1 + the setting: the All menu, then the chevron |
+| Hidden steps | 1 (the hover-only chevron; a click on the name instead loses the selection) | 0 |
+| Where the card is | Under a member | Under the selection's own row |
+
+In the journeys, the operations in the table above are the only ones this changes. It's small to build: `openCard` already selects and opens a card, and the card already applies to its targets.
+
+#### 2. Colouring any column by another, including the pivot column
+
+**The problem.** Colours can come from another column, but only number columns can be coloured. Group labels (the pivot column) can't be coloured at all. Under a column pivot, the labels are the only cells for a row as a whole, so a row's overall value can't be shown, only each key's.
+
+**The rule proposed:** a column's colours apply wherever its values appear.
+- **Any column can be coloured by a number column:** a text, date or boolean column takes its colours from a number column's value in the same row. In a pivot, it uses the group's aggregate of that column. Only number columns can be coloured by their own values.
+- **A pivoted column's colours colour its level in the pivot column.** Colour country by gross, and each country's label cell shows its gross. Colour director_name by imdb_score, and the director labels show their imdb_score. The leaf label column colours the leaf rows' labels the same way.
+- **Under a column pivot,** a label takes the row's overall aggregate of the source: across all the keys, as the totals are. The cells take each key's value, as now. For example, Sub-Category labels coloured by overall Margin, and the cells by each year's Margin.
+
+**Where it's set:**
+- **The same card, with the same Colors and By rows,** so there's no new control. A pivoted column is in the list (hidden, with its Rows tag) and as a chip on the Rows shelf; either opens its card.
+- **For a column that isn't a number,** a swatch colours it by a source chosen the way Values' first column is: the sorted number column, or else the first shown number column. The By row appears with that source, and the grid shows the result at once. The By list doesn't offer "Its own values" for such a column, and ∅ turns its colours off.
+- **The card notes where the colours go:** "Colors the country labels in the pivot column".
+- **The pivot column's header popover** (the column pivot options, also opened by right-clicking a group cell) gets a Colors section, with one By row per level, so the labels can be coloured from the grid too. These are the same settings as the pivoted columns' cards, not a copy.
+- **What it shows:**
+  - The pivot column's header gets the "by gross" tag, one per coloured level.
+  - The legend gives a line for each level.
+  - A label's tooltip gives the value: "USA · gross: 3.2B".
+  - Each level has its own range, as numbers already do.
+  - The Total row stays plain.
+
+**It's cheap to build.**
+- The pivot query already aggregates every column, also under a column pivot (`aggtree.ts`, `aggCols = baseSchema.columns`), so a label's colour needs no extra query.
+- The level ranges already cover a source's columns.
+- The work is in four places:
+  - `columnColors` allows any kind with `by`;
+  - the default source;
+  - the pivot column's cells in the grids;
+  - the popover's Colors section.
+
+**Not proposed:**
+- **Colours for a text column's own values** (a colour per category, like a legend's): a different feature, with its own limits (eight colours at most, then Other).
+- **Colours for a column pivot's own columns,** whose values are the header.
+- **Colours for the Total column.**
+
+**What it changes in the journeys:**
+- **Journey 4, Superstore:** the Sub-Category labels coloured by overall Margin show which sub-categories lose money across all four years. The cells still show each year. It takes 3 more actions: Sub-Category's chip, a diverging swatch, then By: Margin, for 24 → 27.
+- **Journey 6, CO₂:** the country labels coloured by co2_per_capita, averaged over all years, give the per-person view that round 3 found missing. The countries stay ranked by total. It takes 3 more actions, for 30 → 33.
+- **Journey 8, Iowa:** the category labels coloured by price per liter (hidden) keep the cells free for sales by month. It's about the same cost as colouring sales by it.
+- **Journey 1, Movies:** the director labels coloured by imdb_score add "and are they any good?" to the top grossers, in 3 actions. It isn't the journey's question.
+- **Journeys 2, 3, 5 and 7:** no change. In journey 7, the "by" tags in the pivot column's header and in the legend keep the labels' colours from being misread.
+- **Flat tables:** a name column coloured by a measure, such as movie_title by gross. One coloured label column reads more quickly than every cell coloured.
+
+**For the user to decide:**
+- Is "a column pivot's row as a whole, on its label" what was meant by "when there are column pivots"? Or was something else missing, such as colouring the Total column?
+- Should a text column's swatch choose the source as proposed, or should the By row ask for one before anything is coloured?
