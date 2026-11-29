@@ -197,7 +197,11 @@ export class NewUIControls implements ViewControls {
 
   async setLeafColumn(column: string | null): Promise<void> {
     await this.openViewSettings();
-    await this.sidebar.getByRole("combobox", { name: "Label leaf rows with" }).selectOption(column ?? "");
+    // (The column list, as the filter bar's: the column's item, or Nothing.)
+    await this.sidebar.getByRole("button", { name: "Label leaf rows with", exact: true }).click();
+    const list = this.page.getByRole("dialog", { name: "Label leaf rows with" });
+    await list.getByRole("menuitemradio", { name: column ?? "Nothing", exact: true }).click();
+    await expect(list).toHaveCount(0);
   }
 
   async setShowHistograms(on: boolean): Promise<void> {

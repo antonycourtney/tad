@@ -434,6 +434,13 @@
   box-shadow: 0 0 0 2px var(--tui-focus-ring);
 }
 
+/* The × that clears a search (as a filter chip's ×), at the field's right edge */
+.tui-search > .tui-searchclear {
+  width: 16px;
+  height: 16px;
+  margin-right: -5px;
+}
+
 .tui-search input {
   flex: 1;
   min-width: 0;
@@ -3301,6 +3308,10 @@ body.tui-col-resize * {
 
 .tui-aggsel.tui-bysel {
   width: 132px;
+}
+
+/* A column choice (ColumnSelect): a button that looks like the selects */
+.tui-aggsel.tui-colsel {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -3309,14 +3320,14 @@ body.tui-col-resize * {
   font-family: inherit;
 }
 
-.tui-bysel-name {
+.tui-colsel-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.tui-bysel-agg {
+.tui-colsel-tag {
   flex: none;
   font-weight: 400;
   color: var(--tad-grid-text-dim);
@@ -3345,6 +3356,6 @@ body.tui-col-resize * {
   white-space: nowrap;
 }
 
-.tui-pop.tui-narrow.tui-bypop {
+.tui-pop.tui-narrow.tui-colpop {
   width: 248px;
 }

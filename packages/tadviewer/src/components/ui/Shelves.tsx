@@ -48,6 +48,7 @@ import * as aggtree from "aggtree";
 import * as calcActions from "../../calcActions";
 import { CP_CAP, CP_MAX, Spread } from "../../colPivots";
 import { aggChoices, aggLabel } from "./aggs";
+import { ColumnSelect } from "./ColumnSelect";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ColPivotGlyph, PivotGlyph, SortRowsGlyph, TickGlyph, ValuesGlyph } from "./glyphs";
 import { ArrowDown, ArrowUp, ChevronDown, X } from "./icons";
@@ -249,7 +250,7 @@ const Shelf: React.FC<{
   );
 };
 
-/** For a pivoted view: the column that labels the leaf rows, if any. */
+/** For a pivoted view: the column that labels the leaf rows, if any (from the column list, as Filter's). */
 const LeafLabel: React.FC<{
   schema: Schema;
   viewParams: ViewParams;
@@ -257,22 +258,17 @@ const LeafLabel: React.FC<{
 }> = ({ schema, viewParams, stateRef }) => (
   <div className="tui-opt tui-leafopt">
     <span>Label leaf rows with</span>
-    <span className="tui-aggwrap tui-flush">
-      <select
-        className="tui-aggsel tui-leafsel"
-        value={viewParams.pivotLeafColumn ?? ""}
-        aria-label="Label leaf rows with"
-        onChange={(e) => actions.setPivotLeafColumn(e.target.value || null, stateRef)}
-      >
-        <option value="">Nothing</option>
-        {schema.columns.map((c) => (
-          <option key={c} value={c}>
-            {schema.displayName(c)}
-          </option>
-        ))}
-      </select>
-      <ChevronDown size={12} strokeWidth={1.7} />
-    </span>
+    <ColumnSelect
+      schema={schema}
+      choices={schema.columns}
+      value={viewParams.pivotLeafColumn ?? ""}
+      noneLabel="Nothing"
+      label="Label leaf rows with"
+      searchLabel="Find a column to label leaf rows with"
+      onChange={(c) => actions.setPivotLeafColumn(c || null, stateRef)}
+      className="tui-leafsel"
+      wrapClassName="tui-flush"
+    />
   </div>
 );
 

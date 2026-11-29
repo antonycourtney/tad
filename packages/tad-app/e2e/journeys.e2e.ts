@@ -59,8 +59,13 @@ const journey1 = async (page: Page, controls: NewUIControls) => {
   await button(page, "Sort by gross").click();
   await button(page, "Sort by gross").click();
   await expect(controls.shelf("Sort").getByRole("button", { name: "Sort gross ascending" })).toBeVisible();
-  // 5. Label the leaf rows with movie_title (a select: 2 actions):
-  await sidebar(page).getByRole("combobox", { name: "Label leaf rows with" }).selectOption("movie_title");
+  // 5. Label the leaf rows with movie_title (a column list, as Filter's: 2
+  // actions, or 3 with a search):
+  await sidebar(page).getByRole("button", { name: "Label leaf rows with", exact: true }).click();
+  const leafList = page.getByRole("dialog", { name: "Label leaf rows with" });
+  await leafList.getByRole("textbox", { name: "Find a column to label leaf rows with" }).fill("movie_t");
+  await leafList.getByRole("menuitemradio", { name: "movie_title", exact: true }).click();
+  await expect(sidebar(page).getByRole("button", { name: "Label leaf rows with", exact: true })).toHaveText("movie_title");
 };
 
 test("journey 1: the top-grossing directors in each country", async ({ openInTad }) => {

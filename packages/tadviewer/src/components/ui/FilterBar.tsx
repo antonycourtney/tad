@@ -8,7 +8,7 @@
 import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { byName, ColumnSearch, useColumnsAZ } from "./ColumnSearch";
+import { byName, ColumnSearch, keepOpenWhileClearing, useColumnsAZ } from "./ColumnSearch";
 import { FilterGlyph } from "./glyphs";
 import { Plus, X } from "./icons";
 import { typeIcon } from "./typeIcon";
@@ -368,6 +368,7 @@ const AddFilter: React.FC<{
           sideOffset={8}
           collisionPadding={8}
           aria-label="Filter by column"
+          onEscapeKeyDown={keepOpenWhileClearing}
           onCloseAutoFocus={(e) => {
             if (picked.current) {
               e.preventDefault();

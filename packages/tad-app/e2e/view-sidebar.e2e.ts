@@ -201,7 +201,7 @@ test("the settings card marks a column's own settings, and its row shows them", 
 test("leaf row labels are for pivoted views, under the shelves", async ({ openInTad }) => {
   const { page, controls } = await openInTad(testFile(PARQUET_FILE));
   await controls.openViewSettings();
-  const leaf = sidebar(page).getByRole("combobox", { name: "Label leaf rows with" });
+  const leaf = sidebar(page).getByRole("button", { name: "Label leaf rows with", exact: true });
   await expect(leaf).toHaveCount(0);
   await controls.setPivot(["region"]);
   await expect(leaf).toBeVisible();
@@ -214,8 +214,111 @@ test("leaf row labels are for pivoted views, under the shelves", async ({ openIn
   // (as on the mock-up's Direct boards):
   expect(sort.y).toBeGreaterThan(pivot.y + pivot.height);
   expect(label.y).toBeGreaterThan(sort.y + sort.height);
+
+  // It's the column list the filter bar has (a search, type marks, a tick
+  // for the choice), with Nothing first:
+  await expect(leaf).toHaveText("Nothing");
+  await leaf.click();
+  const list = page.getByRole("dialog", { name: "Label leaf rows with" });
+  await expect(list.getByRole("menuitemradio").first()).toHaveText("Nothing");
+  await expect(list.getByRole("menuitemradio", { name: "Nothing" })).toHaveAttribute("aria-checked", "true");
+  await list.getByRole("textbox", { name: "Find a column to label leaf rows with" }).fill("not");
+  await expect(list.getByRole("menuitemradio")).toHaveCount(1);
+  await expect(list.getByRole("menuitemradio", { name: "note", exact: true })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(list).toHaveCount(0);
+  await expect(leaf).toHaveText("note");
+  await leaf.click();
+  await expect(list.getByRole("menuitemradio", { name: "note" })).toHaveAttribute("aria-checked", "true");
+  await list.getByRole("menuitemradio", { name: "Nothing" }).click();
+  await expect(leaf).toHaveText("Nothing");
+
   await controls.setPivot([]);
   await expect(leaf).toHaveCount(0);
+});
+
+test("a search clears with its ×, or Esc (which then leaves its popover open)", async ({ openInTad }) => {
+  const { page, controls } = await openInTad(testFile(PARQUET_FILE));
+  await controls.openViewSettings();
+  const all = ((await listOrder(page)) as string[]).length;
+  const search = sidebar(page).getByRole("textbox", { name: "Find a column" });
+  const clear = sidebar(page).getByRole("button", { name: "Clear the search" });
+  await expect(clear).toHaveCount(0);
+  await search.fill("ord");
+  await expect.poll(async () => (await listOrder(page)).length).toBe(2);
+  await clear.click();
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
+  await expect(clear).toHaveCount(0);
+  await expect.poll(async () => (await listOrder(page)).length).toBe(all);
+  await search.fill("ord");
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveValue("");
+
+  // In the filter bar's column list, the first Esc clears, and the second closes:
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  const pop = page.getByRole("dialog", { name: "Filter by column" });
+  const find = pop.getByRole("textbox", { name: "Find a column to filter" });
+  await find.fill("reg");
+  await expect(pop.getByRole("menuitem")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(find).toHaveValue("");
+  await expect(pop).toBeVisible();
+  await expect(pop.getByRole("menuitem")).toHaveCount(all);
+  await find.fill("reg");
+  await pop.getByRole("button", { name: "Clear the search" }).click();
+  await expect(find).toHaveValue("");
+  await expect(find).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(pop).toHaveCount(0);
+});
+
+test("only the shown columns, next to each other, to put them in order", async ({ openInTad }) => {
+  const { page, controls, grid } = await openInTad(testFile(PARQUET_FILE));
+  await controls.openViewSettings();
+  const all = (await listOrder(page)) as string[];
+  // Three columns far apart in the list (the first, one in the middle, the last):
+  const three = [all[0], all[Math.floor(all.length / 2)], all[all.length - 1]];
+  await sidebar(page).getByRole("button", { name: "Show all columns" }).click();
+  await expect.poll(() => grid.columnIds()).toEqual([]);
+  for (const c of three) {
+    await controls.setShown(c, true);
+  }
+  await expect.poll(() => grid.columnIds()).toEqual(three);
+
+  const eye = sidebar(page).getByRole("button", { name: "Only shown columns" });
+  await expect(eye).toHaveAttribute("aria-pressed", "false");
+  await eye.click();
+  await expect(eye).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => listOrder(page)).toEqual(three);
+  await expect(sidebar(page).getByRole("textbox", { name: "Find a column" })).toHaveAttribute(
+    "placeholder",
+    "Find among 3 shown columns"
+  );
+  await expect(sidebar(page).locator(".tui-allrow .tui-sellbl")).toHaveText("All 3 shown");
+
+  // Drag the last above the first: the grid's order follows.
+  const last = row(page, three[2]);
+  await last.hover();
+  await drag(page, last.locator(".tui-grip"), row(page, three[0]));
+  const moved = [three[2], three[0], three[1]];
+  await expect.poll(() => listOrder(page)).toEqual(moved);
+  await expect.poll(() => grid.columnIds()).toEqual(moved);
+
+  // Hiding one keeps its row (to show it again), until the list is next filtered:
+  await controls.setShown(three[1], false);
+  await expect.poll(() => grid.columnIds()).toEqual([three[2], three[0]]);
+  await expect.poll(() => listOrder(page)).toEqual(moved);
+  await eye.click();
+  await expect.poll(() => listOrder(page)).toHaveLength(all.length);
+  await eye.click();
+  await expect.poll(() => listOrder(page)).toEqual([three[2], three[0]]);
+  await eye.click();
+
+  // The All menu selects the shown columns:
+  await sidebar(page).locator(".tui-allrow .tui-sellbl").click();
+  await page.getByRole("menu").getByRole("menuitem", { name: "Shown 2" }).click();
+  await expect(sidebar(page).locator(".tui-allrow .tui-sellbl")).toHaveText("2 selected");
 });
 
 test("the column lists can be A to Z", async ({ openInTad }) => {

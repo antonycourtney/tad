@@ -566,3 +566,33 @@ These items change what the UI offers, and the mock-up doesn't cover them, so th
 - **Decided:** a deviation from the mock-up, whose Automatic shows 12 significant digits for every value.
 - **The cost:** an average of a small-integer column shows rounded until its format changes. A 0/1 column's average (journey 2's survival rate) shows as 0 or 1 until it's a percentage.
 - Tests: "Automatic, for an integer column" in numFormat.test.ts, "an average's format" in viewParams.test.ts, and journeys 1 (the totals row's Avg) and 2 (the survival rates) in the e2e tests.
+
+### UI nits from the user's review (2026-11-28)
+
+- **Clearing a search:** every column search (the sidebar's, Filter's, the card's By list, and the leaf label's) has an × once it has text, as a filter chip's ×. A click clears it and leaves the focus in the field. Esc clears it too. In a popover the first Esc clears the text and the second closes the popover (`SearchField` and `keepOpenWhileClearing` in ColumnSearch.tsx).
+- **"Label leaf rows with"** is the column list that Filter has: a search (for more than 8 columns), type marks, A to Z, a tick on the choice, and Nothing first. It's `ColumnSelect`, which the card's By list now uses too.
+  - **Decided:** a deviation from the mock-up, whose leaf label is a plain select (the user asked for it).
+- **Rearranging the shown columns:**
+  - An eye button beside the sidebar's search lists only the shown columns, in the grid's order, so they're next to each other and can be dragged into order. Its search reads "Find among N shown columns" and the All row reads "All N shown".
+  - A column hidden while the list has only the shown columns keeps its row, dimmed as hidden rows are, so that its Show box doesn't go from under the pointer. The row goes when the list is next filtered (the eye, or the search).
+  - The All menu's "By setting" has Shown, beside Hidden.
+  - **Decided:** the eye is a toggle like A to Z, and isn't remembered between sessions (A to Z is), so the list never opens with columns missing.
+- **Proposed, not built:** dragging column headers in the grid to reorder them. See "Rearranging columns in the grid" below.
+
+### Rearranging columns in the grid: a design for review (2026-11-28)
+
+The order the user cares about is the grid's, so the grid is the most direct place to change it. Spreadsheets and most table tools let you drag a header.
+- **Proposed:**
+  - A header can be dragged left or right. A drop line between headers shows where it will go, and the grid scrolls when the pointer nears its edge. A drop calls `moveColumn`, so it's one undoable step, as a drag in the list is.
+  - The pointer becomes a grab hand over a header's name, so the drag isn't a hidden step.
+  - A short move is still a click, as now (selecting the column). The resize handle at a header's edge keeps its own drag.
+  - The pivot column stays first. A column pivot's columns move as blocks: dragging a value's block reorders the Values shelf.
+  - For the keyboard, the header menu gets "Move left" and "Move right".
+- **Rejected:** listing the shown columns first in the sidebar (then the hidden ones). It would make rearranging easy, but every Show click would move a row from under the pointer. Showing and hiding are much more common than rearranging (journeys 1, 4 and 6 show or hide 3 to 79 columns), and rows that stay put were a deliberate choice of the mock-up.
+- **A journey to score it:** on movie_metadata.csv (28 columns), show only movie_title, director_name, title_year and gross, in that order. In the file they're the 12th, 2nd, 24th and 9th.
+
+  | | Actions | Moves | Mode changes | Hidden steps |
+  |---|---|---|---|---|
+  | Before | 7: hide all, 4 Show boxes, 2 drags of 10 and 15 rows (past hidden ones, scrolling) | 1 | 0 | 0 |
+  | Shown-only list (built) | 8: the same, the eye, and 2 drags within 4 rows | 1 | 1 (the list's contents) | 0 |
+  | Header drag (proposed) | 7: hide all, 4 Show boxes, 2 header drags | 2 (list, then grid) | 0 | 0 with the grab hand, 1 without |

@@ -14,7 +14,9 @@
  *
  * The list is in the view's column order (columnOrder: rows stay put when
  * their columns are shown or hidden), or A to Z. Dragging a row moves its
- * column; any row can be dragged onto a shelf. While the list has the focus,
+ * column; any row can be dragged onto a shelf. The eye beside the search
+ * lists only the shown columns, which are then next to each other, in the
+ * grid's order, to be put in order. While the list has the focus,
  * ⌘A selects every listed column, Esc clears the selection, and H, R and S
  * hide or show, pivot or unpivot, and sort the selected columns.
  *
@@ -47,7 +49,7 @@ import { colorable, columnColors, defaultColorSettings, gradientCss, paletteById
 import { ViewState } from "../../ViewState";
 import { aggLabel } from "./aggs";
 import { ColumnCard, DEFAULT_KINDS, isNumKind } from "./ColumnCard";
-import { byName, OrderToggle, useColumnsAZ } from "./ColumnSearch";
+import { byName, OrderToggle, SearchField, useColumnsAZ } from "./ColumnSearch";
 import { canCalc, openCustom } from "./NewColumnMenu";
 import * as calcActions from "../../calcActions";
 import { formatSummary, kindName, Switch } from "./FormatEditor";
@@ -61,11 +63,12 @@ import {
   ColPivotGlyph,
   PivotGlyph,
   PlusGlyph,
+  ShowGlyph,
   SortUpGlyph,
   TickGlyph,
   ValuesGlyph,
 } from "./glyphs";
-import { ArrowDown, ArrowUp, Search } from "./icons";
+import { ArrowDown, ArrowUp } from "./icons";
 import { collisions, dragId, Grip, parseDragId, placed, Shelves, useDragSensors } from "./Shelves";
 import { SidebarSash, useSidebarWidthStyle } from "./SidebarSash";
 import { typeIcon } from "./typeIcon";
@@ -86,7 +89,20 @@ const isDateKind = (k: ColumnKind) =>
 
 export const ViewSidebar: React.FC<ViewSidebarProps> = ({ expanded, viewState, stateRef }) => {
   const { baseSchema: schema, viewParams, colSel } = viewState;
-  const [search, setSearch] = useState("");
+  const [search, setSearchText] = useState("");
+  // Only the shown columns, to put them in order. A column hidden meanwhile
+  // keeps its row (dimmed, as hidden rows are), so that its Show box doesn't
+  // go from under the pointer, until the list is next filtered.
+  const [shownOnly, setShownOnly] = useState(false);
+  const [kept, setKept] = useState<string[]>([]);
+  const setSearch = (text: string) => {
+    setSearchText(text);
+    setKept(viewParams.displayColumns);
+  };
+  const toggleShownOnly = () => {
+    setKept(viewParams.displayColumns);
+    setShownOnly(!shownOnly);
+  };
   const [dragging, setDragging] = useState<string | null>(null);
   const sensors = useDragSensors();
   const widthStyle = useSidebarWidthStyle();
@@ -94,8 +110,11 @@ export const ViewSidebar: React.FC<ViewSidebarProps> = ({ expanded, viewState, s
   const q = search.trim().toLowerCase();
   const order = viewParams.orderedColumns(schema.columns);
   const sorted = az ? byName(order, schema) : order;
-  const listed =
-    q === "" ? sorted : sorted.filter((c) => schema.displayName(c).toLowerCase().includes(q));
+  const nShown = schema.columns.filter((c) => viewParams.displayColumns.includes(c)).length;
+  const inList = (c: string) =>
+    (!shownOnly || viewParams.displayColumns.includes(c) || kept.includes(c)) &&
+    (q === "" || schema.displayName(c).toLowerCase().includes(q));
+  const listed = sorted.filter(inList);
   const sortKey = viewParams.sortKey;
   const selected = inListOrder(viewParams, schema.columns, colSel.sel as string[]);
 
@@ -104,7 +123,8 @@ export const ViewSidebar: React.FC<ViewSidebarProps> = ({ expanded, viewState, s
   const pick = (c: string, m: sel.Modifiers) => setSel((s) => sel.pickColumn(s, c, m, listed));
 
   // Rows move within the list when it's in the view's order (not A to Z, and
-  // not while searching). Any row can be dragged onto a shelf.
+  // not while searching; with only the shown columns, a row goes before the
+  // next one listed). Any row can be dragged onto a shelf.
   const canReorder = q === "" && !az;
   const draggingCol = dragging !== null && parseDragId(dragging)[0] === "col";
   const listStrategy: SortingStrategy = (args) =>
@@ -189,16 +209,28 @@ export const ViewSidebar: React.FC<ViewSidebarProps> = ({ expanded, viewState, s
               <div className="tui-lbl">Columns</div>
               <DefaultsRow viewState={viewState} stateRef={stateRef} />
               <div className="tui-findrow">
-                <label className="tui-search">
-                  <Search size={14} strokeWidth={1.6} />
-                  <input
-                    type="text"
-                    value={search}
-                    placeholder={`Find among ${schema.columns.length} columns`}
-                    aria-label="Find a column"
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
-                </label>
+                <SearchField
+                  value={search}
+                  onChange={setSearch}
+                  placeholder={
+                    shownOnly ? `Find among ${nShown} shown columns` : `Find among ${schema.columns.length} columns`
+                  }
+                  label="Find a column"
+                />
+                <button
+                  type="button"
+                  className="tui-orderbtn"
+                  aria-pressed={shownOnly}
+                  aria-label="Only shown columns"
+                  title={
+                    shownOnly
+                      ? "Shown columns, in the grid’s order: drag them to rearrange. Click to list every column"
+                      : "List only the shown columns (to rearrange them)"
+                  }
+                  onClick={toggleShownOnly}
+                >
+                  <ShowGlyph size={15} stroke={1.4} />
+                </button>
                 <OrderToggle />
                 {canCalc(viewState) ? (
                   <button
@@ -225,6 +257,7 @@ export const ViewSidebar: React.FC<ViewSidebarProps> = ({ expanded, viewState, s
                 colSel={colSel}
                 listed={listed}
                 search={search.trim()}
+                shownOnly={shownOnly}
               />
               <ColumnList
                 viewState={viewState}
@@ -235,6 +268,7 @@ export const ViewSidebar: React.FC<ViewSidebarProps> = ({ expanded, viewState, s
                 strategy={listStrategy}
                 canReorder={canReorder}
                 onPick={pick}
+                empty={q === "" && shownOnly ? "No columns are shown" : "No columns match"}
               />
             </section>
 
@@ -413,7 +447,9 @@ const AllRow: React.FC<{
   colSel: ColumnSelection;
   listed: string[];
   search: string;
-}> = ({ schema, viewParams: vp, stateRef, colSel, listed, search }) => {
+  /** The list has only the shown columns. */
+  shownOnly: boolean;
+}> = ({ schema, viewParams: vp, stateRef, colSel, listed, search, shownOnly }) => {
   const nSel = colSel.sel.length;
   const allSel = listed.length > 0 && listed.every((c) => colSel.sel.includes(c));
   const nHidden = listed.filter((c) => !vp.displayColumns.includes(c)).length;
@@ -434,6 +470,15 @@ const AllRow: React.FC<{
     [
       "By setting",
       [
+        {
+          label: "Shown",
+          columns: listed.filter((c) => vp.displayColumns.includes(c)),
+          tag: (
+            <span className="tui-tag">
+              <ShowGlyph size={11} stroke={1.6} />
+            </span>
+          ),
+        },
         {
           label: "Hidden",
           columns: listed.filter((c) => !vp.displayColumns.includes(c)),
@@ -509,6 +554,8 @@ const AllRow: React.FC<{
               ? `${nSel} selected`
               : search !== ""
               ? `All ${listed.length} matching`
+              : shownOnly
+              ? `All ${listed.length} shown`
               : `All ${listed.length}`}
             <ChevronDownGlyph size={11} stroke={1.8} />
           </button>
@@ -601,7 +648,9 @@ const ColumnList: React.FC<{
   strategy: SortingStrategy;
   canReorder: boolean;
   onPick: (c: string, m: sel.Modifiers) => void;
-}> = ({ viewState, stateRef, listed, order, selected, strategy, canReorder, onPick }) => {
+  /** What an empty list says. */
+  empty: string;
+}> = ({ viewState, stateRef, listed, order, selected, strategy, canReorder, onPick, empty }) => {
   const { viewParams: vp, baseSchema: schema, colSel } = viewState;
   const cardAt = sel.cardColumn(colSel);
   const cardShown = cardAt !== null && listed.includes(cardAt);
@@ -676,7 +725,7 @@ const ColumnList: React.FC<{
       </SortableContext>
       {listed.length === 0 ? (
         <div className="tui-hint" style={{ padding: "8px 4px" }}>
-          No columns match
+          {empty}
         </div>
       ) : null}
     </div>
