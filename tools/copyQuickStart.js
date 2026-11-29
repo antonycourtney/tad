@@ -11,7 +11,9 @@ const root = path.resolve(__dirname, "..");
 const from = path.join(root, "packages", "tad-app", "html", "userdocs");
 const to = path.join(root, "doc", "site");
 
-fs.copyFileSync(path.join(from, "quickstart.html"), path.join(to, "quickstart.html"));
+for (const f of ["quickstart.html", "quickstart.js"]) {
+  fs.copyFileSync(path.join(from, f), path.join(to, f));
+}
 for (const f of fs.readdirSync(path.join(from, "images"))) {
   if (/^qs-.*\.png$/.test(f)) {
     fs.copyFileSync(path.join(from, "images", f), path.join(to, "images", f));

@@ -62,16 +62,17 @@ export function isJsDom(): boolean {
   }
 }
 
+// (Read as properties of globalThis, so that a bundler doesn't replace
+// `global`, and without new Function, which a page's Content-Security-Policy
+// may not allow.)
 function hasGlobal() {
-  return new Function("try {return this===global}catch(e){ return false}")();
+  return (globalThis as any).global === globalThis;
 }
 
 function hasWindow() {
-  return new Function("try {return this===window}catch(e){ return false}")();
+  return (globalThis as any).window === globalThis;
 }
 
 function hasDocument() {
-  return new Function(
-    "try {return this.document !== undefined}catch(e){ return false}"
-  )();
+  return (globalThis as any).document !== undefined;
 }
