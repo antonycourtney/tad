@@ -126,3 +126,23 @@ test("a file that doesn't open at startup offers Retry or Close Window (#265)", 
     .poll(() => errorDialogs(app))
     .toEqual([expect.objectContaining({ title: "Couldn't open broken.parquet", fatal: true })]);
 });
+
+test("Reload reads a changed file again, and keeps the view (#212)", async ({ openInTad }, testInfo) => {
+  const file = testInfo.outputPath("live.csv");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, "n,s\n1,a\n2,b\n");
+  const { app, grid, controls } = await openInTad(file);
+  await controls.setSort([["n", "desc"]]);
+  await grid.expectCellText(0, 0, "2");
+
+  fs.writeFileSync(file, "n,s\n1,a\n2,b\n3,c\n");
+  const later = new Date(Date.now() + 10_000);
+  fs.utimesSync(file, later, later);
+  await app.evaluate(({ BrowserWindow }) => {
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.webContents.send("reload-table");
+    }
+  });
+  await grid.expectRowCount(3);
+  await grid.expectCellText(0, 0, "3"); // still sorted, descending
+});

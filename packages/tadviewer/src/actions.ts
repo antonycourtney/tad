@@ -256,6 +256,36 @@ export const replaceView = async (path: DataSourcePath, stateRef: StateRef<AppSt
   }
 };
 
+/**
+ * Read the table again, keeping the view (#212). A file that changed since
+ * it was opened is imported again (reltab-fs checks its modification time);
+ * a Parquet file is read each time anyway. The view's unsaved changes and
+ * undo history stay.
+ */
+export const reloadView = async (stateRef: StateRef<AppState>): Promise<void> => {
+  const vs = mutableGet(stateRef).viewState;
+  if (vs == null || vs.dsPath == null) {
+    return;
+  }
+  const { dsPath, viewParams, initialViewParams, undoHistory, colSel } = vs;
+  try {
+    await startAppLoadingTimer(stateRef);
+    await replaceCurrentView(dsPath, stateRef, viewParams);
+    await awaitableUpdate_(stateRef, (st: AppState) =>
+      st.viewState?.dsPath === dsPath
+        ? (st.set(
+            "viewState",
+            st.viewState.set("initialViewParams", initialViewParams).set("undoHistory", undoHistory).set("colSel", colSel)
+          ) as AppState)
+        : st
+    );
+  } catch (err) {
+    reportOpenError(dsPath, err, stateRef);
+  } finally {
+    stopAppLoadingTimer(stateRef);
+  }
+};
+
 export const openDataSourcePath = async (
   path: DataSourcePath,
   stateRef: StateRef<AppState>,

@@ -286,6 +286,7 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
   - A CSV that isn't UTF-8 is read again as Latin-1.
   - A table that doesn't open from the data sources panel says why in the window: "Couldn't open <name>", with the first paragraph of DuckDB's error.
   - A file that doesn't open at startup shows the same text in the Retry / Close Window dialog.
+- #212: View › Reload (⌘R / Ctrl+R) reads the table again and keeps the view, its unsaved changes and its undo history. A file that changed is imported again.
 - #9: the record count column, Rec, is hidden when a table opens. It's still in the column list, where it can be shown, and the pivot column's counts come from it. A table with its own column named Rec gets no record count column, so the two don't clash.
 
 **Decided:**
@@ -296,5 +297,6 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
 - **#292:** aggtree's names changed, so code outside Tad that read `_depth` or `_pivot` from aggtree's rows needs `_tad_depth` and `_tad_pivot`. `aggtree.isInternalColumn` tells the two kinds apart.
 
 **Not verified:**
+- #212, Windows file locking. A CSV is copied into DuckDB when it opens, so Tad shouldn't hold it open. A Parquet file is a view that DuckDB opens for each query. Neither was checked on Windows. Reloading by itself when the file changes (the issue's second half) wasn't built.
 - #146: cancelling the first Open dialog on Linux. The current flow leaves an empty window, and closing it quits.
 - #170 and #278: closed as fixed, but not checked.

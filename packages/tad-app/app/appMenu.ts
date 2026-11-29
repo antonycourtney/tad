@@ -130,6 +130,9 @@ export const createMenu = () => {
     { label: "Paste", accelerator: "CmdOrCtrl+V", role: "paste" },
   ];
   const viewSubmenu: MenuItemConstructorOptions[] = [
+    // Read the file again, keeping the view (#212):
+    { label: "Reload", accelerator: "CmdOrCtrl+R", click: sendToWindow("reload-table") },
+    { type: "separator" },
     { label: "Zoom Reset", accelerator: "CmdOrCtrl+0", role: "resetZoom" },
     { label: "Zoom In", accelerator: "CmdOrCtrl+Plus", role: "zoomIn" },
     { label: "Zoom Out", accelerator: "CmdOrCtrl+-", role: "zoomOut" },
