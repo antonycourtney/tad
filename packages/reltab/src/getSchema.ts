@@ -310,7 +310,7 @@ const joinGetSchema = (
   tableMap: LeafSchemaMap,
   { rhs, on, joinType, lhs }: JoinQueryRep
 ): Schema => {
-  if (joinType !== "LeftOuter") {
+  if (joinType !== "LeftOuter" && joinType !== "LeftOuterNullSafe") {
     throw new Error("unsupported join type: " + joinType);
   }
 

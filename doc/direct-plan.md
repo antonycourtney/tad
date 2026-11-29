@@ -549,3 +549,11 @@ These items change what the UI offers, and the mock-up doesn't cover them, so th
 - **Also:** undoing the delete crashed the window too. The histograms and the rows come back from separate requests, and the histograms (with the column) arrived first; the histogram row looked the column up in the rows' schema.
 - **Fixes:** the filter bar shows, and builds its queries from, only the chips whose columns the view has, and drops the others when the schema changes. The grid's histogram row and the column pivot's value headers skip a column the rows' schema doesn't have yet. The selection is pruned when the calculated columns change, so a deleted column isn't left "1 selected".
 - Test: "deleting a calculated column that's filtered, coloured, selected and in the histograms" in calc-columns.e2e.ts. It checks for no page or console errors, through the delete and its undo.
+
+### Bug fix: a NULL pivot group sorted last (2026-11-28)
+
+- **Reported:** on movie_metadata.csv, sorted by gross (Avg), descending, a two-level pivot (country, director_name) seemed off.
+- **Checked:** every group's average in the tree (all 66 countries and all 2,776 country × director groups) matches SQL, and so does the order, in both pivot orders, except for one thing.
+- **Cause:** the tree gets each level's sort values by joining on its `_path` columns (`USING`), and NULL doesn't equal NULL, so a group whose key is NULL (no country, or no director) had no sort value and went last, whatever its value.
+- **Fix:** reltab has a null-safe left join (`"LeftOuterNullSafe"`: `ON a IS NOT DISTINCT FROM b`, or `IS` in SQLite, selected from as a subquery), and aggtree uses it for the sort values.
+- Test: "a group whose pivot key is NULL is sorted with the others" in aggtree.test.ts.

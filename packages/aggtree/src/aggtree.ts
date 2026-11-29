@@ -378,7 +378,8 @@ export class VPivotTree {
 
       let joinKey = _.range(0, depth).map((j) => "_path" + j);
 
-      jtq = jtq.join(sq, joinKey);
+      // (Null-safe: a NULL pivot key is a group, and needs its sort values.)
+      jtq = jtq.join(sq, joinKey, "LeftOuterNullSafe");
     }
 
     // Each level is in its pivot column's order: the _path columns are text,

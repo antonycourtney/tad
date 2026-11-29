@@ -13,6 +13,7 @@ export abstract class BaseSQLDialect implements SQLDialect {
   abstract readonly dialectName: string;
   readonly requireSubqueryAlias: boolean = false;
   readonly allowNonConstExtend: boolean = false;
+  readonly nullSafeEq: string = "IS NOT DISTINCT FROM";
 
   quoteCol(cid: string): string {
     return '"' + escapeQuotes(cid) + '"';

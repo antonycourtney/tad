@@ -555,6 +555,20 @@ const joinQueryToSql = (
     groupBy: [],
     orderBy: [],
   };
+  if (joinType === "LeftOuterNullSafe") {
+    // Joined ON, not USING, so both sides' join columns are in scope; what
+    // follows selects from it, by the columns' names, as a subquery.
+    return {
+      selectStmts: [
+        {
+          selectCols: mkSubSelectList(selectCols),
+          from: { expType: "query", query: { selectStmts: [retSel] } },
+          groupBy: [],
+          orderBy: [],
+        },
+      ],
+    };
+  }
   return {
     selectStmts: [retSel],
   };

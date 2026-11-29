@@ -75,7 +75,11 @@ export interface ExtendQueryRep {
   from: QueryRep;
 }
 // Join types:  For now: only left outer
-export type JoinType = "LeftOuter";
+/**
+ * "LeftOuterNullSafe" is a left outer join whose columns also match when
+ * both are NULL (as a pivot tree's paths must: a NULL pivot key is a group).
+ */
+export type JoinType = "LeftOuter" | "LeftOuterNullSafe";
 export interface JoinQueryRep {
   operator: "join";
   rhs: QueryRep;

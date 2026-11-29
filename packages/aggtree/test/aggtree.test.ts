@@ -327,3 +327,26 @@ test("a number pivot's rows are in numeric order, not text order", async () => {
   const keys = res.rowData.filter((r: any) => r._depth === 1).map((r: any) => Number(r._pivot));
   expect(keys).toEqual([-1, 2, 9, 10, 23, 100]);
 });
+
+test("a group whose pivot key is NULL is sorted with the others", async () => {
+  const db = ((testCtx as DbDataSource).db as reltabSqlite.SqliteDriver).db;
+  const rows: [string | null, number][] = [["a", 1], ["a", 2], [null, 50], ["b", 10], [null, 60], ["c", 5]];
+  const vals = rows.map(([k, v]) => `(${k === null ? "NULL" : `'${k}'`}, ${v})`).join(", ");
+  const sql = `CREATE TABLE nullkeys (k TEXT, v INTEGER); INSERT INTO nullkeys VALUES ${vals};`;
+  await new Promise<void>((resolve, reject) => db.exec(sql, (err) => (err ? reject(err) : resolve())));
+  const q = reltab.tableQuery("nullkeys");
+  const schema = await aggtree.getBaseSchema(testCtx, q);
+  const keys = async (desc: boolean) => {
+    const aggMap: { [c: string]: reltab.AggFn } = { Rec: "sum" };
+    for (const c of schema.columns) {
+      aggMap[c] = schema.columnType(c).defaultAggFn;
+    }
+    aggMap.v = "avg";
+    const tree = aggtree.vpivot(testCtx, q, schema, ["k"], null, false, [["v", !desc]], aggMap);
+    const res = await testCtx.evalQuery(tree.getSortedTreeQuery(new PathTree({})));
+    return res.rowData.filter((r: any) => r._depth === 1).map((r: any) => r._pivot);
+  };
+  // Averages: NULL 55, b 10, c 5, a 1.5.
+  expect(await keys(true)).toEqual([null, "b", "c", "a"]);
+  expect(await keys(false)).toEqual(["a", "c", "b", null]);
+});

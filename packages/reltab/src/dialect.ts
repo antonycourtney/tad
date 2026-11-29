@@ -12,6 +12,8 @@ export interface SQLDialect {
   readonly dialectName: string;
   readonly requireSubqueryAlias: boolean;
   readonly allowNonConstExtend: boolean;
+  /** Equality that also holds for NULL and NULL (for null-safe joins). */
+  readonly nullSafeEq: string;
   quoteCol(cid: string): string;
   ppAggNull(aggStr: string, subExpStr: string, expType: ColumnType): string;
 

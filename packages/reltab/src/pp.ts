@@ -143,7 +143,11 @@ const ppSQLSelect = (
     auxPPSQLQuery(dialect, dst, depth + 1, rhs);
     dst.push(`) ${rhsTblAlias}\n`);
 
-    if (ss.on) {
+    if (ss.on && fromVal.joinType === "LeftOuterNullSafe") {
+      const eq = (c: string) =>
+        `${lhsTblAlias}.${dialect.quoteCol(c)} ${dialect.nullSafeEq} ${rhsTblAlias}.${dialect.quoteCol(c)}`;
+      dst.push("ON " + ss.on.map(eq).join(" AND ") + "\n");
+    } else if (ss.on) {
       const qcols = ss.on.map(dialect.quoteCol);
       dst.push("USING (" + qcols.join(", ") + ")\n");
     }

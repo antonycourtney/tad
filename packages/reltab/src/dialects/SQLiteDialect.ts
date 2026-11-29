@@ -9,6 +9,7 @@ const textCT = new ColumnType("TEXT", "string");
 export class SQLiteDialectClass extends BaseSQLDialect {
   private static instance: SQLiteDialectClass;
   readonly dialectName: string = "sqlite";
+  readonly nullSafeEq: string = "IS";
   readonly coreColumnTypes: CoreColumnTypes = {
     integer: intCT,
     real: realCT,
