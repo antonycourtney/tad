@@ -188,7 +188,7 @@ Decided 2026-11-28: the new UI is the default from now on. The old UI (`TAD_UI=b
 - [x] Remove Blueprint (core, popover2, icons), react-dnd, the Less styles, normalize.css, the old components and the switch (2026-11-29). The global rules the new UI still relied on (normalize.css, Blueprint's box-sizing and body rules, and the old layout classes it still uses) are in `components/ui/base.css`, loaded after the components' CSS as before; the screenshot test's images are unchanged but for antialiasing. Sass and Less are gone from the build, and so is tadviewer's unused `html/` folder (Bootstrap and jQuery).
 - [x] (2026-11-29) Remove the old grids and `TAD_GRID`: SlickGrid (`DataGrid.tsx`, `slickgrid-es6`, `@types/slickgrid`, `slickgrid.scss`) and the Glide spike (`GlideDataGrid.tsx`, `@glideapps/glide-data-grid`), with their UI-test drivers (`e2e/glide-grid.ts`) and the old UI's (`e2e/blueprint-controls.ts`), and CI's run of the old UI.
   - Also uses Blueprint: the SlickGrid `DataGrid.tsx` (its `ResizeSensor`), `FocusStyleManager` in `AppPane.tsx`, and the dark mode selectors (`.bp4-dark`) in `DomDataGrid.css` and `ui.css`.
-- [ ] Release notes: the NULL behaviour change, and that alphabetical comparisons on text are now read-only. A draft is below ("Release notes draft"), for the site's Release Notes once there's a version and date.
+- [x] Release notes: the NULL behaviour change, and that alphabetical comparisons on text are now read-only. Now part of the 1.0 notes, `doc/release-notes-1.0.md` (2026-11-29).
 
 ## Open questions
 

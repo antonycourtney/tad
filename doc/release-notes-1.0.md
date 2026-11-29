@@ -1,0 +1,48 @@
+# Tad 1.0 release notes (draft)
+
+The text for the GitHub release, and for the website's Release Notes (`doc/site/index.html`) once 1.0 has a date. Issue numbers link to GitHub there. #278 (the last row under the scroll bar) and #170 (Ubuntu 22.04) can be added once they're checked on real machines.
+
+---
+
+Tad 1.0 is the biggest release since Tad began in 2017. It has a new interface around a new grid. Pivots now go across the top as well as down the side. Calculated columns, colours by value and many more file formats are new, all on DuckDB 2.
+
+## What's new
+
+- **A new interface.** A sidebar lists every column, with boxes to show, pivot and sort each one. Shelves for Rows, Columns, Values and Sort take columns by dragging. A card under a column's row holds its settings, also for several columns at once. Each column's header has a menu (▾, or right-click). It follows the system's dark mode.
+- **A new grid**, built for Tad. It scrolls smoothly through millions of rows and sizes columns to their contents. It shows a cut-off cell's whole text in a tooltip. Selected rows are tinted across the table. **Edit › Copy with Headers** copies the selection with its column names.
+- **Pivot columns as well as rows.** Drag a column to Columns, and numbers to Values. Each value is shown under each key, with subtotals and a total. A value can be shown as the change, or the % change, from the column before.
+- **Calculated columns.** The formula bar takes a DuckDB expression, with suggestions, a check as you type and fixes for common mistakes. New column › in a header's menu has templates: date parts (year, quarter, month, weekday…), arithmetic with another column, ranges, text parts, and **Times this row appears**, for finding repeated rows. In a pivot, a ratio such as `Profit / Sales` can be aggregated **Of the totals**, `sum(Profit) / sum(Sales)`.
+- **Colours by value.** Seven palettes, set for a column or for every column of a type. A column can be coloured by another column's values, and sorted by its colours.
+- **The filter bar** below the table has a chip for each condition. A text column's values are listed with their counts. A number column's range is picked on a histogram. **Any column** finds text in every text column.
+- **More files** (#86, #251, #277, #67, #248, #261, #200, #274, #85):
+  - JSON and Excel files.
+  - Every table of a DuckDB or SQLite file.
+  - Dataset folders (Spark and Hive), globs, and several files at once as one table.
+  - Data piped in: `some-command | tad`.
+  - Files that aren't UTF-8 (read as Latin-1, #265).
+- **Large files.** A 50-million-row CSV (5.9 GB) opens in 2.8 seconds, and a Parquet file at once, on an M-series Mac with 64 GB. Files bigger than DuckDB's memory spill to disk (#156, #187).
+- **Export the view as shown** (a pivot's rows, in order) or the filtered rows, as CSV or Parquet (#144).
+- **Median and percentiles** (P75, P95, P99) as aggregations (#297). A **percent** number format.
+- **View › Reload** (⌘R / Ctrl+R) reads a file again and keeps the view (#212).
+- **A check for updates** when Tad starts, once a day. A newer version shows a notice at the bottom of the window. Turn it off with **Check for Updates at Launch** (in the Help menu, or the Tad menu on macOS), or `TAD_NO_UPDATE_CHECK=1`.
+- **A new Quick Start** (Help › Quick Start Guide).
+- **Packages:** Mac builds for Intel and Apple silicon, a portable Windows build (#76), and a redrawn Mac icon (#282).
+
+## Before you upgrade
+
+- **The Linux package is now `tadviewer`** (`tadviewer_1.0.0_amd64.deb`, `tadviewer-1.0.0.x86_64.rpm`). Installing it replaces 0.14's `tad` package. The command is still `tad` (#250).
+- **Views saved by 1.0 can't be opened by 0.14** or earlier, which use an older file format. 1.0 opens views saved by every earlier version, and warns about a file from a newer one.
+- **The Rec column is hidden** when a table opens. Show it from the column list (#9).
+- **Filters and NULL:** "is not one of" and "doesn't contain" now keep rows where the column has no value, with a box to drop them. Before, they dropped those rows without saying so.
+- **Comparing text alphabetically** (<, ≤, >, ≥) is no longer offered. Saved views that use it filter as before, and show the condition as a chip that can be removed but not edited.
+- **Numbers follow your region's separators** (4.351,32 in Brazil, for example), and **dark mode follows the system** (#175, #159).
+- **Shift-click on a column header selects columns.** Sorting by more than one column is on the Sort shelf.
+- **For code that uses aggtree:** its internal columns are now named `_tad_…` (`_tad_depth`, `_tad_pivot`), so a table's own `_depth` or `_pivot` keeps its values (#292). `isInternalColumn` tells them apart.
+
+## Fixed
+
+- **Opening files:** column names that are SQL keywords or need quoting (#260); no download of DuckDB's httpfs at startup, so Tad opens behind a corporate proxy (#210); rows with extra fields (#119, #117); a folder named `key=value` no longer retypes a single file's columns (#286); newer DuckDB database files, brotli and lz4 Parquet, decimals, structs and lists (#219, #302, #249, #242, #273, #111, #139, #174, #189, #246).
+- **Errors:** a file that doesn't open offers Retry or Close Window, and says why (#305, #265). Fixed an EPIPE error (#279), and a crash or hang when quitting during a query.
+- **Values:** timestamps keep their micro- and nanoseconds (#221). Pivot labels use the column's format (#268). Filtering on decimals works (#130).
+- **The grid and controls:** a search in the column list (#23), columns that keep their place when shown again (#44), widths from the formatted values and the headers (#45, #194), group counts in the pivot column (#98), ⌘A and ⌘C (#127), long column names (#128), and histograms (#271). A change now interrupts a query that's out of date, instead of waiting behind it (#116, #132).
+- **The app:** one copy of Tad on macOS (#129), the Quick Start opening twice (#227), Hide and Services in the Tad menu (#122), About and Check for Updates on Windows and Linux (#72, #258), and Help › Report a Problem opening GitHub issues (#63). Dates and timestamps export to CSV as dates, not numbers (#217).

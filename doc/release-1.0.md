@@ -55,14 +55,14 @@ Items marked **For you** need the maintainer: credentials, machines, or a decisi
 - [x] **Both Mac builds.** (Done: see Progress.) CI runs `npm run dist` once on `macOS-latest`, which builds one architecture. The website offers two. Build both (`dist` and `dist-arm64`), and check that `latest-mac.yml` lists both, so each Mac updates to its own build.
 - [ ] **The update from 0.14.0.** On an Intel Mac and an Apple silicon Mac with 0.14.0 installed, check that Check for Updates finds 1.0 and installs the right build.
 - [ ] **Signing and notarization.** The Apple certificate and the notarization login were last used in June 2024. Run a signed, notarized build early, so that an expired certificate isn't found on release day. **For you.**
-- [ ] **Release notes.** `doc/ui-todo.md` has a draft covering the filter changes. The notes also need what users will notice or trip over:
+- [x] **Release notes.** (Drafted: see Progress.) `doc/ui-todo.md` has a draft covering the filter changes. The notes also need what users will notice or trip over:
   - the Linux package is now `tadviewer` (the command is still `tad`);
   - `.tad` files saved by 1.0 can't be read by 0.14;
   - the Rec column is hidden when a table opens;
   - filters treat NULL differently, and alphabetical comparisons on text are read-only;
   - numbers follow the system region's separators, and dark mode follows the system;
   - for code that uses aggtree: internal columns are named `_tad_…`.
-- [ ] **README.** It says the grid is SlickGrid, shows screenshots from 2023, and lists four formats. Update it for the new grid, the new formats and the Quick Start.
+- [x] **README.** (Done: see Progress.) It says the grid is SlickGrid, shows screenshots from 2023, and lists four formats. Update it for the new grid, the new formats and the Quick Start.
 
 ## The app: if time allows
 
@@ -165,3 +165,9 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
 - **CI's artifacts** now keep `latest-mac.yml` and the blockmaps, so a release can be made from them.
 - **Signing and notarization work today.** CI signs and notarizes every macOS build: build 474's app passes `spctl` as "Notarized Developer ID", and `stapler validate` passes. The signing certificate expires on **20 February 2027**, so renewing it is the item **for you**. `tools/notarize.js` now logs when it notarizes, and imports `@electron/notarize` (an ES module) so that it also runs on Node 21.
 - **Still to check on CI:** the first run with both Macs (time, notarizing twice), and both apps from its artifacts.
+
+### App §4, release notes and README (2026-11-29)
+
+- **Release notes:** `doc/release-notes-1.0.md`, for the GitHub release and the website's Release Notes once 1.0 has a date. What's new, "Before you upgrade" (each item in §4's list, plus Shift-click selecting columns), and what's fixed, with issue numbers. It takes in `doc/ui-todo.md`'s draft. #278 and #170 are left out until they're checked.
+- **README:** the formats Tad opens, the pivot table's features, its own grid in place of SlickGrid, the website's current screenshot in place of 2023's, the Quick Start, the Mac builds, and Homebrew and Scoop.
+- **Package managers, checked:** Homebrew's cask (`tad`) and Scoop's Extras bucket have 0.14.0. Chocolatey's `tad` stops at 0.11.0, so it isn't mentioned. Homebrew's cask fetches `Tad-<version>-arm64.dmg` and `Tad-<version>.dmg`, names 1.0 keeps.
