@@ -3,11 +3,8 @@
  * and aggregations set through it are also covered by view-controls.e2e.ts.
  */
 import { Page } from "@playwright/test";
-import { expect, GRID_IMPL, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { N_ROWS, PARQUET_FILE, SORTED_TAD_FILE, testFile } from "./test-data";
-import { UI_IMPL } from "./view-controls";
-
-test.skip(UI_IMPL !== "new" || GRID_IMPL !== "dom", "for the new UI, with the DOM grid");
 
 const header = (page: Page, column: string) =>
   page.locator(`.tad-grid-header-cell[data-col-id="${column}"]`);

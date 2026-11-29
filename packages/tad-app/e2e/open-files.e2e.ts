@@ -7,7 +7,6 @@ import * as path from "path";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { UI_IMPL } from "./view-controls";
 
 const sqlString = (s: string) => "'" + s.replace(/'/g, "''") + "'";
 
@@ -45,7 +44,6 @@ test("a Spark-style folder of Parquet files is one table", async ({ openInTad },
 });
 
 test("a SQLite file lists its tables, and opens them", async ({ openInTad }, testInfo) => {
-  test.skip(UI_IMPL !== "new", "the data sources panel is the new UI's");
   const file = testInfo.outputPath("shop.sqlite");
   fs.mkdirSync(path.dirname(file), { recursive: true });
   await runDuckDB(

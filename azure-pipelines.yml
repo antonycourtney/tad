@@ -8,9 +8,7 @@
 # then run the desktop app's UI tests (packages/tad-app/e2e), and on macOS
 # they run in a job of their own (macOS_UI_tests); their results show in
 # the run's Tests tab, and on failure e2e-results/ (screenshots, accessibility
-# snapshots) is attached as an artifact. The UI tests run against the new UI,
-# the default; the Linux job also runs them against the old one
-# (TAD_UI=blueprint) until it's removed before the next release (doc/ui-todo.md).
+# snapshots) is attached as an artifact.
 #
 name: $(Build.Reason)_$(Build.SourceBranch)_$(Rev:r)
 
@@ -116,24 +114,6 @@ jobs:
         inputs:
           pathToPublish: packages/tad-app/e2e-results
           artifactName: LinuxUITestResults
-      # The old UI (TAD_UI=blueprint, see doc/ui-todo.md), until it's removed
-      # before the next release: every UI test again, with the old UI.
-      - script: xvfb-run -a --server-args="-screen 0 1920x1080x24" npx playwright test
-        workingDirectory: packages/tad-app
-        displayName: "UI tests (old UI)"
-        condition: succeededOrFailed()
-        env: { CI: "true", TAD_UI: "blueprint" }
-      - task: PublishTestResults@2
-        condition: succeededOrFailed()
-        inputs:
-          testResultsFormat: JUnit
-          testResultsFiles: packages/tad-app/e2e-results-blueprint/junit.xml
-          testRunTitle: "UI tests, old UI (Linux)"
-      - task: PublishBuildArtifacts@1
-        condition: failed()
-        inputs:
-          pathToPublish: packages/tad-app/e2e-results-blueprint
-          artifactName: LinuxOldUITestResults
 
   - job: macOS_latest
     timeoutInMinutes: 55

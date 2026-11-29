@@ -3,11 +3,8 @@
  * Linux), outside text fields. See tadviewer's undo.ts.
  */
 import { Page } from "@playwright/test";
-import { expect, GRID_IMPL, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { PARQUET_FILE, testFile } from "./test-data";
-import { UI_IMPL } from "./view-controls";
-
-test.skip(UI_IMPL !== "new" || GRID_IMPL !== "dom", "for the new UI, with the DOM grid");
 
 const header = (page: Page, column: string) =>
   page.locator(`.tad-grid-header-cell[data-col-id="${column}"]`);

@@ -6,11 +6,8 @@
  * changing several at once by journeys.e2e.ts.
  */
 import { Locator, Page } from "@playwright/test";
-import { expect, GRID_IMPL, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { ensureWideTable, PARQUET_FILE, testFile, WIDE_PARQUET_FILE } from "./test-data";
-import { UI_IMPL } from "./view-controls";
-
-test.skip(UI_IMPL !== "new", "for the new UI");
 
 const sidebar = (page: Page) => page.getByRole("complementary", { name: "View settings" });
 
@@ -31,11 +28,9 @@ const listOrder = (page: Page) =>
 
 const row = (page: Page, c: string) => sidebar(page).locator(`.tui-mrow[data-column="${c}"]`);
 
-/** Check the pivot column's title (which only the DOM grid's header shows). */
+/** Check the pivot column's title. */
 const expectPivotTitle = async (page: Page, text: string) => {
-  if (GRID_IMPL === "dom") {
-    await expect(page.locator('.tad-grid-header-cell[data-col-id="_pivot"]')).toContainText(text);
-  }
+  await expect(page.locator('.tad-grid-header-cell[data-col-id="_pivot"]')).toContainText(text);
 };
 
 /** Drag one element onto another with the mouse, in small steps (as dnd-kit needs). */
@@ -451,7 +446,7 @@ test("the column list stays in line with its header when it scrolls", async ({ o
 test("the summary row's chevron opens the selection's own card, under that row", async ({ openInTad }) => {
   const { page, controls } = await openInTad(testFile(PARQUET_FILE));
   await controls.openViewSettings();
-  const all = await listOrder(page);
+  const all = (await listOrder(page)) as string[];
   const chev = sidebar(page).locator(".tui-allrow .tui-chev");
   const list = sidebar(page).getByRole("list", { name: "Columns" });
 

@@ -12,9 +12,6 @@ import type { GridDriver } from "./grid-driver";
 import { DomGrid } from "./dom-grid";
 import { NewUIControls } from "./new-ui-controls";
 import { PARQUET_FILE, queryOrders, REGIONS, tadFile, testFile } from "./test-data";
-import { UI_IMPL } from "./view-controls";
-
-test.skip(UI_IMPL !== "new", "for the new UI");
 
 const MOVIES = path.resolve(__dirname, "..", "csv", "movie_metadata.csv");
 

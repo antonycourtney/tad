@@ -3,16 +3,10 @@
  * (columns, pivot, sort, aggregations, formats) and the filter editor.
  *
  * Tests describe what to do ("pivot by region, then country") and check the
- * result in the grid, so the same tests run against each UI. The UI comes
- * from TAD_UI: "new" (the default) has a driver in new-ui-controls.ts, and
- * "blueprint" (the old sidebar and filter dialog, until it's removed before
- * the next release) in blueprint-controls.ts.
+ * result in the grid. The driver is in new-ui-controls.ts.
  */
 import { Page } from "@playwright/test";
-import { BlueprintControls } from "./blueprint-controls";
 import { NewUIControls } from "./new-ui-controls";
-
-export const UI_IMPL = process.env.TAD_UI ?? "new";
 
 export type SortDir = "asc" | "desc";
 export type Match = "all" | "any";
@@ -95,13 +89,4 @@ export interface ViewControls {
   cancelFilterEdit(): Promise<void>;
 }
 
-export const viewControls = (page: Page): ViewControls => {
-  switch (UI_IMPL) {
-    case "blueprint":
-      return new BlueprintControls(page);
-    case "new":
-      return new NewUIControls(page);
-    default:
-      throw new Error(`no view controls driver for TAD_UI=${UI_IMPL}`);
-  }
-};
+export const viewControls = (page: Page): ViewControls => new NewUIControls(page);

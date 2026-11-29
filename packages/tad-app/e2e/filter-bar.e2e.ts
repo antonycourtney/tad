@@ -5,11 +5,8 @@
 import * as fs from "fs";
 import { Page } from "@playwright/test";
 import { DomGrid } from "./dom-grid";
-import { expect, GRID_IMPL, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { countOrders, N_ROWS, PARQUET_FILE, tadFile, testFile } from "./test-data";
-import { UI_IMPL } from "./view-controls";
-
-test.skip(UI_IMPL !== "new", "for the new UI only (not TAD_UI=blueprint)");
 
 const bar = (page: Page) => page.locator(".tui-filterbar");
 const chip = (page: Page, column: string) =>
@@ -111,7 +108,6 @@ test("a condition the filter bar can't edit is a fixed chip", async ({ openInTad
 });
 
 test("brushing a column histogram sets the column's range chip", async ({ openInTad }) => {
-  test.skip(GRID_IMPL !== "dom", "brushes the DOM grid's histograms");
   const file = testFile("chips-histograms.tad");
   fs.writeFileSync(
     file,

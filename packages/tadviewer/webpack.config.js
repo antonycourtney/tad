@@ -34,9 +34,9 @@ function config(nodeEnv) {
     },
     externalsPresets: { node: true }, // in order to ignore built-in modules like path, fs, etc.
     externals: [
-      // Bundle CSS imported from packages (e.g. Glide Data Grid's index.css),
-      // so that it is processed by style-loader / css-loader below, and the
-      // fonts it uses (inlined by the asset rule below):
+      // Bundle CSS imported from packages, so that it is processed by
+      // style-loader / css-loader below, and the fonts it uses (inlined by
+      // the asset rule below):
       nodeExternals({ allowlist: [/\.css$/, /\.woff2?$/] }),
       nodeExternals({
         modulesDir: "../../node_modules",
@@ -56,19 +56,6 @@ function config(nodeEnv) {
           exclude: [/node_modules\/export-to-csv/],
         },
         {
-          test: /\.less$/,
-          use: ["style-loader", "css-loader", "less-loader"],
-        },
-        {
-          test: /\.scss$/,
-          use: [
-            "style-loader",
-            "css-loader",
-            "resolve-url-loader",
-            "sass-loader",
-          ],
-        },
-        {
           test: /\.css$/,
           use: ["style-loader", "css-loader"],
         },
@@ -85,8 +72,8 @@ function config(nodeEnv) {
     optimization: {},
     plugins: [
       new webpack.IgnorePlugin({ resourceRegExp: /^\.\/stores\/appStore$/ }),
-      // Only define NODE_ENV; other environment variables (e.g. TAD_GRID)
-      // are read from process.env at runtime where available.
+      // Only define NODE_ENV; other environment variables are read from
+      // process.env at runtime where available.
       new webpack.DefinePlugin({
         "process.env.NODE_ENV": JSON.stringify(nodeEnv),
       }),

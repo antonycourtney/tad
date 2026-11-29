@@ -1,7 +1,5 @@
 /*
- * What the UI tests need from a grid implementation. Each of Tad's grids
- * (selected with TAD_GRID) has a driver: DomGrid (dom-grid.ts) and
- * GlideGrid (glide-grid.ts).
+ * What the UI tests need from the grid. The driver is DomGrid (dom-grid.ts).
  */
 import { expect, Page } from "@playwright/test";
 

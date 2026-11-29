@@ -5,7 +5,7 @@
  * and check what the grid shows.
  */
 import { DomGrid } from "./dom-grid";
-import { expect, GRID_IMPL, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { GridDriver } from "./grid-driver";
 import {
   COLUMNS,
@@ -18,7 +18,6 @@ import {
   SORTED_TAD_FILE,
   testFile,
 } from "./test-data";
-import { UI_IMPL } from "./view-controls";
 
 const expectColumns = async (grid: GridDriver, check: (ids: string[]) => void) =>
   expect.poll(async () => {
@@ -128,7 +127,6 @@ test.describe("sidebar", () => {
   });
 
   test("shows and hides column histograms", async ({ openInTad }) => {
-    test.skip(GRID_IMPL !== "dom", "DOM grid only");
     const { page, controls } = await openInTad(testFile(SORTED_TAD_FILE));
     const histograms = page.locator(".tad-grid-histogram-cell svg");
     await expect(histograms).toHaveCount(0);
@@ -175,7 +173,6 @@ test.describe("formats", () => {
   });
 
   test("shows URLs as plain text", async ({ openInTad }) => {
-    test.skip(GRID_IMPL !== "dom", "DOM grid only");
     const { grid, controls } = await openInTad(testFile(SORTED_TAD_FILE));
     const dom = grid as DomGrid;
     const urlCol = await dom.columnIndex("order_url");
@@ -256,7 +253,7 @@ test.describe("filter", () => {
     ]);
     // The Blueprint UI's NOT IN is plain SQL, which drops rows where the
     // column is NULL. The new UI keeps them (see doc/ui-todo.md).
-    await grid.expectRowCount(UI_IMPL === "blueprint" ? 24_999 : N_ROWS - 1);
+    await grid.expectRowCount(N_ROWS - 1);
   });
 
   test("cancelling an edit puts the filter back", async ({ openInTad }) => {

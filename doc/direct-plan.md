@@ -714,3 +714,10 @@ In the journeys, the operations in the table above are the only ones this change
 - **Several columns' card goes under the summary row** when opened from a header menu's Format… or a type default's "Select the N … columns". One column's card still goes under its row, and a member's chevron still opens the set's card under that member.
 - **A shown-only list (the eye) adds "shown"** to the chevron's title and the card's name ("All 5 shown"), as in the summary row's own label. The mock-up has no shown-only list.
 - **The pivot column widens for its "by" tags.** A plain column already widens for its tag. If the pivot column is narrowed by hand, the tags shrink before the title.
+
+### Phase 7: the old UI and grids removed (2026-11-29)
+
+- The old UI (`TAD_UI=blueprint`), SlickGrid, the Glide spike and both switches are gone, with Blueprint, react-dnd, `slickgrid-es6`, `@glideapps/glide-data-grid`, Less, Sass and normalize.css. The details are in `doc/ui-todo.md`, step 8.
+- **Decided:** the global rules the new UI still relied on are kept in `components/ui/base.css`, so nothing changes visually. Its rules can be folded into `ui.css` over time.
+- **Decided:** the grid's loading indicator is the new UI's (`LoadingOverlay`), as the app pane's already was.
+- CI runs the UI tests once per platform now, without the old UI's second run on Linux.

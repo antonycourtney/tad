@@ -4,7 +4,7 @@ import { calcBaseQuery, calcBaseSchema, checkCalcColumns } from "./calcColumns";
 import { friendlyError } from "./formulaErrors";
 import { AppState, ExportFormat, ToastState } from "./AppState";
 import * as reltab from "reltab";
-import { Activity, ColumnListTypes } from "./components/defs";
+import { Activity } from "./components/defs";
 import { Path, PathTree } from "aggtree";
 import * as aggtree from "aggtree";
 import { StateRef, update, mutableGet, awaitableUpdate_ } from "oneref";
@@ -24,7 +24,6 @@ import {
 import * as util from "./util";
 import { QueryView } from "./QueryView";
 import { chipsToFilterExp, filterExpToChips, RangeChip } from "./filterChips";
-import { newUI } from "./uiImpl";
 import * as undoHistory from "./undo";
 import { reorderShown } from "./columnEdits";
 
@@ -537,72 +536,10 @@ export const toggleShowColumnHistograms = (
   );
 };
 
-export const reorderColumnList = (dstProps: any, srcProps: any) => {
-  console.log("reorderColumnList: ", dstProps, srcProps);
-
-  if (dstProps.columnListType !== srcProps.columnListType) {
-    console.log("mismatched column list types, ignoring...");
-    return;
-  }
-
-  const fieldKey = dstProps.columnListType;
-  const isSortKey = fieldKey === ColumnListTypes.SORT;
-  update(
-    dstProps.stateRef,
-    vpUpdate((viewParams) => {
-      let colList = viewParams.get(fieldKey).slice();
-
-      if (isSortKey) {
-        const srcSortKey = srcProps.rowData;
-        const srcIndex = colList.findIndex((k: any) => k[0] === srcSortKey[0]);
-
-        if (srcIndex === -1) {
-          return viewParams;
-        } // remove source from its current position:
-
-        colList.splice(srcIndex, 1);
-        const dstSortKey = dstProps.rowData;
-        const dstIndex = colList.findIndex((k: any) => k[0] === dstSortKey[0]);
-
-        if (dstIndex === -1) {
-          return viewParams;
-        }
-
-        colList.splice(dstIndex, 0, srcSortKey);
-        return viewParams.set(fieldKey, colList) as ViewParams;
-      } else {
-        const srcColumnId = srcProps.rowData;
-        const srcIndex = colList.indexOf(srcColumnId);
-
-        if (srcIndex === -1) {
-          return viewParams;
-        } // remove source from its current position:
-
-        colList.splice(srcIndex, 1);
-        const dstColumnId = dstProps.rowData;
-        const dstIndex = colList.indexOf(dstColumnId);
-
-        if (dstIndex === -1) {
-          return viewParams;
-        }
-
-        colList.splice(dstIndex, 0, srcColumnId);
-
-        if (fieldKey === "vpivots") {
-          // evil hack
-          return viewParams.setVPivots(colList);
-        } else {
-          return viewParams.set(fieldKey, colList) as ViewParams;
-        }
-      }
-    })
-  );
-};
 /*
  * single column version of setting sort key
  * (until we implement compound sort keys)
  */
-
 export const setSortKey = (
   sortKey: Array<[string, boolean]>,
   stateRef: StateRef<AppState>
@@ -625,11 +562,7 @@ export const setColumnOrder = (
   stateRef: StateRef<AppState>
 ) => {
   update(stateRef, (s) =>
-    vpUpdate((viewParams) =>
-      newUI
-        ? reorderShown(viewParams, s.viewState.baseSchema.columns, displayColumns)
-        : (viewParams.set("displayColumns", displayColumns) as ViewParams)
-    )(s)
+    vpUpdate((viewParams) => reorderShown(viewParams, s.viewState.baseSchema.columns, displayColumns))(s)
   );
 };
 
@@ -798,7 +731,7 @@ export const setHistogramBrushFilter = (
   stateRef: StateRef<AppState>
 ) => {
   let baseFE: FilterExp;
-  if (range !== null && newUI) {
+  if (range !== null) {
     // Set the column's range chip in the filter bar (adding one if needed):
     const viewState = mutableGet(stateRef).viewState;
     const { match, chips } = filterExpToChips(

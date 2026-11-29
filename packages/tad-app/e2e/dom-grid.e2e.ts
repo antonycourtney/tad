@@ -5,7 +5,7 @@
  */
 import * as fs from "fs";
 import { DomGrid, ROW_HEIGHT } from "./dom-grid";
-import { expect, GRID_IMPL, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { digits } from "./grid-driver";
 import {
   BIG_ROWS,
@@ -18,8 +18,6 @@ import {
   tadFile,
   testFile,
 } from "./test-data";
-
-test.skip(GRID_IMPL !== "dom", "DOM grid only");
 
 test.describe("keyboard and selection", () => {
   test("arrow keys move the focus, shift extends the selection", async ({

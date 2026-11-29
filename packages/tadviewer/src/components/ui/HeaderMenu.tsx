@@ -21,7 +21,7 @@ import { AppState } from "../../AppState";
 import { filteredColumns } from "../../filterChips";
 import { requestColumnFilter } from "../../uiEvents";
 import { ViewState } from "../../ViewState";
-import { HeaderPanel } from "../DataGrid";
+import { HeaderPanel } from "../gridTypes";
 import {
   editableFormat,
   formatSummary,

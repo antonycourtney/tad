@@ -185,8 +185,8 @@ On 2026-11-26 the sidebar turned out to differ from the mock-up in many details 
 Decided 2026-11-28: the new UI is the default from now on. The old UI (`TAD_UI=blueprint`) and the old grids (`TAD_GRID=slickgrid`, `TAD_GRID=glide`) stay for comparisons and debugging while the Direct design is built (`doc/direct-plan.md`). **They and their dependencies must be gone before the next release.**
 
 - [x] The new UI is the default (2026-11-28): `uiImpl.ts`, the UI tests' default (`e2e/view-controls.ts`), and CI. The UI tests run against the new UI on Windows and Linux, and against the old one once more on Linux.
-- [ ] Remove Blueprint (core, popover2, icons), react-dnd, the Less styles, normalize.css, the old components and the switch.
-- [ ] Remove the old grids and `TAD_GRID`: SlickGrid (`DataGrid.tsx`, `slickgrid-es6`, `@types/slickgrid`, `slickgrid.scss`) and the Glide spike (`GlideDataGrid.tsx`, `@glideapps/glide-data-grid`), with their UI-test drivers (`e2e/glide-grid.ts`) and the old UI's (`e2e/blueprint-controls.ts`), and CI's run of the old UI.
+- [x] Remove Blueprint (core, popover2, icons), react-dnd, the Less styles, normalize.css, the old components and the switch (2026-11-29). The global rules the new UI still relied on (normalize.css, Blueprint's box-sizing and body rules, and the old layout classes it still uses) are in `components/ui/base.css`, loaded after the components' CSS as before; the screenshot test's images are unchanged but for antialiasing. Sass and Less are gone from the build, and so is tadviewer's unused `html/` folder (Bootstrap and jQuery).
+- [x] (2026-11-29) Remove the old grids and `TAD_GRID`: SlickGrid (`DataGrid.tsx`, `slickgrid-es6`, `@types/slickgrid`, `slickgrid.scss`) and the Glide spike (`GlideDataGrid.tsx`, `@glideapps/glide-data-grid`), with their UI-test drivers (`e2e/glide-grid.ts`) and the old UI's (`e2e/blueprint-controls.ts`), and CI's run of the old UI.
   - Also uses Blueprint: the SlickGrid `DataGrid.tsx` (its `ResizeSensor`), `FocusStyleManager` in `AppPane.tsx`, and the dark mode selectors (`.bp4-dark`) in `DomDataGrid.css` and `ui.css`.
 - [ ] Release notes: the NULL behaviour change, and that alphabetical comparisons on text are now read-only. A draft is below ("Release notes draft"), for the site's Release Notes once there's a version and date.
 
@@ -306,3 +306,4 @@ For `doc/site/index.html`, when the new UI ships:
 - 2026-11-28: colouring by another column, mocked up on the Direct design and walked through the journeys.
 - 2026-11-28: `doc/direct-plan.md`, the implementation plan for the Direct design. The journeys now use a distinct count, not Uniq, for journey 8's stores; Uniq doesn't count.
 - 2026-11-28: the new UI is the default. The old UI and grids stay behind `TAD_UI=blueprint` and `TAD_GRID` until step 8 removes them, before the next release. The Direct plan's recommendations are adopted.
+- 2026-11-29: step 8's removals are done: the old UI, the old grids, Blueprint, react-dnd, SlickGrid, Glide, Less, Sass and normalize.css. The release notes item remains.

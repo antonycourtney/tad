@@ -1,22 +1,7 @@
 import * as actions from "./actions";
-require("./slickgrid.scss");
-require("../less/tadviewer.less");
-
-require("../less/activityBar.less");
-require("../less/sidebar.less");
-
-require("../less/columnSelector.less");
-
-require("../less/columnList.less");
-
-require("../less/singleColumnSelect.less");
-
-require("../less/modal.less");
-
-require("../less/footer.less");
-
-require("../less/filterEditor.less");
-require("../less/delayedCalcFooter.less");
+// After the components' own CSS (imports are hoisted above this), as the old
+// UI's global styles were:
+require("./components/ui/base.css");
 
 export { initAppState } from "./actions";
 export * from "./AppState";

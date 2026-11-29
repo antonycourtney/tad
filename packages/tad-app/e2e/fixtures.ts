@@ -1,8 +1,6 @@
 /*
  * Playwright fixture that launches the Tad desktop app (packages/tad-app/dist,
- * so run `npm run build-prod` first) on a file. The grid implementation comes
- * from TAD_GRID ("dom" by default; "glide" also has a test driver), and the
- * UI around it from TAD_UI (see view-controls.ts).
+ * so run `npm run build-prod` first) on a file.
  */
 import {
   _electron as electron,
@@ -15,14 +13,10 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { DomGrid } from "./dom-grid";
-import { GlideGrid } from "./glide-grid";
 import { GridDriver } from "./grid-driver";
-import { UI_IMPL, ViewControls, viewControls } from "./view-controls";
+import { ViewControls, viewControls } from "./view-controls";
 
-export const GRID_IMPL = process.env.TAD_GRID ?? "dom";
-
-const gridDriver = (page: Page): GridDriver =>
-  GRID_IMPL === "glide" ? new GlideGrid(page) : new DomGrid(page);
+const gridDriver = (page: Page): GridDriver => new DomGrid(page);
 
 const APP_DIR = path.resolve(__dirname, "..");
 
@@ -30,7 +24,7 @@ export interface TadWindow {
   app: ElectronApplication;
   page: Page;
   grid: GridDriver;
-  /** The sidebar and filter controls (the UI comes from TAD_UI). */
+  /** The sidebar and filter controls. */
   controls: ViewControls;
 }
 
@@ -78,8 +72,6 @@ export const test = base.extend<TadFixtures>({
         args: [".", "-f", file],
         env: {
           ...process.env,
-          TAD_GRID: GRID_IMPL,
-          TAD_UI: UI_IMPL,
           TAD_TEST_HOOKS: "1",
           TAD_USER_DATA_DIR: userDataDir,
         },

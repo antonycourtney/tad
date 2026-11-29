@@ -36,9 +36,9 @@ import * as React from "react";
 import * as reltab from "reltab";
 import { DataRow, PagedDataView } from "../PagedDataView";
 import { NumericColumnHistogram } from "./ColumnHistogram";
-import { DataGridProps, HeaderPanel } from "./DataGrid";
+import { DataGridProps, HeaderPanel } from "./gridTypes";
 import "./DomDataGrid.css";
-import { LoadingModal } from "./LoadingModal";
+import { LoadingOverlay } from "./ui/Dialogs";
 import { Calendar, Check, CircleHelp, Clock } from "./ui/icons";
 import type { StackedCell } from "../colPivots";
 import {
@@ -1984,7 +1984,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
   firstRowStartRef.current = rowItems.length > 0 ? rowItems[0].start : 0;
 
   const physH = ss.physicalHeight(geometry);
-  const lm = showLoadingModal ? <LoadingModal embedded={embedded} /> : null;
+  const lm = showLoadingModal ? <LoadingOverlay embedded={embedded} /> : null;
 
   return (
     <div className="gridPaneOuter">

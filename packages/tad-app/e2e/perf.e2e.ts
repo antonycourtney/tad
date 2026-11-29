@@ -1,26 +1,21 @@
 /*
- * Scrolling performance, for comparing grid implementations. Not part of the
- * normal test run: set PERF=1, and TAD_GRID to the grid to measure, e.g.
+ * Scrolling performance of the grid. Not part of the normal test run: set
+ * PERF=1:
  *
- *   PERF=1 TAD_GRID=dom npx playwright test perf
- *   PERF=1 TAD_GRID=slickgrid npx playwright test perf
+ *   PERF=1 npx playwright test perf
  *
  * Each scenario moves the scroll position once per animation frame and
  * records the time between frames: at 60 Hz, intervals over ~17ms are
  * dropped frames. Results are printed as JSON.
  */
-import { expect, GRID_IMPL, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { ensureWideTable, WIDE_ROWS } from "./test-data";
 import { footerRowCount } from "./grid-driver";
 
 test.skip(!process.env.PERF, "set PERF=1 to measure scrolling performance");
 test.setTimeout(180_000);
 
-const SCROLLERS: { [impl: string]: string } = {
-  dom: ".tad-grid-scroller",
-  slickgrid: ".slick-viewport",
-  glide: ".dvn-scroller",
-};
+const SCROLLER = ".tad-grid-scroller";
 
 type Mode = "down-2-rows" | "down-20-rows" | "jump" | "right-120px";
 
@@ -31,7 +26,7 @@ test("scrolling a 60 column table", async ({ openInTad }) => {
     windowSize: { width: 1600, height: 1000 },
   });
   await expect.poll(() => footerRowCount(page), { timeout: 30_000 }).toBe(WIDE_ROWS);
-  const selector = SCROLLERS[GRID_IMPL];
+  const selector = SCROLLER;
   await page.waitForSelector(selector);
   await page.waitForTimeout(1500); // let the first page of rows load
 
@@ -107,5 +102,5 @@ test("scrolling a 60 column table", async ({ openInTad }) => {
   const cells = await page.evaluate(
     () => document.querySelectorAll('[role="gridcell"], .slick-cell').length
   );
-  console.log(JSON.stringify({ grid: GRID_IMPL, renderedCells: cells, ...results }));
+  console.log(JSON.stringify({ renderedCells: cells, ...results }));
 });

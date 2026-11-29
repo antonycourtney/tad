@@ -1,7 +1,6 @@
 /*
- * ViewControls driver for the new UI (TAD_UI=new): the view settings
- * sidebar (the Direct design: doc/direct-plan.md), the column header menu
- * (DOM grid only) and the filter bar.
+ * ViewControls driver for Tad's UI: the view settings sidebar (the Direct
+ * design: doc/direct-plan.md), the column header menu and the filter bar.
  *
  * The column list's boxes show, pivot and sort; a column's settings card
  * (opened from its header menu's "Format…", or its row's chevron) and a type
@@ -65,7 +64,7 @@ export class NewUIControls implements ViewControls {
   constructor(readonly page: Page) {}
 
   /** The header menu is the DOM grid's. */
-  private readonly headerMenus = (process.env.TAD_GRID ?? "dom") === "dom";
+  private readonly headerMenus = true;
 
   // --- the sidebar ---
 

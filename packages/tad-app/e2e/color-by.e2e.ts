@@ -7,11 +7,8 @@ import * as fs from "fs";
 import { Page } from "@playwright/test";
 import { NewUIControls } from "./new-ui-controls";
 import { DomGrid } from "./dom-grid";
-import { expect, GRID_IMPL, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { tadFile } from "./test-data";
-import { UI_IMPL } from "./view-controls";
-
-test.skip(UI_IMPL !== "new" || GRID_IMPL !== "dom", "for the new UI, with the DOM grid");
 
 const sidebar = (page: Page) => page.getByRole("complementary", { name: "View settings" });
 const row = (page: Page, c: string) => sidebar(page).locator(`.tui-mrow[data-column="${c}"]`);

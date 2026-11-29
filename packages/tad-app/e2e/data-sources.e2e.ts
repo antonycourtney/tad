@@ -6,9 +6,6 @@ import * as path from "path";
 import { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { N_ROWS, PARQUET_FILE, testFile } from "./test-data";
-import { UI_IMPL } from "./view-controls";
-
-test.skip(UI_IMPL !== "new", "for the new UI");
 
 const panel = (page: Page) => page.getByRole("complementary", { name: "Data sources" });
 const items = (page: Page) => panel(page).getByRole("treeitem");

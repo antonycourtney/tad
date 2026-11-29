@@ -5,9 +5,8 @@
  */
 import * as fs from "fs";
 import * as path from "path";
-import { expect, GRID_IMPL, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { NewUIControls } from "./new-ui-controls";
-import { UI_IMPL } from "./view-controls";
 import {
   ensureWideTable,
   PARQUET_FILE,
@@ -20,7 +19,7 @@ import {
 test.skip(!process.env.SCREENSHOTS, "set SCREENSHOTS=1 to take screenshots");
 
 const shot = (name: string) =>
-  path.resolve(__dirname, "..", "e2e-screenshots", `${GRID_IMPL}-${name}.png`);
+  path.resolve(__dirname, "..", "e2e-screenshots", `${name}.png`);
 
 const windowSize = { width: 1280, height: 720 };
 
@@ -102,7 +101,6 @@ test("rows loading", async ({ openInTad }) => {
 // --- the new UI (TAD_UI=new) ---
 
 test.describe("filter bar", () => {
-  test.skip(UI_IMPL !== "new", "for the new UI only (not TAD_UI=blueprint)");
 
   const popover = ".tui-pop:not(.tui-narrow)";
 
@@ -146,7 +144,6 @@ test.describe("filter bar", () => {
 });
 
 test.describe("header menu", () => {
-  test.skip(UI_IMPL !== "new" || GRID_IMPL !== "dom", "for the new UI and the DOM grid");
 
   test("menu", async ({ openInTad }) => {
     const { grid, page } = await openInTad(testFile(SORTED_TAD_FILE), { windowSize });
@@ -161,7 +158,6 @@ test.describe("header menu", () => {
 });
 
 test.describe("data sources", () => {
-  test.skip(UI_IMPL !== "new", "for the new UI only (not TAD_UI=blueprint)");
 
   test("panel", async ({ openInTad }) => {
     const dir = path.dirname(testFile(PARQUET_FILE));
@@ -176,7 +172,6 @@ test.describe("data sources", () => {
 });
 
 test.describe("view sidebar", () => {
-  test.skip(UI_IMPL !== "new", "for the new UI only (not TAD_UI=blueprint)");
 
   test("the Direct sidebar: at rest, one column, several, a type default", async ({ openInTad }) => {
     const { page, controls } = await openInTad(testFile(SORTED_TAD_FILE), { windowSize });
@@ -227,7 +222,6 @@ test.describe("view sidebar", () => {
 });
 
 test.describe("dialogs", () => {
-  test.skip(UI_IMPL !== "new", "for the new UI only (not TAD_UI=blueprint)");
 
   test("export", async ({ openInTad }, testInfo) => {
     const { app, page, controls } = await openInTad(testFile(SORTED_TAD_FILE), { windowSize });

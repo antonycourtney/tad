@@ -24,12 +24,10 @@ import { ColPivotOptionsPanel } from "./ui/ColPivotOptions";
 import { labelColumns, RowLabelsPanel } from "./ui/RowLabels";
 import { aggLabel } from "./ui/aggs";
 import * as util from "../util";
-import { DataGrid, DataGridProps, HeaderPanel } from "./DataGrid";
+import { DataGridProps, HeaderPanel, OpenURLFn } from "./gridTypes";
 import { HeaderMenu, HeaderPanelContent } from "./ui/HeaderMenu";
-import { newUI } from "../uiImpl";
 import { filteredColumns } from "../filterChips";
 import { DomDataGrid } from "./DomDataGrid";
-import { GlideDataGrid } from "./GlideDataGrid";
 import { SimpleClipboard } from "./SimpleClipboard";
 
 import { CellClickData } from "./CellClickData";
@@ -38,34 +36,7 @@ import { Cell, ColumnData, SelectionChangeData } from "./SelectionChangeData";
 /** The record count column aggtree adds to every view ("Rec", 1 per row). */
 const REC_COLUMN = "Rec";
 
-export type OpenURLFn = (url: string) => void;
-
-/*
- * The grid implementation: "dom" (DomDataGrid, the default), or for
- * comparison while it replaces them, "slickgrid" (the SlickGrid DataGrid) or
- * "glide" (Glide Data Grid). Chosen with TAD_GRID in the environment
- * (Electron, where the renderer can read process.env) or localStorage.tadGrid
- * (e.g. the web app).
- */
-type GridImpl = "slickgrid" | "glide" | "dom";
-const DEFAULT_GRID: GridImpl = "dom";
-const gridImpl: GridImpl = (() => {
-  const known = (s: string | null | undefined): GridImpl | null =>
-    s === "glide" || s === "dom" || s === "slickgrid" ? s : null;
-  try {
-    if (typeof process !== "undefined") {
-      const impl = known(process.env?.TAD_GRID);
-      if (impl) {
-        return impl;
-      }
-    }
-  } catch (e) {}
-  try {
-    return known(globalThis.localStorage?.getItem("tadGrid")) ?? DEFAULT_GRID;
-  } catch (e) {
-    return DEFAULT_GRID;
-  }
-})();
+export type { OpenURLFn } from "./gridTypes";
 
 export interface GridPaneProps {
   appState: AppState;
@@ -104,9 +75,9 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
   const { showColumnHistograms } = viewParams;
   const histoMap = viewState.queryView?.histoMap;
 
-  // A column pivot (new UI): the columns the last query spread, and their
-  // stacked header. Each spread column shows its value as the value would be.
-  const spread = newUI ? viewState.queryView?.spread ?? null : null;
+  // A column pivot: the columns the last query spread, and their stacked
+  // header. Each spread column shows its value as the value would be.
+  const spread = viewState.queryView?.spread ?? null;
   const stacked = React.useMemo(() => {
     if (spread === null) {
       return null;
@@ -151,12 +122,8 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     const pivotNames = viewParams.vpivots.map((cid) => schema.displayName(cid));
     const leafCid = viewParams.pivotLeafColumn;
     const names = leafCid ? [...pivotNames, schema.displayName(leafCid)] : pivotNames;
-    // The new UI titles it as the mock-up does (the header shows a pivot mark):
-    pivotColumnDisplayName = newUI
-      ? names.length > 0
-        ? names.join(" › ")
-        : "All rows"
-      : "Pivot: " + names.join(" > ");
+    // Titled as the mock-up does (the header shows a pivot mark):
+    pivotColumnDisplayName = names.length > 0 ? names.join(" › ") : "All rows";
   }
 
   const showHiddenColumns = viewParams.showHiddenCols;
@@ -187,13 +154,13 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
   // its header says of the labels' colours: a "by" tag for each source, and a legend.
   const renderRowLabelOptions = React.useMemo(
     () =>
-      newUI && viewParams.vpivots.length > 0
+      viewParams.vpivots.length > 0
         ? (close: () => void) => <RowLabelsPanel viewState={viewState} stateRef={stateRef} onClose={close} />
         : undefined,
     [viewParams.vpivots, viewState, stateRef]
   );
   const labelHeader = React.useMemo(() => {
-    if (!newUI || viewParams.vpivots.length === 0) {
+    if (viewParams.vpivots.length === 0) {
       return undefined;
     }
     const colored = labelColumns(viewParams.vpivots, viewParams.pivotLeafColumn).flatMap((c) => {
@@ -296,8 +263,8 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
       }
 
       if (columnId === "_pivot") {
-        // (The new UI's totals row doesn't open or close.)
-        if (item._isLeaf || (newUI && item._depth === 0)) {
+        // (The totals row doesn't open or close.)
+        if (item._isLeaf || item._depth === 0) {
           return;
         }
         const vpivots = viewParams.vpivots;
@@ -326,7 +293,7 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
   const onSetColumnOrder = React.useCallback(
     (columnIds: string[]) => {
       const sp = mutableGet(stateRef).viewState?.queryView?.spread;
-      if (newUI && sp) {
+      if (sp) {
         // The grid's own columns move among themselves; the column pivot's
         // columns and values keep their places in the list.
         const spreadIds = new Set(sp.columns.map((sc) => sc.id));
@@ -348,47 +315,35 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
   const isPivoted = viewParams.vpivots.length > 0 || spread !== null;
 
   const renderHeaderMenu = React.useMemo(
-    () =>
-      newUI
-        ? (column: string, showPanel: (panel: HeaderPanel) => void) => (
-            <HeaderMenu
-              column={column}
-              viewState={viewState}
-              stateRef={stateRef}
-              showPanel={showPanel}
-            />
-          )
-        : undefined,
+    () => (column: string, showPanel: (panel: HeaderPanel) => void) => (
+      <HeaderMenu column={column} viewState={viewState} stateRef={stateRef} showPanel={showPanel} />
+    ),
     [viewState, stateRef]
   );
 
   const filtered = React.useMemo(
-    () => (newUI ? filteredColumns(viewParams.filterExp, baseSchema) : undefined),
+    () => filteredColumns(viewParams.filterExp, baseSchema),
     [viewParams.filterExp, baseSchema]
   );
 
-  // Calculated columns (new UI), and the formula bar's preview:
+  // Calculated columns, and the formula bar's preview:
   const fxPreview = viewState.fxPreview;
   const previewColumn = React.useMemo(
     () =>
-      newUI && fxPreview !== null
+      fxPreview !== null
         ? { id: fxPreview.id, label: fxPreview.schema.displayName(fxPreview.id), menu: fxPreview.id !== FX_ID }
         : undefined,
     [fxPreview]
   );
   const calcErrors = viewState.calcErrors;
   const calcColumn = React.useMemo(() => {
-    if (!newUI) {
-      return undefined;
-    }
     const ids = new Set(viewParams.calcColumns.map((c) => c.id));
     return (cid: string) => (ids.has(cid) && cid !== FX_ID ? { broken: calcErrors[cid] ?? null } : null);
   }, [viewParams.calcColumns, calcErrors]);
 
-  // The new UI shows each pivot row's count of rows (as the mock-up does),
-  // from the record count column, while that sums:
+  // Each pivot row shows its count of rows (as the mock-up does), from the
+  // record count column, while that sums:
   const pivotCountColumn =
-    newUI &&
     isPivoted &&
     baseSchema.columns.includes(REC_COLUMN) &&
     viewParams.getAggFn(baseSchema, REC_COLUMN) === "sum"
@@ -396,23 +351,14 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
       : undefined;
 
   const renderHeaderPanel = React.useMemo(
-    () =>
-      newUI
-        ? (column: string, panel: HeaderPanel, close: () => void) => (
-            <HeaderPanelContent
-              column={column}
-              panel={panel}
-              viewState={viewState}
-              stateRef={stateRef}
-              onClose={close}
-            />
-          )
-        : undefined,
+    () => (column: string, panel: HeaderPanel, close: () => void) => (
+      <HeaderPanelContent column={column} panel={panel} viewState={viewState} stateRef={stateRef} onClose={close} />
+    ),
     [viewState, stateRef]
   );
 
-  // The column selection (new UI), shared with the sidebar's list:
-  const selectedColumns = newUI ? viewState.colSel.sel : undefined;
+  // The column selection, shared with the sidebar's list:
+  const selectedColumns = viewState.colSel.sel;
   const onSelectColumn = React.useCallback(
     (column: string, how: "toggle" | "run", order: string[]) =>
       columnActions.updateSelection(
@@ -422,12 +368,9 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     [stateRef]
   );
 
-  // Colours by value (new UI), from each level's range of values:
+  // Colours by value, from each level's range of values:
   const levelStats = viewState.queryView?.levelStats;
   const colorings = React.useMemo(() => {
-    if (!newUI) {
-      return undefined;
-    }
     const schema = baseSchema;
     const nPivots = viewParams.vpivots.length;
     const cache = new Map<string, ColumnColoring | null>();
@@ -519,7 +462,7 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     renderHeaderMenu,
     renderHeaderPanel,
     selectedColumns,
-    onSelectColumn: newUI ? onSelectColumn : undefined,
+    onSelectColumn,
     columnColoring: colorings?.column,
     labelColoring: colorings?.label,
     labelHeader,
@@ -538,14 +481,7 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     embedded,
   };
 
-  switch (gridImpl) {
-    case "glide":
-      return <GlideDataGrid {...dataGridProps} />;
-    case "dom":
-      return <DomDataGrid {...dataGridProps} />;
-    default:
-      return <DataGrid {...dataGridProps} />;
-  }
+  return <DomDataGrid {...dataGridProps} />;
 };
 
 // TODO: It might be better to move this memoization down a level into DataGrid,

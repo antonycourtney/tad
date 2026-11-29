@@ -29,19 +29,6 @@ function config(nodeEnv) {
           exclude: [/node_modules\/export-to-csv/],
         },
         {
-          test: /\.less$/,
-          use: ["style-loader", "css-loader", "less-loader"],
-        },
-        {
-          test: /\.scss$/,
-          use: [
-            "style-loader",
-            "css-loader",
-            "resolve-url-loader",
-            "sass-loader",
-          ],
-        },
-        {
           test: /\.css$/,
           use: ["style-loader", "css-loader"],
         },

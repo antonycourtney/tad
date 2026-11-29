@@ -1,5 +1,5 @@
 /*
- * Test driver for Tad's DOM grid (tadviewer DomDataGrid, TAD_GRID=dom).
+ * Test driver for Tad's grid (tadviewer DomDataGrid).
  *
  * The grid is ordinary DOM: rows are [data-row] elements and cells are
  * [data-col] elements inside them, so cell text and positions come straight
