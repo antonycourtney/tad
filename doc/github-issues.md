@@ -1,0 +1,241 @@
+# GitHub issues: a review for the next release (2026-11-29)
+
+There are 160 open issues and 4 open pull requests. Each was checked against master: the new UI, DuckDB 2.0.1 and Electron 45. Where an issue had a sample file or sample data, it was opened the way Tad opens it, with DuckDB 2.0.1. Nothing on GitHub has been changed yet.
+
+| Group | Issues | What to do |
+|---|---|---|
+| Packaging and distribution | 11 | Most of it belongs in the next release (§1) |
+| Bugs still on master | 13 | Fix before the release (§2) |
+| Opening and importing files | 15 | Two clusters need a design pass (§3) |
+| Features for the new UI | 19 | Requests still open (§4) |
+| Website and docs | 3 | Refresh for the new UI (§5) |
+| Close now | 36 | Obsolete, answered, or done in 0.14 (§7) |
+| Close as duplicates | 27 | Each points at the issue that stays open (§7) |
+| Close when the next release ships | 29 | Fixed on master (§7) |
+| For you to decide | 7 | Probably "not planned" (§8) |
+
+The four pull requests are in §6.
+
+## 1. Packaging and distribution
+
+The 0.14.0 downloads so far:
+
+| Asset | Downloads |
+|---|---|
+| Windows installer | 35,870 |
+| macOS, Apple silicon (.dmg) | 20,178 |
+| .deb | 7,942 |
+| macOS, Intel (.dmg) | 6,933 |
+| .rpm | 471 |
+| .tar.bz2 | 278 |
+
+Homebrew maintains its own cask (`brew install --cask tad`), so macOS is covered there too.
+
+**Updates on Windows and Linux.** The Mac's update feed (`latest-mac.yml`) has been fetched 15,833 times, but Windows's (`latest.yml`) only 145 times. That suggests the Windows app doesn't check for updates on its own. Nor can Windows and Linux users see which version they're running, because About and Check for Updates are only in the Mac's Tad menu ([#72](https://github.com/antonycourtney/tad/issues/72), [#258](https://github.com/antonycourtney/tad/issues/258)).
+
+**Recommended, in order:**
+1. **Rename the Linux package to `tad-viewer`** ([#250](https://github.com/antonycourtney/tad/issues/250), +8; duplicates [#193](https://github.com/antonycourtney/tad/issues/193) and [#228](https://github.com/antonycourtney/tad/issues/228)).
+   - Since Debian 12 and Ubuntu 22.04, those distributions ship an unrelated `tad` package (a JavaScript test runner) with a higher version number. `apt upgrade` replaces Tad with it.
+   - electron-builder sets the name with `deb.packageName` and `rpm.packageName`.
+   - Check that the `tad` command doesn't collide with that package's files. If electron-builder allows it, also move the install from `/opt/Tad` to a lowercase directory ([#176](https://github.com/antonycourtney/tad/issues/176)).
+   - Plan the upgrade from 0.14's `tad` package, since both packages would install `/opt/Tad`.
+2. **Flatpak on Flathub** ([#226](https://github.com/antonycourtney/tad/issues/226), +2; duplicate [#262](https://github.com/antonycourtney/tad/issues/262)). It's the most requested Linux channel: one package for every distribution, with updates.
+   - Flathub builds from a manifest in its own repository. Electron apps there usually repackage the release's Linux build on the Electron base app.
+   - It needs PNG icons ([#118](https://github.com/antonycourtney/tad/issues/118)), a desktop file and AppStream metadata.
+   - electron-builder also has a `flatpak` target, for building one locally.
+3. **openSUSE's rpm dependency** ([#259](https://github.com/antonycourtney/tad/issues/259)). The rpm requires `libuuid`, which openSUSE calls `libuuid1`. electron-builder's `rpm.depends` can replace the default list.
+4. **A portable Windows build** ([#76](https://github.com/antonycourtney/tad/issues/76), +7; duplicate [#301](https://github.com/antonycourtney/tad/issues/301), +3), for users without admin rights. electron-builder has a `portable` target; a zip would also do.
+5. **ARM builds** ([#303](https://github.com/antonycourtney/tad/issues/303)): an arm64 .deb and Windows on ARM. The Mac already has arm64 builds (`npm run dist-arm64`).
+6. **About and Check for Updates on Windows and Linux** ([#72](https://github.com/antonycourtney/tad/issues/72), [#258](https://github.com/antonycourtney/tad/issues/258)), in the Help menu. Pull request [#138](https://github.com/antonycourtney/tad/issues/138) did this in 2019, but for a file that no longer exists.
+7. **Icons.**
+   - The Mac icon's rounded square fills its whole 1024-pixel canvas. Since macOS 11, icons sit inside a margin on Apple's grid, so Tad's looks bigger than its neighbours in the Dock ([#282](https://github.com/antonycourtney/tad/issues/282)). Redraw it on the grid.
+   - Add PNG sizes for Linux ([#118](https://github.com/antonycourtney/tad/issues/118)). Flatpak needs them too.
+8. **Publish the viewer on npm** ([#220](https://github.com/antonycourtney/tad/issues/220)). None of Tad's packages (`tadviewer`, `reltab`, `reltab-duckdb`, `aggtree`) is on npm.
+   - That would let other tools embed the viewer: the request came from the Galaxy project.
+   - It's also the first step towards a VS Code extension ([#218](https://github.com/antonycourtney/tad/issues/218)).
+   - It's a lower priority than 1–7.
+
+conda ([#206](https://github.com/antonycourtney/tad/issues/206)) and Homebrew on Linux ([#304](https://github.com/antonycourtney/tad/issues/304)) aren't recommended (§8).
+
+## 2. Bugs still on master
+
+| Issue | What happens | Fix | Size |
+|---|---|---|---|
+| [#277](https://github.com/antonycourtney/tad/issues/277) (+4) | **Tad can't open .sqlite files** (since 0.14). The desktop app sends them to a `sqlite` data source that it no longer registers: `reltab-sqlite` isn't one of its dependencies. | Open them through DuckDB's sqlite extension (`ATTACH … (TYPE sqlite)`). That also brings back their table list ([#67](https://github.com/antonycourtney/tad/issues/67)). | Small–medium |
+| [#260](https://github.com/antonycourtney/tad/issues/260) | **File names go into SQL unquoted** (duplicates [#135](https://github.com/antonycourtney/tad/issues/135), [#154](https://github.com/antonycourtney/tad/issues/154), [#293](https://github.com/antonycourtney/tad/issues/293)). On DuckDB 2.0.1, `all.csv`, `where.csv` and `order.csv` fail with "syntax error at or near …". A path with an apostrophe breaks the quoted path. | Quote the table name as an identifier, and escape paths as string literals. Parquet export's `COPY` needs the same. | Small |
+| [#292](https://github.com/antonycourtney/tad/issues/292) | **A column named `_id` shows row numbers.** The viewer stores each row's index as `_id` on the row, which overwrites the data. Other internal names (`_depth`, `_pivot`, `Rec`) have the same risk. | Keep internal fields in a namespace that no column name can use. | Small–medium |
+| [#9](https://github.com/antonycourtney/tad/issues/9) (+3) | **The Rec column** (a 1 on every row) is added to every table and shown by default, and users take it for their data (duplicate [#288](https://github.com/antonycourtney/tad/issues/288), +2). | The pivot column now shows each group's count, so Rec doesn't need to be shown. Hide it by default, and name it so it can't clash with a column called Rec. This changes what users see, so it's your call. | Small |
+| [#227](https://github.com/antonycourtney/tad/issues/227) | **Quick Start crashes the second time it's opened.** `quickStart.ts` registers its IPC handlers each time it opens the window, and Electron throws on the second registration. | Register them once. (The Quick Start's content also needs rewriting, §5.) | Small |
+| [#210](https://github.com/antonycourtney/tad/issues/210) | **Every start runs `INSTALL httpfs` over the network** (duplicate [#196](https://github.com/antonycourtney/tad/issues/196)). Behind a proxy, or offline, opening a file waits for it to time out: a minute, in one report. | Load it only for `s3://` and `http(s)://` paths, or ship it with the app. | Small |
+| [#129](https://github.com/antonycourtney/tad/issues/129) | **The `tad` command opens a new copy of the app each time** on the Mac, so the Dock fills with Tads. `tad.sh` passes `open -n`. | The app has a single-instance lock now, so drop `-n`. | Small |
+| [#122](https://github.com/antonycourtney/tad/issues/122) | **⌘H doesn't hide Tad.** The Mac's Tad menu has only About, Check for Updates and Quit. | Add the standard Hide, Hide Others, Show All and Services items. | Small |
+| [#63](https://github.com/antonycourtney/tad/issues/63) | **Help › Send Feedback / Bug Reports opens a `mailto:` link**, which opens unexpected mail apps on Windows. | Open the GitHub issues page. | Small |
+| [#305](https://github.com/antonycourtney/tad/issues/305) | **An error in one window can close every window.** An uncaught exception in the main process shows an error and then quits the app. | Find which open errors take that path, and close only their window. | Small |
+| [#217](https://github.com/antonycourtney/tad/issues/217) | **CSV export probably writes timestamps as numbers.** Rows are formatted in JavaScript on their way out. | Export with DuckDB's `COPY`, as Parquet export already does. That's faster too. | Small |
+| [#146](https://github.com/antonycourtney/tad/issues/146) | On Linux, cancelling the first Open dialog leaves Tad running with no window. Needs checking. | | Small |
+| [#279](https://github.com/antonycourtney/tad/issues/279) | On Linux Mint, opening a CSV by double-click shows "write EPIPE", probably from logging to a closed stdout. Needs checking. | | Small |
+
+## 3. Opening and importing files
+
+**What the DuckDB upgrade fixed.** Each issue's sample was opened as Tad opens it, with `read_csv_auto` on DuckDB 2.0.1. The header and the types now come out right for:
+- [#68](https://github.com/antonycourtney/tad/issues/68), [#111](https://github.com/antonycourtney/tad/issues/111), [#139](https://github.com/antonycourtney/tad/issues/139), [#174](https://github.com/antonycourtney/tad/issues/174) and [#246](https://github.com/antonycourtney/tad/issues/246) (their samples);
+- [#189](https://github.com/antonycourtney/tad/issues/189) (its real file);
+- [#241](https://github.com/antonycourtney/tad/issues/241) (its attached file).
+
+**Still wrong:**
+- A row with extra fields makes the whole file one column ([#117](https://github.com/antonycourtney/tad/issues/117), [#119](https://github.com/antonycourtney/tad/issues/119)).
+- "NA" makes a number column text ([#202](https://github.com/antonycourtney/tad/issues/202)).
+
+**Recommended:**
+- **Import options for CSV** ([#241](https://github.com/antonycourtney/tad/issues/241), +2, kept open as the umbrella).
+  - **Duplicates to close into it:** [#107](https://github.com/antonycourtney/tad/issues/107), [#113](https://github.com/antonycourtney/tad/issues/113), [#117](https://github.com/antonycourtney/tad/issues/117), [#119](https://github.com/antonycourtney/tad/issues/119), [#168](https://github.com/antonycourtney/tad/issues/168), [#201](https://github.com/antonycourtney/tad/issues/201), [#202](https://github.com/antonycourtney/tad/issues/202), [#236](https://github.com/antonycourtney/tad/issues/236) and [#252](https://github.com/antonycourtney/tad/issues/252), plus the quote-character half of [#285](https://github.com/antonycourtney/tad/issues/285).
+  - **The options:** whether there's a header row, the delimiter, quote and escape characters, lines to skip, the encoding, NULL strings (such as NA), rows with extra fields, and skipping bad lines. Each one is a `read_csv` parameter.
+  - **Where:** when an import fails, next to DuckDB's error message ([#265](https://github.com/antonycourtney/tad/issues/265)), and from the data sources panel.
+  - It needs a design pass and a mock-up board. Medium.
+- **Column types** ([#70](https://github.com/antonycourtney/tad/issues/70), +3; duplicates [#18](https://github.com/antonycourtney/tad/issues/18) and [#136](https://github.com/antonycourtney/tad/issues/136)): choose a column's type, such as text to keep the leading zeros in IDs and phone numbers. Medium. It's part of the same design.
+- **Error messages** ([#265](https://github.com/antonycourtney/tad/issues/265)): say why a file didn't open (a bad encoding, a bad line) in the window, not just in the log.
+- **File types** ([#299](https://github.com/antonycourtney/tad/issues/299); duplicates [#114](https://github.com/antonycourtney/tad/issues/114), [#211](https://github.com/antonycourtney/tad/issues/211), [#276](https://github.com/antonycourtney/tad/issues/276)): recognise Parquet by its contents (Parquet files start with `PAR1`), accept `.pq` and `.parq`, and add "All files" to the Open dialog. Small.
+- **Several Parquet files as one table** ([#261](https://github.com/antonycourtney/tad/issues/261); duplicates [#200](https://github.com/antonycourtney/tad/issues/200), [#274](https://github.com/antonycourtney/tad/issues/274)): a directory, a glob, or a Spark-style `x.parquet` folder, using `read_parquet`'s list and glob forms. Medium.
+  - [#197](https://github.com/antonycourtney/tad/issues/197) (a directory's files aren't listed) needs checking in the new data sources panel.
+- **New formats:** JSON and NDJSON ([#86](https://github.com/antonycourtney/tad/issues/86), +3) with `read_json`, and Excel ([#251](https://github.com/antonycourtney/tad/issues/251)) with DuckDB's excel extension. Small each.
+- **Data from stdin** ([#85](https://github.com/antonycourtney/tad/issues/85), +8): `some-command | tad` saves stdin to a temporary file and opens that. Small.
+- **Reload** ([#212](https://github.com/antonycourtney/tad/issues/212)): a Reload command that reads the file again. Also check that Tad doesn't keep the file locked on Windows. Small–medium.
+- **DuckDB schemas** ([#248](https://github.com/antonycourtney/tad/issues/248)): a `.duckdb` file lists only the tables in its main schema (`PRAGMA show_tables`). List every schema's tables. Small.
+- **Large files** ([#156](https://github.com/antonycourtney/tad/issues/156), [#187](https://github.com/antonycourtney/tad/issues/187)): measure the new release on 1–10 GB CSV and Parquet files, fix what breaks, and document the limits.
+- **Lower priority:**
+  - microsecond timestamps ([#221](https://github.com/antonycourtney/tad/issues/221));
+  - the types of partition columns in hive-partitioned Parquet ([#286](https://github.com/antonycourtney/tad/issues/286)).
+
+## 4. Features for the new UI
+
+| Issue | Request | Now | Recommendation |
+|---|---|---|---|
+| [#159](https://github.com/antonycourtney/tad/issues/159) (+14) | Dark mode | The new UI has dark colours, but only under Blueprint's `bp4-dark` class, which nothing sets. | Follow the system's appearance, after phase 7 removes Blueprint. It needs a design pass. Medium. |
+| [#144](https://github.com/antonycourtney/tad/issues/144) | Export what's on screen (duplicate [#190](https://github.com/antonycourtney/tad/issues/190), +3) | Export writes every column of the filtered rows. | Offer "the view as shown" (the shown columns, the pivot, column pivots) next to "the filtered rows". Medium. |
+| [#92](https://github.com/antonycourtney/tad/issues/92) (+1) | Read long text (duplicate [#140](https://github.com/antonycourtney/tad/issues/140)) | Long values are cut off in the cell. | Show a cut-off cell's full value, in a tooltip or in a popover on double-click. Small. |
+| [#232](https://github.com/antonycourtney/tad/issues/232) | Copy with headers | ⌘A then ⌘C copies tab-separated values, without the headers. | Add "Copy with headers". Small. |
+| [#131](https://github.com/antonycourtney/tad/issues/131) | Filter on aggregates | Not possible: filters apply to the rows. | A `HAVING` filter. Medium; it goes with phase 6's formulas over aggregates. |
+| [#185](https://github.com/antonycourtney/tad/issues/185) | `sum(a) / sum(b)` | Calculated columns are in. | This is phase 6's proposal 1. Close it when that's built. |
+| [#297](https://github.com/antonycourtney/tad/issues/297) | Percentiles | The aggregations are Avg, Count, Min, Max, Sum, the single value (uniq) and Count distinct. | Add Median and percentiles. The "By rank" colour scale needs percentiles too. Small. |
+| [#198](https://github.com/antonycourtney/tad/issues/198) (+1), [#285](https://github.com/antonycourtney/tad/issues/285), [#213](https://github.com/antonycourtney/tad/issues/213) | Search every column, regex filters, typed filters | Text filters match one column: begins with, ends with or contains, ignoring case. | Start with an "Any column contains" search in the filter bar. Small–medium. |
+| [#175](https://github.com/antonycourtney/tad/issues/175) (+1) | Number formats from the locale | Numbers always use US separators. | Use the system's locale. Small–medium. |
+| [#134](https://github.com/antonycourtney/tad/issues/134) | Line numbers | None. | Add the file's row number at import, as a hidden column. Small. [#65](https://github.com/antonycourtney/tad/issues/65) (a column's position) is lower priority. |
+| [#300](https://github.com/antonycourtney/tad/issues/300) | Highlight rows | A click selects cells. | Highlight the focused row across the grid. Small. |
+| [#268](https://github.com/antonycourtney/tad/issues/268) | Pivoting a real column | | Check that pivot labels use the column's format in the new UI. |
+
+**Lower priority:**
+- saved filters ([#287](https://github.com/antonycourtney/tad/issues/287));
+- link text for URLs ([#264](https://github.com/antonycourtney/tad/issues/264));
+- choosing fonts ([#298](https://github.com/antonycourtney/tad/issues/298));
+- turning the web server's Snowflake and BigQuery sources on and off with environment variables ([#223](https://github.com/antonycourtney/tad/issues/223)).
+
+## 5. Website and docs
+
+- **The Quick Start describes the old UI** (the pivot icon, the sidebar). Rewrite it for the new UI and put it on the website ([#173](https://github.com/antonycourtney/tad/issues/173)).
+- **The website** (`doc/site`):
+  - new screenshots;
+  - the navbar on phones ([#165](https://github.com/antonycourtney/tad/issues/165));
+  - the MailChimp sign-up form ([#88](https://github.com/antonycourtney/tad/issues/88)): check that it still works, or remove it.
+- **Document the large-file limits** ([#156](https://github.com/antonycourtney/tad/issues/156)), once they're measured (§3).
+
+## 6. Pull requests
+
+| Pull request | Recommendation |
+|---|---|
+| [#283](https://github.com/antonycourtney/tad/issues/283), JSON for objects and lists | Master already shows objects and lists as JSON in the new grid. Check a Parquet file with structs ([#273](https://github.com/antonycourtney/tad/issues/273)), then close this as superseded. |
+| [#222](https://github.com/antonycourtney/tad/issues/222), timestamps as strings | Written for the old DuckDB driver. Close it, and keep [#221](https://github.com/antonycourtney/tad/issues/221) open. |
+| [#138](https://github.com/antonycourtney/tad/issues/138), About on Windows | Changes `app/appMenu.js`, which no longer exists. Close it, and fix [#72](https://github.com/antonycourtney/tad/issues/72) instead. |
+| [#231](https://github.com/antonycourtney/tad/issues/231), Dependabot: node-fetch in tadweb-server | Node has `fetch` built in now. Drop node-fetch from `testClient.ts` and close this. |
+
+## 7. Issues to close
+
+### Close now (36)
+
+| Issue | Why |
+|---|---|
+| [#10](https://github.com/antonycourtney/tad/issues/10) | Flow prop types: the code is TypeScript now. |
+| [#13](https://github.com/antonycourtney/tad/issues/13) | Reviving reltab-local: obsolete. |
+| [#16](https://github.com/antonycourtney/tad/issues/16) | Date and time types: DuckDB reads them, and Tad formats them. |
+| [#25](https://github.com/antonycourtney/tad/issues/25) | A query monitor window: `--show-queries` covers it. |
+| [#27](https://github.com/antonycourtney/tad/issues/27) | A source view with a splitter: an idea for the old UI. |
+| [#35](https://github.com/antonycourtney/tad/issues/35) | The sidebar's animation: that sidebar is gone. |
+| [#42](https://github.com/antonycourtney/tad/issues/42) | A repro for `makeSingleInstance`: Tad uses `requestSingleInstanceLock` now. |
+| [#68](https://github.com/antonycourtney/tad/issues/68) | A header with spaces in it: opens correctly (tested). |
+| [#69](https://github.com/antonycourtney/tad/issues/69) | RPM builds: the releases include one (0.14.0 does). Flatpak is [#226](https://github.com/antonycourtney/tad/issues/226). |
+| [#73](https://github.com/antonycourtney/tad/issues/73), [#124](https://github.com/antonycourtney/tad/issues/124) | Ubuntu 14.04 and Debian 8 with 2017 builds. |
+| [#74](https://github.com/antonycourtney/tad/issues/74), [#91](https://github.com/antonycourtney/tad/issues/91), [#115](https://github.com/antonycourtney/tad/issues/115) | Import errors from the SQLite days: Tad imports with DuckDB now. |
+| [#77](https://github.com/antonycourtney/tad/issues/77) | A .tad file that wouldn't load (2017, never reproduced). The .tad format has changed since. |
+| [#80](https://github.com/antonycourtney/tad/issues/80) | Export the filtered rows: done (File › Export…, as CSV or Parquet). Exporting the pivot is [#144](https://github.com/antonycourtney/tad/issues/144). |
+| [#90](https://github.com/antonycourtney/tad/issues/90) | Windows 10 and its temporary directory (2017). |
+| [#95](https://github.com/antonycourtney/tad/issues/95) | Types guessed from the first rows: Tad retries a failed import with a full scan. |
+| [#97](https://github.com/antonycourtney/tad/issues/97) | How Tad differs from Excel: answered. |
+| [#125](https://github.com/antonycourtney/tad/issues/125) | Bigger text: View › Zoom In. Choosing the font is [#298](https://github.com/antonycourtney/tad/issues/298). |
+| [#133](https://github.com/antonycourtney/tad/issues/133) | "Unknown operator: ENDS": "ends with" works now. |
+| [#137](https://github.com/antonycourtney/tad/issues/137) | Zooming: View › Zoom In and Zoom Out. |
+| [#141](https://github.com/antonycourtney/tad/issues/141) | The rpm on CentOS 7 (2020). CentOS 7 is past its end of life. |
+| [#145](https://github.com/antonycourtney/tad/issues/145) | A crash when dragging in the old sort box. |
+| [#148](https://github.com/antonycourtney/tad/issues/148) | Why ffmpeg: answered (Electron includes it). |
+| [#149](https://github.com/antonycourtney/tad/issues/149) | An empty issue. |
+| [#151](https://github.com/antonycourtney/tad/issues/151) | A CSV parse error from the 2020 parser, which DuckDB has replaced. |
+| [#152](https://github.com/antonycourtney/tad/issues/152) | Building sqlite3 (2020): the desktop app no longer builds it. See `doc/building.md`. |
+| [#158](https://github.com/antonycourtney/tad/issues/158) | Line endings: Tad reads all of them, and it's unclear what else was wanted. |
+| [#160](https://github.com/antonycourtney/tad/issues/160) | Decimal places: Format › Custom sets them (and did in 0.14). |
+| [#184](https://github.com/antonycourtney/tad/issues/184) | Ubuntu 18.04, past its end of life. |
+| [#191](https://github.com/antonycourtney/tad/issues/191) | Export as Parquet: in 0.14. |
+| [#214](https://github.com/antonycourtney/tad/issues/214) | Case-insensitive filters: text filters ignore case. |
+| [#215](https://github.com/antonycourtney/tad/issues/215) | Settings from the command line: no reply to the question asked in 2023. |
+| [#255](https://github.com/antonycourtney/tad/issues/255) | VSync lines in the log: harmless Chromium logging. |
+| [#294](https://github.com/antonycourtney/tad/issues/294) | Python 3.12 and 3.13: no description. |
+
+### Close as duplicates (27)
+
+| Keep open | Close as its duplicates |
+|---|---|
+| [#250](https://github.com/antonycourtney/tad/issues/250) (the Linux package's name) | [#193](https://github.com/antonycourtney/tad/issues/193), [#228](https://github.com/antonycourtney/tad/issues/228) |
+| [#226](https://github.com/antonycourtney/tad/issues/226) (Flatpak) | [#262](https://github.com/antonycourtney/tad/issues/262) |
+| [#76](https://github.com/antonycourtney/tad/issues/76) (portable Windows build) | [#301](https://github.com/antonycourtney/tad/issues/301) |
+| [#9](https://github.com/antonycourtney/tad/issues/9) (the Rec column) | [#288](https://github.com/antonycourtney/tad/issues/288) |
+| [#260](https://github.com/antonycourtney/tad/issues/260) (file names in SQL) | [#135](https://github.com/antonycourtney/tad/issues/135), [#154](https://github.com/antonycourtney/tad/issues/154), [#293](https://github.com/antonycourtney/tad/issues/293) |
+| [#70](https://github.com/antonycourtney/tad/issues/70) (column types) | [#18](https://github.com/antonycourtney/tad/issues/18), [#136](https://github.com/antonycourtney/tad/issues/136) |
+| [#299](https://github.com/antonycourtney/tad/issues/299) (file types) | [#114](https://github.com/antonycourtney/tad/issues/114), [#211](https://github.com/antonycourtney/tad/issues/211), [#276](https://github.com/antonycourtney/tad/issues/276) |
+| [#261](https://github.com/antonycourtney/tad/issues/261) (several Parquet files) | [#200](https://github.com/antonycourtney/tad/issues/200), [#274](https://github.com/antonycourtney/tad/issues/274) |
+| [#210](https://github.com/antonycourtney/tad/issues/210) (httpfs at startup) | [#196](https://github.com/antonycourtney/tad/issues/196) |
+| [#144](https://github.com/antonycourtney/tad/issues/144) (export the view) | [#190](https://github.com/antonycourtney/tad/issues/190) |
+| [#92](https://github.com/antonycourtney/tad/issues/92) (long text) | [#140](https://github.com/antonycourtney/tad/issues/140) |
+| [#241](https://github.com/antonycourtney/tad/issues/241) (import options) | [#107](https://github.com/antonycourtney/tad/issues/107), [#113](https://github.com/antonycourtney/tad/issues/113), [#117](https://github.com/antonycourtney/tad/issues/117), [#119](https://github.com/antonycourtney/tad/issues/119), [#168](https://github.com/antonycourtney/tad/issues/168), [#201](https://github.com/antonycourtney/tad/issues/201), [#202](https://github.com/antonycourtney/tad/issues/202), [#236](https://github.com/antonycourtney/tad/issues/236), [#252](https://github.com/antonycourtney/tad/issues/252) |
+
+### Close when the next release ships (29)
+
+- **Fixed by the new UI:**
+  - [#23](https://github.com/antonycourtney/tad/issues/23) (a search in the column list)
+  - [#34](https://github.com/antonycourtney/tad/issues/34) (the shelf chips' × buttons)
+  - [#44](https://github.com/antonycourtney/tad/issues/44) (a column keeps its place when it's shown again)
+  - [#45](https://github.com/antonycourtney/tad/issues/45) (column widths from the formatted values)
+  - [#98](https://github.com/antonycourtney/tad/issues/98) (group counts in the pivot column)
+  - [#127](https://github.com/antonycourtney/tad/issues/127) (⌘A and ⌘C)
+  - [#128](https://github.com/antonycourtney/tad/issues/128) (long column names)
+  - [#194](https://github.com/antonycourtney/tad/issues/194) (columns wide enough for their headers)
+  - [#116](https://github.com/antonycourtney/tad/issues/116) and [#132](https://github.com/antonycourtney/tad/issues/132) (a change interrupts a stale query, so changes don't queue up behind each other)
+  - [#171](https://github.com/antonycourtney/tad/issues/171) and [#183](https://github.com/antonycourtney/tad/issues/183) (copying and flicker in the old grid)
+  - [#278](https://github.com/antonycourtney/tad/issues/278) (the last row under the scroll bar; check it)
+  - [#271](https://github.com/antonycourtney/tad/issues/271) (histograms)
+  - [#291](https://github.com/antonycourtney/tad/issues/291) (column pivots)
+  - [#296](https://github.com/antonycourtney/tad/issues/296) (calculated columns)
+- **Fixed by DuckDB 2.0.1:**
+  - [#111](https://github.com/antonycourtney/tad/issues/111), [#139](https://github.com/antonycourtney/tad/issues/139), [#174](https://github.com/antonycourtney/tad/issues/174), [#189](https://github.com/antonycourtney/tad/issues/189) and [#246](https://github.com/antonycourtney/tad/issues/246) (tested)
+  - [#219](https://github.com/antonycourtney/tad/issues/219) and [#302](https://github.com/antonycourtney/tad/issues/302) (newer DuckDB database files)
+  - [#249](https://github.com/antonycourtney/tad/issues/249) (brotli and lz4 Parquet; check it)
+  - [#242](https://github.com/antonycourtney/tad/issues/242) (decimal values; check it)
+  - [#273](https://github.com/antonycourtney/tad/issues/273) (structs and lists; check it)
+- **Other:**
+  - [#130](https://github.com/antonycourtney/tad/issues/130) (filtering on decimals; check it)
+  - [#170](https://github.com/antonycourtney/tad/issues/170) (Tad not appearing on Ubuntu 22.04; check it on Linux)
+  - [#67](https://github.com/antonycourtney/tad/issues/67) (an SQLite file's tables, once [#277](https://github.com/antonycourtney/tad/issues/277) is fixed)
+
+## 8. For you to decide
+
+- **[#51](https://github.com/antonycourtney/tad/issues/51), editing CSVs** (+12). After exporting ([#80](https://github.com/antonycourtney/tad/issues/80), +23) and dark mode ([#159](https://github.com/antonycourtney/tad/issues/159), +14), it's the most voted-for request. But Tad is a viewer, and editing would change what it is. I'd close it as not planned, with that explanation.
+- **[#218](https://github.com/antonycourtney/tad/issues/218), a VS Code extension.** Not for now. Publishing the viewer on npm ([#220](https://github.com/antonycourtney/tad/issues/220)) would be the first step.
+- **[#206](https://github.com/antonycourtney/tad/issues/206) conda, and [#304](https://github.com/antonycourtney/tad/issues/304) Homebrew on Linux.** Flathub ([#226](https://github.com/antonycourtney/tad/issues/226)) covers Linux, and Homebrew's cask covers the Mac. I'd close them as not planned.
+- **[#109](https://github.com/antonycourtney/tad/issues/109), 32-bit Windows.** I'd close it as not planned.
+- **[#11](https://github.com/antonycourtney/tad/issues/11) (updating the pivot incrementally) and [#12](https://github.com/antonycourtney/tad/issues/12) (reltab allows a nested sort).** These are your own notes about the internals, from 2016 and 2017. Close them, or keep them as technical debt.
