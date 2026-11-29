@@ -108,6 +108,13 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     },
     [viewParams, stacked, baseSchema, pctChange]
   );
+  const getColumnLinker = React.useCallback(
+    (schema: reltab.Schema, cid: string) => {
+      const v = stacked?.valueOf[cid];
+      return v !== undefined ? viewParams.getColumnLinker(baseSchema, v) : viewParams.getColumnLinker(schema, cid);
+    },
+    [viewParams, stacked, baseSchema]
+  );
 
   const getColumnCssClassName = React.useCallback(
     (schema: reltab.Schema, cid: string) => {
@@ -490,6 +497,7 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
     showColumnHistograms,
     histoMap,
     getColumnFormatter,
+    getColumnLinker,
     getColumnCssClassName,
     pivotColumnDisplayName,
     showLoadingModal,

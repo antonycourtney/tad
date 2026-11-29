@@ -1,26 +1,11 @@
 import * as Immutable from "immutable";
-import * as he from "he";
-import urlRegex from "url-regex";
 import {
   CellFormatter,
+  CellLinker,
   ClickHandler,
   ClickHandlerAppContext,
   FormatOptions,
 } from "./FormatOptions";
-
-/*
- * TODO: move to tad-app
-const shell = require('electron').shell; // install this globally so we can access in generated a tag:
-window.tadOpenExternal = (url: string) => {
-  console.log('tadOpenExternal: ', url);
-  shell.openExternal(url);
-  return false;
-};
-*/
-
-(window as any).tadLinkNOP = (url: string) => {
-  return false;
-};
 
 export interface TextFormatOptionsProps {
   type: string;
@@ -32,23 +17,32 @@ const defaultTextFormatOptionsProps: TextFormatOptionsProps = {
   urlsAsHyperlinks: true,
 };
 
-const isValidURL = (s: string): boolean =>
-  urlRegex({
-    exact: true,
-  }).test(s);
+/**
+ * The web address a value is, or null: an http or https URL, written with
+ * its scheme and without spaces. (Only these are shown as links and opened.)
+ */
+export const webLink = (val: unknown): string | null => {
+  if (typeof val !== "string" || !/^https?:\/\/\S+$/i.test(val)) {
+    return null;
+  }
+  try {
+    const u = new URL(val);
+    return (u.protocol === "http:" || u.protocol === "https:") && u.hostname !== "" ? u.href : null;
+  } catch {
+    return null;
+  }
+};
 
-function stringify(value: any): string | null {
-  if (value === null) {
+/** A value as text: lists and structs as JSON. */
+export function stringify(value: any): string | null {
+  if (value === null || value === undefined) {
     return null;
   }
   switch (typeof value) {
     case "string":
       return value;
     case "object":
-      const ret = JSON.stringify(value, (_, v) =>
-        typeof v === "bigint" ? v.toString() : v
-      );
-      return ret;
+      return JSON.stringify(value, (_, v) => (typeof v === "bigint" ? v.toString() : v));
     default:
       return String(value);
   }
@@ -61,20 +55,13 @@ export class TextFormatOptions
   public readonly type!: string;
   public readonly urlsAsHyperlinks!: boolean;
 
+  /** The text of a value, as written. (The grid shows links as links: see getLinker.) */
   getFormatter(): CellFormatter {
-    const ff = (val?: any): string | undefined | null => {
-      if (this.urlsAsHyperlinks && val && isValidURL(val)) {
-        // Just return false from onclick handler to prevent default link handling
-        const ret = `<a href="${val}" onclick='return false;'>${val}</a>`;
-        return ret;
-      }
-      // Try to deal with non-string values for cell values like lists or maps
-      const valStr = stringify(val);
-      const fmtStr = valStr ? he.encode(valStr) : valStr;
-      return fmtStr;
-    };
+    return (val?: any) => stringify(val);
+  }
 
-    return ff;
+  getLinker(): CellLinker | null {
+    return this.urlsAsHyperlinks ? webLink : null;
   }
 
   getClassName(): string | null {
@@ -88,8 +75,9 @@ export class TextFormatOptions
       column: number,
       val: any
     ) => {
-      if (this.urlsAsHyperlinks && val && isValidURL(val)) {
-        appContext.openURL(val);
+      const link = this.urlsAsHyperlinks ? webLink(val) : null;
+      if (link !== null) {
+        appContext.openURL(link);
       }
     };
     return ch;

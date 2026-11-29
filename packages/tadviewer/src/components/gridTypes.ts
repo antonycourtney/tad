@@ -5,7 +5,7 @@ import type * as React from "react";
 import type * as reltab from "reltab";
 import type { ColumnColoring } from "../colorScales";
 import type { StackedHeader } from "../colPivots";
-import type { CellFormatter } from "../FormatOptions";
+import type { CellFormatter, CellLinker } from "../FormatOptions";
 import type { DataRow, PagedDataView } from "../PagedDataView";
 import type { Cell } from "./SelectionChangeData";
 import type { SimpleClipboard } from "./SimpleClipboard";
@@ -20,6 +20,8 @@ export interface DataGridProps {
   showColumnHistograms?: boolean;
   histoMap?: reltab.ColumnHistogramMap;
   getColumnFormatter: (schema: reltab.Schema, cid: string) => CellFormatter;
+  /** Which of a column's values are links (see FormatOptions.getLinker). */
+  getColumnLinker?: (schema: reltab.Schema, cid: string) => CellLinker | null;
   getColumnCssClassName: (schema: reltab.Schema, cid: string) => string | null;
   pivotColumnDisplayName?: string;
   isPivoted?: boolean;

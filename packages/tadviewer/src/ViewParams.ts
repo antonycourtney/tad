@@ -5,7 +5,7 @@ import type { AggSpec, ShowAs } from "aggtree";
 import { QueryExp, ColumnType } from "reltab"; // eslint-disable-line
 import * as reltab from "reltab"; // eslint-disable-line
 
-import { TextFormatOptions } from "./TextFormatOptions";
+import { stringify, TextFormatOptions } from "./TextFormatOptions";
 import { DateFormatOptions } from "./DateFormatOptions";
 import { NumFormatOptions } from "./NumFormatOptions";
 import { calcFormatter, calcInfo, isLabelColumn, totalsFormula, TotalsFormula } from "./calcColumns";
@@ -15,6 +15,7 @@ import type { ViewAgg } from "./components/ui/aggs";
 const plainPartFormat = (f: NumFormatOptions): NumFormatOptions => f.set("commas", false) as NumFormatOptions;
 import {
   CellFormatter,
+  CellLinker,
   ClickHandler,
   ClickHandlerAppContext,
   FormatOptions,
@@ -296,11 +297,16 @@ const defaultViewParamsProps: ViewParamsProps = {
   columnColors: {},
 };
 
+/**
+ * A value without a format of its own, as text: a list or struct as JSON
+ * (a BLOB, interval or other type as the column type writes it).
+ */
 const defaultCellFormatter =
   (ct: ColumnType): CellFormatter =>
-  (val?: any): string => {
-    return ct.stringRender(val);
-  };
+  (val?: any): string =>
+    val != null && typeof val === "object" && (Array.isArray(val) || Object.getPrototypeOf(val) === Object.prototype)
+      ? stringify(val) ?? ""
+      : ct.stringRender(val);
 
 const defaultClickHandler = (
   appContext: ClickHandlerAppContext,
@@ -574,6 +580,14 @@ export class ViewParams
     const ff: CellFormatter =
       cf != null ? cf.getFormatter(this.formatKind(schema, cid, baseSchema)) : defaultCellFormatter(ct);
     return ff;
+  }
+
+  /** Which of a column's values show as links (text columns with "URLs as links"), or null. */
+  getColumnLinker(schema: reltab.Schema, cid: string): CellLinker | null {
+    if (schema.columnType(cid).kind !== "string") {
+      return null;
+    }
+    return this.getColumnFormat(schema, cid)?.getLinker?.() ?? null;
   }
 
   getColumnClassName(schema: reltab.Schema, cid: string, baseSchema?: reltab.Schema): string | null {

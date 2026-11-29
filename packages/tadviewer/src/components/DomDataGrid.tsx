@@ -42,6 +42,7 @@ import "./DomDataGrid.css";
 import { LoadingOverlay } from "./ui/Dialogs";
 import { Calendar, Check, CircleHelp, Clock } from "./ui/icons";
 import type { StackedCell } from "../colPivots";
+import type { CellLinker } from "../FormatOptions";
 import {
   ArrowRightGlyph,
   ChevronDownGlyph,
@@ -82,6 +83,8 @@ interface ColumnMeta {
   /** reltab ColumnKind, or "pivot" / "hidden" for Tad's own columns */
   kind: string;
   formatter: (val: any) => string | null | undefined;
+  /** Which values are links, in a text column that shows links. */
+  linker?: CellLinker | null;
   /** CSS class names for cells, from getColumnCssClassName */
   cellClass: string;
   /** Colours by value, if the column has them. */
@@ -131,11 +134,6 @@ const measureText = (text: string, font: string): number => {
   const size = parseFloat(/([\d.]+)px/.exec(font)?.[1] ?? "12");
   return measureCtx.measureText(zeroed).width + digits * 0.025 * size;
 };
-
-const htmlText = (html: string): string =>
-  html.indexOf("<") < 0 && html.indexOf("&") < 0
-    ? html
-    : (new DOMParser().parseFromString(html, "text/html").body.textContent ?? "");
 
 interface GridFonts {
   cell: string;
@@ -204,9 +202,9 @@ function estimateColWidth(
       if (item._tad_isLeaf === false) {
         hasTotals = true;
       }
-      const [html] = cellContent(meta, val, true);
+      const { text } = cellContent(meta, val, true);
       // (bold allows for aggregate rows)
-      width = Math.max(width, measureText(htmlText(html), "600 " + fonts.cell));
+      width = Math.max(width, measureText(text, "600 " + fonts.cell));
     }
   }
   // (A plain column's header widens for its "by X" tag.)
@@ -256,37 +254,60 @@ const rawText = (val: any): string => {
 const escapeTsv = (s: string): string =>
   /[\t\r\n"]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 
-/**
- * HTML and extra class names for a cell. The column formatters produce HTML
- * (escaped text, or an <a> element for URLs), as they did for SlickGrid.
- */
-const cellContent = (
-  meta: ColumnMeta,
-  val: any,
-  isLeafRow: boolean
-): [string, string] => {
+/** What a cell shows: its text, and how (see CellText). */
+interface CellContent {
+  /** The text, as the column's format writes it (never markup). */
+  text: string;
+  /** Extra class names for the cell. */
+  extraClass: string;
+  /** A date or time, whose separators are dimmed. */
+  isDate?: boolean;
+  /** The web address the text links to. */
+  link?: string | null;
+}
+
+/** A cell's content and extra class names. The formatters return text, which the grid only ever sets as text. */
+const cellContent = (meta: ColumnMeta, val: any, isLeafRow: boolean): CellContent => {
   if (val == null) {
     // A NULL in a leaf row is a blank cell on a faint shade, as 0.14 left it
     // blank: told apart from an empty string, without "NULL" in every gap of
     // sparse data. An aggregate row's null usually means "no single value",
     // and a column pivot's that the row has another key: plain blanks.
-    return isLeafRow && !meta.spread ? ["", " tad-grid-null"] : ["", ""];
+    return { text: "", extraClass: isLeafRow && !meta.spread ? " tad-grid-null" : "" };
   }
   if (meta.kind === "boolean" && typeof val === "boolean") {
-    return [String(val), val ? " tad-grid-true" : " tad-grid-false"];
+    return { text: String(val), extraClass: val ? " tad-grid-true" : " tad-grid-false" };
   }
-  const fmt = meta.formatter(val);
-  if (fmt == null) {
-    return ["", ""];
+  const text = meta.formatter(val) ?? "";
+  return {
+    text,
+    extraClass: "",
+    isDate: DATE_KINDS.has(meta.kind),
+    link: text !== "" && meta.linker ? meta.linker(val) : null,
+  };
+};
+
+/** A cell's content as elements: a link, or text (a date's separators dimmed). */
+const CellText = ({ c }: { c: CellContent }) => {
+  if (c.link) {
+    return <a href={c.link}>{c.text}</a>;
   }
-  if (DATE_KINDS.has(meta.kind) && fmt.indexOf("<") < 0) {
-    // Dim the separators in dates and times:
-    return [
-      fmt.replace(/[-:]/g, (s) => `<span class="tad-grid-sep">${s}</span>`),
-      "",
-    ];
+  if (c.isDate && /[-:]/.test(c.text)) {
+    return (
+      <>
+        {c.text.split(/([-:])/).map((part, i) =>
+          i % 2 === 1 ? (
+            <span key={i} className="tad-grid-sep">
+              {part}
+            </span>
+          ) : (
+            part
+          )
+        )}
+      </>
+    );
   }
-  return [fmt, ""];
+  return <>{c.text}</>;
 };
 
 const TypeIcon = ({ kind }: { kind: string }) => {
@@ -482,7 +503,7 @@ const GridRow = React.memo(function GridRow({
         </div>
       );
     }
-    const [html, extraClass] = cellContent(meta, item[meta.cid], isLeafRow);
+    const content = cellContent(meta, item[meta.cid], isLeafRow);
     // Colours by value: from the range of the row's level (or the column's own range),
     // by the cell's value or, coloured by another column, that column's in the row:
     const coloring = meta.coloring;
@@ -490,34 +511,23 @@ const GridRow = React.memo(function GridRow({
     const color = coloring?.cell(srcVal, item._tad_depth ?? 1) ?? null;
     const cellStyle = color ? { ...style, background: color.bg, color: textOn(color) } : style;
     const colorClass = color ? " tad-grid-colored" : "";
-    // Most cells are plain text: set it as text rather than parsing HTML.
-    const isPlain = html.indexOf("<") < 0 && html.indexOf("&") < 0;
-    return isPlain ? (
+    const text = content.text;
+    return (
       <div
         key={ci.index}
         role="gridcell"
         aria-colindex={ci.index + 1}
         data-col={ci.index}
-        className={className + extraClass + colorClass}
+        className={className + content.extraClass + colorClass}
         style={cellStyle}
         title={
-          color && html !== ""
-            ? `${meta.tipName}: ${html}` + (coloring!.by !== null ? ` · ${coloring!.by}: ${coloring!.sourceText(srcVal)}` : "")
+          color && text !== ""
+            ? `${meta.tipName}: ${text}` + (coloring!.by !== null ? ` · ${coloring!.by}: ${coloring!.sourceText(srcVal)}` : "")
             : undefined
         }
       >
-        {html}
+        <CellText c={content} />
       </div>
-    ) : (
-      <div
-        key={ci.index}
-        role="gridcell"
-        aria-colindex={ci.index + 1}
-        data-col={ci.index}
-        className={className + extraClass + colorClass}
-        style={cellStyle}
-        dangerouslySetInnerHTML={{ __html: html }}
-      />
     );
   });
   return (
@@ -556,6 +566,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     showColumnHistograms,
     histoMap,
     getColumnFormatter,
+    getColumnLinker,
     getColumnCssClassName,
     pivotColumnDisplayName,
     isPivoted,
@@ -652,6 +663,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
         tipName: stacked?.names[cid] ?? title,
         kind: displayKind(schema.columnType(cid)),
         formatter: getColumnFormatter(schema, cid),
+        linker: getColumnLinker?.(schema, cid) ?? null,
         cellClass: cellClass && picked ? cellClass + " " + picked : cellClass || picked,
         coloring: columnColoring?.(cid) ?? null,
         spread: stacked?.valueOf[cid] !== undefined,
@@ -664,6 +676,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
     gridColIds,
     pivotColumnDisplayName,
     getColumnFormatter,
+    getColumnLinker,
     getColumnCssClassName,
     previewColumn,
     stacked,
