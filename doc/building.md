@@ -89,7 +89,7 @@ With those running continuously, you should be able to just hit reload in your b
 
 ## Unit Tests
 
-`npm test` at the top level runs the unit tests of `reltab`, `aggtree`, `reltab-sqlite`, `reltab-duckdb` and `tadviewer`; these don't need any credentials. (The cloud drivers' tests do, and `reltab-duckdb`'s own `npm test` expects an AWS profile for its S3 tests.) CI runs these on every push to master, along with the UI tests below on Linux and Windows.
+`npm test` at the top level runs the unit tests of `reltab`, `aggtree`, `reltab-sqlite`, `reltab-duckdb` and `tadviewer`; these don't need any credentials. (The cloud drivers' tests do, and `reltab-duckdb`'s own `npm test` expects an AWS profile for its S3 tests.) CI runs these on every push to master, along with the UI tests below on Linux, Windows and macOS.
 
 ## UI Tests (desktop app)
 

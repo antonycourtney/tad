@@ -4,8 +4,9 @@
 # publish to GitHub Releases (`npm run dist` = electron-builder --publish=never).
 # The installers are attached to each run as pipeline artifacts.
 #
-# Every job runs the unit tests (`npm test`). The Linux and Windows jobs then
-# run the desktop app's UI tests (packages/tad-app/e2e); their results show in
+# Every build job runs the unit tests (`npm test`). The Linux and Windows jobs
+# then run the desktop app's UI tests (packages/tad-app/e2e), and on macOS
+# they run in a job of their own (macOS_UI_tests); their results show in
 # the run's Tests tab, and on failure e2e-results/ (screenshots, accessibility
 # snapshots) is attached as an artifact. The UI tests run against the new UI,
 # the default; the Linux job also runs them against the old one
@@ -175,3 +176,35 @@ jobs:
         inputs:
           pathToPublish: $(Build.ArtifactStagingDirectory)
           artifactName: MacOSBuildOutputs
+
+  # The UI tests on macOS, in a job of their own, so that they run alongside
+  # macOS_latest's signed and notarized build instead of after it. (They run
+  # against the built app, dist/, and don't need the packaged one.)
+  - job: macOS_UI_tests
+    timeoutInMinutes: 45
+    pool:
+      vmImage: macOS-latest
+    steps:
+      - task: NodeTool@0
+        inputs:
+          versionSpec: 22.x
+        displayName: "Use node.js 22"
+      - script: npm ci
+        displayName: "Install npm workspace dependencies"
+      - script: "node ./tools/buildAll.js"
+        displayName: "Build all packages"
+      - script: npx playwright test
+        workingDirectory: packages/tad-app
+        displayName: "UI tests"
+        env: { CI: "true" }
+      - task: PublishTestResults@2
+        condition: succeededOrFailed()
+        inputs:
+          testResultsFormat: JUnit
+          testResultsFiles: packages/tad-app/e2e-results/junit.xml
+          testRunTitle: "UI tests (macOS)"
+      - task: PublishBuildArtifacts@1
+        condition: failed()
+        inputs:
+          pathToPublish: packages/tad-app/e2e-results
+          artifactName: MacOSUITestResults
