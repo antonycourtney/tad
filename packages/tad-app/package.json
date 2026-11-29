@@ -89,6 +89,16 @@
     "afterPack": "./tools/afterPack.js",
     "afterSign": "./tools/notarize.js",
     "buildNumber": "1",
+    "deb": {
+      "packageName": "tadviewer",
+      "fpm": [
+        "--conflicts",
+        "tad (<< 1.0)",
+        "--replaces",
+        "tad (<< 1.0)"
+      ],
+      "artifactName": "tadviewer_${version}_${arch}.${ext}"
+    },
     "directories": {
       "buildResources": "buildRes",
       "output": "release"
@@ -144,6 +154,7 @@
       }
     ],
     "linux": {
+      "synopsis": "Viewer for CSV, Parquet and other tabular data",
       "target": [
         "deb",
         "rpm",
@@ -165,6 +176,24 @@
     "nsis": {
       "oneClick": false
     },
-    "productName": "Tad"
+    "portable": {
+      "artifactName": "${productName}-${version}-portable.${ext}"
+    },
+    "productName": "Tad",
+    "rpm": {
+      "packageName": "tadviewer",
+      "fpm": [
+        "--replaces",
+        "tad < 1.0"
+      ],
+      "artifactName": "tadviewer-${version}.${arch}.${ext}"
+    },
+    "win": {
+      "icon": "winIcon.png",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    }
   }
 }

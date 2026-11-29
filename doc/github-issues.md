@@ -310,6 +310,14 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
 - #144: File › Export… offers "Filtered rows" (as before: every column) or "The view as shown". The view as shown is the grid's rows in its order: a pivot's rows as they are open, with the totals row if shown. Its columns are the pivot's columns, the count of rows ("Rows"), then the grid's columns, a column pivot's under names such as "quantity in Country 00". A pivot column is blank on the rows above its level. Values are exported raw, not as formatted.
 - #159: dark mode follows the system's appearance. `followSystemAppearance` (colorScheme.ts) sets `tad-dark` on the root element, which switches the colour tokens that were under Blueprint's `bp4-dark`. The page, the browser's own controls and the window's background before it paints follow too. Primary buttons get dark text on the dark mode's light blue.
 - #223: the web server turns BigQuery and Snowflake on with `TAD_BIGQUERY=1` and `TAD_SNOWFLAKE=1`, as well as the `--bigquery` and `--snowflake` flags. Both are off by default.
+- **Packaging** (electron-builder config):
+  - #250: the Linux packages are named `tadviewer`, and so are their files (`tadviewer_<version>_amd64.deb`, `tadviewer-<version>.x86_64.rpm`). The .deb declares `Conflicts` and `Replaces: tad (<< 1.0)`, and the .rpm `Obsoletes: tad < 1.0`, so an upgrade replaces 0.14's `tad` package and leaves Debian's test runner (3.x) alone. The command stays `tad`. A .deb built locally showed the control fields. The website's .deb link needs the new name at the next release.
+  - Their description has a summary line: "Viewer for CSV, Parquet and other tabular data".
+  - #259: electron-builder 26 already writes `(libuuid or libuuid1)` in the rpm's dependencies, so openSUSE's name is covered.
+  - #76: a portable Windows build (`Tad-<version>-portable.exe`) alongside the installer.
+  - #282: the Mac icon is redrawn on Apple's grid: the artwork in an 824-pixel rounded square, centred on the 1024-pixel canvas, with a soft shadow.
+  - #118: PNG icons from 16 to 512 pixels (`buildRes/icons`), for Linux packages and packagers, in the same new shape.
+  - Windows keeps its full-bleed icon (`buildRes/winIcon.png`, the old artwork).
 - #9: the record count column, Rec, is hidden when a table opens. It's still in the column list, where it can be shown, and the pivot column's counts come from it. A table with its own column named Rec gets no record count column, so the two don't clash.
 
 **Decided:**
@@ -325,6 +333,8 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
 - **#198:** a chip of the filter bar rather than a separate search box, which the mock-up doesn't have. It searches the text columns only, without DuckDB's full-text index. Numbers have ranges, and a CAST on every column would make every search scan them all. The columns are fixed when the chip is made, so a saved view searches the same columns.
 - **#144:** the dialog's default stays "Filtered rows", so Export does what it did. A pivot's levels are separate columns rather than one indented label column, so the file can be sorted and filtered elsewhere.
 - **#159:** the mock-up has no dark board, so the existing dark tokens are the design. Every surface was checked in dark screenshots: grid, sidebar, card, filter popover, header menu, dialog, data sources. There's no in-app switch. Tad follows the system, and embedded, the host page sets `tad-dark` itself.
+- **#176, a lowercase install folder:** not done. electron-builder installs to `/opt/<productName>`, and `productName` applies to every platform, so `/opt/tadviewer` would also rename the Mac and Windows apps.
+- **#303, ARM builds:** not done. A Linux arm64 package needs DuckDB's arm64 binding, which `npm ci` on an x64 agent doesn't install, so it needs an arm64 build agent (or a cross-install step) in CI. The same goes for Windows on ARM.
 - **#292:** aggtree's names changed, so code outside Tad that read `_depth` or `_pivot` from aggtree's rows needs `_tad_depth` and `_tad_pivot`. `aggtree.isInternalColumn` tells the two kinds apart.
 
 **Deferred:**
