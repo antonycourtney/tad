@@ -30,12 +30,14 @@ const aboutTadMenuItem = () => {
   };
 };
 
-const checkForUpdateMenuItem = () => {
+const checkForUpdateMenuItem = (): MenuItemConstructorOptions => {
   return {
-    label: "Check for Updates",
-    click: updater.checkForUpdates,
+    label: "Check for Updates…",
+    click: updater.checkForUpdates as any,
   };
 };
+
+const ISSUES_URL = "https://github.com/antonycourtney/tad/issues";
 
 export const createMenu = () => {
   const fileSubmenu: MenuItemConstructorOptions[] = [
@@ -164,16 +166,17 @@ export const createMenu = () => {
       },
     },
     {
-      label: "Send Feedback / Bug Reports",
-      click: (
-        item: MenuItem,
-        focusedWindow: BaseWindow | undefined,
-        event: KeyboardEvent
-      ) => {
-        electron.shell.openExternal("mailto:tad-feedback@tadviewer.com");
+      // An issue on GitHub, not email (#63):
+      label: "Report a Problem or Suggest a Feature…",
+      click: () => {
+        electron.shell.openExternal(ISSUES_URL);
       },
     },
   ];
+  if (!isDarwin) {
+    // On macOS these are in the Tad menu (#72, #258):
+    helpSubmenu.push(separatorMenuItem, checkForUpdateMenuItem(), aboutTadMenuItem() as MenuItemConstructorOptions);
+  }
   const template: MenuItemConstructorOptions[] = [
     {
       label: "File",
@@ -207,8 +210,14 @@ export const createMenu = () => {
       // ignored on Mac OS; comes from plist
       submenu: [
         aboutTadMenuItem(),
-        separatorMenuItem,
         checkForUpdateMenuItem(),
+        separatorMenuItem,
+        { role: "services" },
+        separatorMenuItem,
+        // ⌘H and the rest (#122):
+        { role: "hide" },
+        { role: "hideOthers" },
+        { role: "unhide" },
         separatorMenuItem,
         {
           role: "quit",

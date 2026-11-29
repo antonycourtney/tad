@@ -1,0 +1,149 @@
+import { DuckDBInstance } from "@duckdb/node-api";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
+import * as reltab from "reltab";
+import { DbDataSource } from "reltab";
+import * as reltabDuckDB from "../src/reltab-duckdb";
+
+let db: DuckDBInstance;
+let dir: string;
+
+const rows = async (sql: string) => {
+  const conn = await db.connect();
+  try {
+    return (await conn.runAndReadAll(sql)).getRowObjectsJS();
+  } finally {
+    conn.closeSync();
+  }
+};
+const columns = async (table: string) =>
+  (await rows(`DESCRIBE ${table}`)).map((r) => `${r["column_name"]}:${r["column_type"]}`);
+const count = async (table: string) => Number((await rows(`SELECT count(*) AS n FROM ${table}`))[0]["n"]);
+const write = (name: string, text: string) => {
+  const p = path.join(dir, name);
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, text);
+  return p;
+};
+const writeParquet = async (p: string, sql: string) => {
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  const conn = await db.connect();
+  await conn.run(`COPY (${sql}) TO ${reltabDuckDB.sqlString(p)} (FORMAT parquet)`);
+  conn.closeSync();
+  return p;
+};
+
+beforeAll(async () => {
+  db = await DuckDBInstance.create(":memory:");
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "tad-import-"));
+});
+
+afterAll(() => {
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("file names that are SQL keywords, or have quotes in them (#260)", async () => {
+  for (const name of ["all.csv", "order.csv", "left.csv", "it's here.csv", 'say "hi".csv']) {
+    const p = write(name, "a,b\n1,2\n");
+    const table = await reltabDuckDB.importFile(db, p);
+    expect(table).toMatch(/^[A-Za-z][A-Za-z0-9_]*$/);
+    expect(await count(table)).toBe(1);
+  }
+  const t = await reltabDuckDB.importFile(db, path.join(dir, "all.csv"));
+  expect(t.startsWith("t_all")).toBe(true);
+});
+
+test("rows with more fields than the header (#119)", async () => {
+  const p = write("uneven.csv", "a,b,c,d\n1,2,3,4\n5,6,7,8,extra1,extra2\n9,10,11,12\n");
+  const table = await reltabDuckDB.importFile(db, p);
+  const cols = await columns(table);
+  expect(cols.slice(0, 4)).toEqual(["a:BIGINT", "b:BIGINT", "c:BIGINT", "d:BIGINT"]);
+  expect(cols.length).toBe(6);
+  expect(await count(table)).toBe(3);
+});
+
+test("CSV options: NULL strings (#202), header, delimiter, types (#70)", async () => {
+  const p = write("na.csv", "n;zip\nNA;02139\n8;94110\n");
+  const table = await reltabDuckDB.nativeCSVImport(db, p, undefined, {
+    nullstr: ["NA"],
+    delim: ";",
+    types: { zip: "VARCHAR" },
+  });
+  expect(await columns(table)).toEqual(["n:BIGINT", "zip:VARCHAR"]);
+  expect((await rows(`SELECT zip FROM ${table} ORDER BY zip`)).map((r) => r["zip"])).toEqual(["02139", "94110"]);
+  const noHeader = await reltabDuckDB.nativeCSVImport(db, write("nohead.csv", "1,2\n3,4\n"), undefined, { header: false });
+  expect(await count(noHeader)).toBe(2);
+});
+
+test("JSON and newline-delimited JSON (#86)", async () => {
+  const a = await reltabDuckDB.importFile(db, write("a.json", '[{"x": 1, "s": "a"}, {"x": 2, "s": "b"}]'));
+  expect(await columns(a)).toEqual(["x:BIGINT", "s:VARCHAR"]);
+  const b = await reltabDuckDB.importFile(db, write("b.ndjson", '{"x": 1}\n{"x": 2}\n{"x": 3}\n'));
+  expect(await count(b)).toBe(3);
+});
+
+test("a file's format from its contents when its name doesn't say (#299)", async () => {
+  const pq = await writeParquet(path.join(dir, "data.pqt"), "SELECT range AS i FROM range(5)");
+  expect(await reltabDuckDB.sniffFormat(pq)).toBe("parquet");
+  expect(await count(await reltabDuckDB.importFile(db, pq))).toBe(5);
+  expect(await reltabDuckDB.sniffFormat(write("noext", "a,b\n1,2\n"))).toBe("csv");
+  expect(await reltabDuckDB.sniffFormat(write("j.data", '{"a": 1}\n'))).toBe("json");
+  expect(reltabDuckDB.formatFromName("x.PQ")).toBe("parquet");
+  expect(reltabDuckDB.formatFromName("x.tsv.gz")).toBe("csv");
+  expect(reltabDuckDB.formatFromName("x.unknown")).toBe(null);
+});
+
+test("a directory or a glob of Parquet files as one table (#261)", async () => {
+  const spark = path.join(dir, "events.parquet");
+  await writeParquet(path.join(spark, "part-0.parquet"), "SELECT range AS i FROM range(3)");
+  await writeParquet(path.join(spark, "part-1.parquet"), "SELECT range AS i, 'x' AS extra FROM range(4)");
+  write(path.join("events.parquet", "_SUCCESS"), "");
+  const t = await reltabDuckDB.importFile(db, spark);
+  expect(t.startsWith("events")).toBe(true);
+  expect(await count(t)).toBe(7);
+  expect(await columns(t)).toEqual(["i:BIGINT", "extra:VARCHAR"]);
+  const g = await reltabDuckDB.importFile(db, path.join(spark, "*.parquet"));
+  expect(await count(g)).toBe(7);
+
+  // Several files chosen together (#200):
+  const list = reltabDuckDB.makePathList([path.join(spark, "part-0.parquet"), path.join(spark, "part-1.parquet")]);
+  expect(reltabDuckDB.isPathList(list)).toBe(true);
+  expect(reltabDuckDB.isGlobPath(list)).toBe(false);
+  const l = await reltabDuckDB.importFile(db, list);
+  expect(l.startsWith("part_0")).toBe(true);
+  expect(await count(l)).toBe(7);
+  expect(reltabDuckDB.makePathList(["one.csv"])).toBe("one.csv");
+
+  // Partitioned Hive style:
+  const hive = path.join(dir, "sales");
+  await writeParquet(path.join(hive, "year=2024", "a.parquet"), "SELECT 1 AS x");
+  await writeParquet(path.join(hive, "year=2025", "b.parquet"), "SELECT 2 AS x");
+  expect(await reltabDuckDB.datasetDirFormat(hive)).toBe("parquet");
+  expect(await reltabDuckDB.datasetDirFormat(spark)).toBe("parquet");
+  expect(await reltabDuckDB.datasetDirFormat(dir)).toBe(null);
+  const h = await reltabDuckDB.importFile(db, hive);
+  expect(await columns(h)).toEqual(["x:INTEGER", "year:BIGINT"]);
+});
+
+test("database files: by name, or by their first bytes", async () => {
+  expect(reltabDuckDB.isDatabaseFile("x.sqlite")).toBe(true);
+  expect(reltabDuckDB.isDatabaseFile(path.join(dir, "all.csv"))).toBe(false);
+  const ddb = path.join(dir, "made.db");
+  const other = await DuckDBInstance.create(ddb);
+  const conn = await other.connect();
+  await conn.run("CREATE SCHEMA s2; CREATE TABLE s2.t AS SELECT 1 AS x; CREATE TABLE m AS SELECT 2 AS y");
+  conn.closeSync();
+  other.closeSync();
+  expect(reltabDuckDB.isDatabaseFile(ddb)).toBe(true);
+
+  // Tables from every schema (#248), with names that work in a query:
+  const dsConn = (await reltab.getConnection({ providerName: "duckdb", resourceId: ddb })) as DbDataSource;
+  const driver = dsConn.db as reltabDuckDB.DuckDBDriver;
+  const children = await driver.getChildren({ sourceId: driver.sourceId, path: [] });
+  expect(children.map((c) => c.displayName)).toEqual(["m", "s2.t"]);
+  for (const c of children) {
+    const name = await driver.getTableName({ sourceId: driver.sourceId, path: [c.id] });
+    expect((await driver.runSqlQuery(`SELECT count(*) AS n FROM ${name}`))[0]["n"]).toEqual(BigInt(1));
+  }
+});

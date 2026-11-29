@@ -13,6 +13,7 @@ import * as reltabFS from "reltab-fs";
 import "reltab-fs";
 import * as setup from "./setup";
 import * as quickStart from "./quickStart";
+import { saveStdin, wantsStdin, withStdinFile } from "./stdinFile";
 import * as appMenu from "./appMenu";
 import * as appWindow from "./appWindow";
 import electron, { BrowserWindow, contextBridge, ipcMain } from "electron";
@@ -137,11 +138,18 @@ const appInit = (options: any) => {
   // log.log('appInit: ', options)
   ipcMain.handle("initMain", async (event) => initMainAsync(options));
   ipcMain.handle("errorDialog", (event, title, msg, fatal) =>
-    errorDialog(title, msg, fatal)
+    errorDialog(title, msg, fatal, BrowserWindow.fromWebContents(event.sender))
   );
   ipcMain.handle("newWindowFromDSPath", (event, dsPath) =>
     newWindowFromDSPath(dsPath)
   );
+  // Help › About Tad on Windows and Linux, and Tad › About Tad on macOS:
+  app.setAboutPanelOptions({
+    applicationName: "Tad",
+    applicationVersion: app.getVersion(),
+    copyright: "Copyright © 2017 Antony Courtney. MIT License.",
+    website: "https://www.tadviewer.com",
+  });
   appMenu.createMenu(); // log.log('appInit: done')
 };
 
@@ -228,24 +236,55 @@ const reportFatalError = (msg: string) => {
   app.quit();
 };
 
+/**
+ * Show an error. A fatal error in a window (one that couldn't open its file)
+ * offers to retry, which loads the window again, or closes just that window;
+ * other windows stay open (#305).
+ */
 const errorDialog = async (
   title: string,
   msg: string,
-  fatal = false
+  fatal = false,
+  win: BrowserWindow | null = null
 ): Promise<void> => {
   log.log("*** errorDialog: ", title, msg, fatal);
   if (process.env.TAD_TEST_HOOKS === "1") {
     // UI tests can't dismiss a native dialog: record it for them instead.
     const g = global as any;
     g.__tadErrorDialogs = [...(g.__tadErrorDialogs ?? []), { title, msg, fatal }];
-  } else {
-    dialog.showErrorBox(title, msg);
+    if (fatal && win) {
+      win.close();
+    }
+    return;
   }
-
-  if (fatal) {
+  if (!fatal) {
+    dialog.showErrorBox(title, msg);
+    return;
+  }
+  if (!win) {
+    dialog.showErrorBox(title, msg);
     app.quit();
+    return;
+  }
+  const { response } = await dialog.showMessageBox(win, {
+    type: "error",
+    title,
+    message: title,
+    detail: msg,
+    buttons: ["Close Window", "Retry"],
+    defaultId: 1,
+    cancelId: 0,
+  });
+  if (response === 1) {
+    win.webContents.reload();
+  } else {
+    win.close();
   }
 };
+
+/** Errors from writing to a closed stdout or stderr (#279): there's no one to tell. */
+const isPipeError = (error: any): boolean =>
+  error != null && (error.code === "EPIPE" || error.code === "ERR_STREAM_DESTROYED");
 
 // construct targetPath based on options:
 const getTargetPath = (options: any, filePath: string): string => {
@@ -257,7 +296,7 @@ const getTargetPath = (options: any, filePath: string): string => {
   if (
     srcDir &&
     filePath &&
-    !filePath.startsWith("/") &&
+    !path.isAbsolute(filePath) &&
     !isIPFSPath(filePath)
   ) {
     if (srcDir === ".") {
@@ -401,10 +440,26 @@ const initApp =
           const firstRun = setup.postInstallCheck();
           const showQuickStart = firstRun && setup.runningPackaged();
 
+          // When Tad is started from a desktop launcher, stdout may be closed:
+          for (const stream of [process.stdout, process.stderr]) {
+            stream.on("error", (err) => {
+              if (!isPipeError(err)) {
+                throw err;
+              }
+            });
+          }
           process.on("uncaughtException", function (error) {
+            if (isPipeError(error)) {
+              return;
+            }
             log.error(error.message);
             log.error(error.stack);
-            reportFatalError(error.message);
+            if (isReady) {
+              // Report it, but keep the open windows (#305):
+              dialog.showErrorBox("Tad: unexpected error", error.message);
+            } else {
+              reportFatalError(error.message);
+            }
           }); // Quit when all windows are closed.
 
           app.on("window-all-closed", function () {
@@ -415,8 +470,11 @@ const initApp =
             }
           });
           app.on("activate", function () {
-            // On OS X it's common to re-create a window in the app when the
-            // dock icon is clicked and there are no other windows open.
+            // On macOS, clicking the Dock icon with no windows open asks
+            // for a file to open:
+            if (isReady && BrowserWindow.getAllWindows().length === 0) {
+              appWindow.openDialog("openFile");
+            }
           });
 
           // This method will be called when Electron has finished
@@ -479,7 +537,19 @@ const main = () => {
     log.transports.file.level = false;
   }
 
-  const firstInstance = app.requestSingleInstanceLock();
+  // Data piped in: save it before anything else, and pass the file's path on
+  // (to the running Tad, if there is one):
+  let argv = process.argv;
+  let stdinFile: string | null = null;
+  if (wantsStdin(argv.slice(1))) {
+    try {
+      stdinFile = saveStdin();
+      argv = withStdinFile(argv, stdinFile);
+    } catch (err) {
+      log.error("reading stdin failed: ", err);
+    }
+  }
+  const firstInstance = app.requestSingleInstanceLock({ stdinFile });
   if (!firstInstance) {
     app.quit();
   } else {
@@ -496,7 +566,11 @@ const main = () => {
           event,
           additionalData
         );
-        initApp(false)(commandLine, workingDirectory);
+        const piped = (additionalData as any)?.stdinFile;
+        initApp(false)(
+          typeof piped === "string" ? withStdinFile(commandLine, piped) : commandLine,
+          workingDirectory
+        );
       }
     );
 
@@ -516,7 +590,7 @@ const main = () => {
     });
 
     app.setName("Tad");
-    initApp(firstInstance)(process.argv, null);
+    initApp(firstInstance)(argv, null);
   }
 };
 

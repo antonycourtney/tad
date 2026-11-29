@@ -35,10 +35,16 @@ function openExample() {
   appWindow.createFromFile(exampleFilePath);
 }
 
+let handlersRegistered = false;
+
 export const showQuickStart = () => {
-  if (!win) {
+  if (!handlersRegistered) {
+    // Once: registering a handler twice throws (#227).
     ipcMain.handle("getSetupInfo", getSetupInfo);
     ipcMain.handle("openExample", openExample);
+    handlersRegistered = true;
+  }
+  if (!win) {
     win = new BrowserWindow({
       width: 850,
       height: 600,

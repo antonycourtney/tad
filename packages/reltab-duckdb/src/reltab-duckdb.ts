@@ -34,8 +34,10 @@ import {
 } from "reltab"; // eslint-disable-line
 import { initS3 } from "./s3utils";
 import { trackWork } from "./pendingWork";
+import { quoteIdent } from "./sqlUtil";
 
 export * from "./csvimport";
+export { quoteIdent, sqlString } from "./sqlUtil";
 export { finishPendingWork, pendingWorkCount } from "./pendingWork";
 
 const columnTypes = DuckDBDialect.columnTypes;
@@ -372,18 +374,26 @@ export class DuckDBDriver implements DbDriver {
     };
     return rootNode;
   }
+  /**
+   * The database's tables and views, from every schema: those in `main` by
+   * name, the others as schema.table.
+   */
   async getChildren(dsPath: DataSourcePath): Promise<DataSourceNode[]> {
-    const { path } = dsPath;
-    let node: DataSourceNode;
-    const tiQuery = `PRAGMA show_tables;`;
+    const tiQuery = `SELECT schema_name, table_name FROM duckdb_tables() WHERE database_name = current_database()
+      UNION ALL SELECT schema_name, view_name FROM duckdb_views() WHERE database_name = current_database() AND NOT internal
+      ORDER BY schema_name <> 'main', schema_name, table_name`;
     const dbRows = await this.runSqlQuery(tiQuery);
-    const tableNames: string[] = dbRows.map((row: Row) => row.name as string);
-    const childNodes: DataSourceNode[] = tableNames.map((tableName) => ({
-      id: tableName,
-      kind: "Table",
-      displayName: tableName,
-      isContainer: false,
-    }));
+    const childNodes: DataSourceNode[] = dbRows.map((row: Row) => {
+      const schema = String(row.schema_name);
+      const table = String(row.table_name);
+      const inMain = schema === "main";
+      return {
+        id: inMain ? table : quoteIdent(schema) + "." + quoteIdent(table),
+        kind: "Table",
+        displayName: inMain ? table : schema + "." + table,
+        isContainer: false,
+      };
+    });
     return childNodes;
   }
 
@@ -392,28 +402,19 @@ export class DuckDBDriver implements DbDriver {
     if (path.length < 1) {
       throw new Error("getTableName: empty path");
     }
-    return path[path.length - 1];
+    const id = path[path.length - 1];
+    // A table in main is listed by name; others are already quoted (getChildren):
+    return id.startsWith('"') ? id : quoteIdent(id);
   }
 }
-
-const loadExtensions = async (db: DuckDBInstance): Promise<void> => {
-  const conn = await db.connect();
-  try {
-    await conn.run(`INSTALL 'httpfs'; LOAD 'httpfs'`);
-  } catch (err) {
-    log.error("caught exception loading extensions: ", err);
-    log.error("(ignoring unloadable extensions...)");
-  } finally {
-    conn.closeSync();
-  }
-};
 
 const duckdbDataSourceProvider: DataSourceProvider = {
   providerName: "duckdb",
   connect: async (resourceId: any): Promise<DataSourceConnection> => {
     const dbfile = resourceId as string;
     const db = await trackWork(() => DuckDBInstance.create(dbfile));
-    await trackWork(() => loadExtensions(db));
+    // Extensions (httpfs for s3:// and https://, sqlite, excel) are installed
+    // and loaded by DuckDB when a query first needs one, not at startup.
     // turn on fast parallel CSV loading:
     // await db.exec("SET experimental_parallel_csv=true;");
     const dbConn = await trackWork(() => db.connect());

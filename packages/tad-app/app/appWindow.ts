@@ -26,7 +26,8 @@ import {
   LocalReltabConnection,
   resolvePath,
 } from "reltab";
-import { dataFileExtensions, isIPFSPath } from "reltab-fs";
+import { dataFileExtensions, isDatabaseFile, isGlobPath, isIPFSPath, isPathList, makePathList } from "reltab-fs";
+import { formatFromName } from "reltab-duckdb";
 
 // Keep a global reference of the window object, if you don't, the window will
 // be closed automatically when the JavaScript object is garbage collected.
@@ -43,7 +44,9 @@ const POS_OFFSET = 25; // pixel offset of new windows
 let lastDialogDir: string | undefined = undefined;
 
 const rememberDialogDir = (filePath: string) => {
-  if (!isIPFSPath(filePath)) {
+  if (isPathList(filePath)) {
+    lastDialogDir = path.dirname(JSON.parse(filePath)[0]);
+  } else if (!isIPFSPath(filePath) && !isGlobPath(filePath)) {
     lastDialogDir = path.dirname(filePath);
   }
 };
@@ -185,20 +188,14 @@ export const createFromDSPath = async (
 };
 
 /**
- * Determines if the path refers to a database file based on its extension.
- * @param fspath
+ * Whether the path is a database file (DuckDB or SQLite, by its extension or
+ * its first bytes): DuckDB opens both, SQLite files through its sqlite
+ * extension.
  * @returns providerName string suitable for use in a DataSourceId, or
  * `null` if not a database file.
  */
 function isDbFile(fspath: string): DataSourceProviderName | null {
-  const ext = path.extname(fspath);
-  switch (ext) {
-    case ".sqlite":
-      return "sqlite";
-    case ".duckdb":
-      return "duckdb";
-  }
-  return null;
+  return isDatabaseFile(fspath) ? "duckdb" : null;
 }
 
 export function fileOpenParams(targetPath: string): OpenParams {
@@ -224,7 +221,7 @@ export const createFromFile = async (
   targetPath: string
 ): Promise<BrowserWindow> => {
   let realTargetPath = targetPath;
-  if (!isIPFSPath(targetPath)) {
+  if (!isIPFSPath(targetPath) && !isGlobPath(targetPath) && !isPathList(targetPath)) {
     realTargetPath = await fsPromises.realpath(targetPath);
   }
   rememberDialogDir(realTargetPath);
@@ -239,37 +236,33 @@ export const openDialog = async (
 ) => {
   const openRet = await dialog.showOpenDialog({
     defaultPath: lastDialogDir,
-    properties: [dialogType],
-    /* weirdly, showOpenDialogSync doesn't seem to respect multiple filters, but does respect a
-     * single filter with multiple extensions...
-     */
+    properties: dialogType === "openFile" ? ["openFile", "multiSelections"] : [dialogType],
     filters: [
       {
-        name: "data files",
-        extensions: dataFileExtensions.concat(["tad", "sqlite", "duckdb"]),
+        name: "Data files",
+        extensions: dataFileExtensions
+          .filter((ext) => !ext.includes("."))
+          .concat(["gz", "tad", "duckdb", "ddb", "sqlite", "sqlite3", "db"]),
       },
-      /*
-      {
-        name: "Parquet files",
-        extensions: ["parquet"],
-      },
-      {
-        name: "TSV files",
-        extensions: ["tsv"],
-      },
-      {
-        name: "Tad Workspace files",
-        extensions: ["tad"],
-      },
-      { name: "SQLite files", extensions: ["sqlite"] },
-      { name: "DuckDb files", extensions: ["duckdb"] },
-      */
+      { name: "All files", extensions: ["*"] },
     ],
   });
   if (openRet.canceled) {
     return;
   }
-  const openPaths = openRet.filePaths;
+  let openPaths = openRet.filePaths;
+  // Several data files of one kind open as one table (#200); otherwise each
+  // in a window of its own:
+  if (openPaths && openPaths.length > 1) {
+    const formats = new Set(openPaths.map((p) => (isDatabaseFile(p) ? null : formatFromName(p))));
+    if (formats.size === 1 && !formats.has(null)) {
+      openPaths = [makePathList(openPaths)];
+    } else {
+      for (const p of openPaths.slice(1)) {
+        await createFromFile(p);
+      }
+    }
+  }
   if (openPaths && openPaths.length > 0) {
     const filePath = openPaths[0];
     rememberDialogDir(filePath);

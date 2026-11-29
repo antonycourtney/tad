@@ -1,6 +1,4 @@
 import * as reltab from "reltab";
-import * as csv from "fast-csv";
-import * as fs from "fs";
 import { BrowserWindow, dialog } from "electron";
 import { DbDataSource } from "reltab";
 import { ExportFormat, ParquetExportOptions } from "tadviewer";
@@ -34,104 +32,70 @@ export const exportFile = async (
   }
 };
 
-const exportParquet = async (
+const quoteIdent = (s: string): string => '"' + s.replace(/"/g, '""') + '"';
+const sqlString = (s: string): string => "'" + s.replace(/'/g, "''") + "'";
+
+const PARQUET_COMPRESSIONS = ["snappy", "zstd", "gzip", "lz4", "brotli", "uncompressed"];
+
+/**
+ * Write a query's rows to a file with DuckDB's COPY (#217): the columns
+ * under their display names (made unique), the path quoted.
+ */
+const copyTo = async (
+  win: BrowserWindow,
+  saveFilename: string,
+  query: reltab.QueryExp,
+  formatOptions: string
+) => {
+  const exportPathBaseName = path.basename(saveFilename);
+  win.webContents.send("open-export-progress-dialog", {
+    openState: true,
+    exportPathBaseName,
+    exportPercent: 0,
+  });
+  try {
+    const appRtc = reltab.getExportConnection() as DbDataSource;
+    const schema = await appRtc.getSchema(query);
+    const baseQuery = await appRtc.getSqlForQuery(query);
+    const used = new Set<string>();
+    const selectCols = schema.columns.map((cid) => {
+      const base = schema.displayName(cid) || cid;
+      let name = base;
+      for (let i = 2; used.has(name.toLowerCase()); i++) {
+        name = `${base} (${i})`;
+      }
+      used.add(name.toLowerCase());
+      return `${quoteIdent(cid)} AS ${quoteIdent(name)}`;
+    });
+    const copyQuery = `COPY (SELECT ${selectCols.join(", ")} FROM (${baseQuery})) TO ${sqlString(
+      saveFilename
+    )} (${formatOptions})`;
+    await appRtc.db.runSqlQuery(copyQuery);
+  } catch (rawErr) {
+    const err = rawErr as Error;
+    win.webContents.send("close-export-progress-dialog");
+    dialog.showErrorBox("Error saving file: ", err.toString());
+    return;
+  }
+  win.webContents.send("export-progress", {
+    percentComplete: 1,
+  });
+};
+
+const exportParquet = (
   win: BrowserWindow,
   saveFilename: string,
   query: reltab.QueryExp,
   parquetExportOptions: ParquetExportOptions
 ) => {
-  let exportPercent = 0;
-  const exportPathBaseName = path.basename(saveFilename);
-  win.webContents.send("open-export-progress-dialog", {
-    openState: true,
-    exportPathBaseName,
-    exportPercent,
-  });
-
-  try {
-    const appRtc = reltab.getExportConnection() as DbDataSource;
-
-    const baseQuery = await appRtc.getSqlForQuery(query);
-
-    const copyQuery = `COPY (${baseQuery}) TO '${saveFilename}' (FORMAT 'parquet', COMPRESSION '${parquetExportOptions.compression}')`;
-
-    const rows = await appRtc.db.runSqlQuery(copyQuery);
-  } catch (rawErr) {
-    const err = rawErr as Error;
-    win.webContents.send("close-export-progress-dialog");
-
-    dialog.showErrorBox("Error saving file: ", err.toString());
-  }
-  win.webContents.send("export-progress", {
-    percentComplete: 1,
-  });
+  const requested = String(parquetExportOptions.compression ?? "snappy").toLowerCase();
+  const compression = PARQUET_COMPRESSIONS.includes(requested) ? requested : "snappy";
+  return copyTo(win, saveFilename, query, `FORMAT parquet, COMPRESSION ${compression}`);
 };
 
-// maximum number of items outstanding before pause and commit:
-// Some studies of sqlite found this number about optimal
-const BATCHSIZE = 10000;
-const exportCSV = async (
+const exportCSV = (
   win: BrowserWindow,
   saveFilename: string,
   filterRowCount: number,
   query: reltab.QueryExp
-) => {
-  let exportPercent = 0;
-  const exportPathBaseName = path.basename(saveFilename);
-
-  win.webContents.send("open-export-progress-dialog", {
-    openState: true,
-    exportPathBaseName,
-    exportPercent,
-  });
-  const csvStream = csv.format({
-    headers: true,
-  });
-  const writableStream = fs.createWriteStream(saveFilename);
-  csvStream.pipe(writableStream);
-  const appRtc = reltab.getExportConnection() as DbDataSource;
-  if (appRtc == null) {
-    console.error("exportCSV: no DataSource available for export");
-    return;
-  }
-
-  const schema = await appRtc.getSchema(query); // Map entries in a row object to array of [displayName, value] pairs
-
-  const mapRow = (row: reltab.Row) => {
-    return schema.columns.map((cid) => [schema.displayName(cid), row[cid]]);
-  };
-
-  let offset = 0;
-  let percentComplete = 0;
-
-  while (offset < filterRowCount) {
-    let limit = Math.min(BATCHSIZE, filterRowCount - offset);
-    let res = await appRtc.evalQuery(query, offset, limit);
-    res.rowData.map((row) => {
-      csvStream.write(mapRow(row));
-    });
-    offset += res.rowData.length;
-    // (Done, at 1, only once the file is written: below.)
-    percentComplete = Math.min(offset / filterRowCount, 0.99);
-    win.webContents.send("export-progress", {
-      percentComplete,
-    });
-  }
-
-  // Done once the file is written (not just the rows handed to the stream):
-  const written = new Promise<void>((resolve, reject) => {
-    writableStream.on("finish", () => resolve());
-    writableStream.on("error", reject);
-  });
-  csvStream.end();
-  try {
-    await written;
-  } catch (rawErr) {
-    win.webContents.send("close-export-progress-dialog");
-    dialog.showErrorBox("Error saving file: ", String(rawErr));
-    return;
-  }
-  win.webContents.send("export-progress", {
-    percentComplete: 1,
-  });
-};
+) => copyTo(win, saveFilename, query, "FORMAT csv, HEADER true");

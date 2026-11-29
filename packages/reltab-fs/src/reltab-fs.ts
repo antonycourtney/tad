@@ -22,7 +22,8 @@ import {
 import * as reltabDuckDB from "reltab-duckdb";
 import { DuckDBDriver } from "reltab-duckdb";
 
-export const dataFileExtensions = ["csv", "tsv", "parquet", "csv.gz", "tsv.gz"];
+export const dataFileExtensions = reltabDuckDB.dataFileExtensions;
+export const { isGlobPath, isDatabaseFile, isPathList, makePathList, pathList } = reltabDuckDB;
 
 interface ImportedFileInfo {
   baseName: string;
@@ -50,26 +51,13 @@ async function getDuckDBDriver(): Promise<DuckDBDriver> {
   return _duckDBDriver;
 }
 
-// our own impl of path.extName that uses the first '.'
-// (rather than last '.') to allow for extensions
-// like '.csv.gz':
-function extNameEx(path: string): string {
-  const dotIndex = path.indexOf(".");
-  if (dotIndex === -1) {
-    return "";
-  }
-  const ext = path.slice(dotIndex);
-  return ext;
-}
+/** Whether a path is remote (s3://, https://...), not a local file. */
+export const isIPFSPath = (pathname: string): boolean => reltabDuckDB.isRemotePath(pathname);
 
-const ipfsPathPrefixes = ["s3://", "https://"];
-export const isIPFSPath = (pathname: string): boolean => {
-  for (const prefix of ipfsPathPrefixes) {
-    if (pathname.startsWith(prefix)) {
-      return true;
-    }
-  }
-  return false;
+/** The extension of a file name, from its first dot after the start (".csv.gz"). */
+const longExt = (name: string): string => {
+  const dotIndex = name.indexOf(".", 1);
+  return dotIndex === -1 ? "" : name.slice(dotIndex + 1).toLowerCase();
 };
 
 interface ImportInfo {
@@ -84,6 +72,7 @@ export class FSDriver implements DbDriver {
   private dbc: DuckDBDriver;
   private rootPath: string;
   private isDir: boolean;
+  // A remote path or a glob: one table, at rootPath itself:
   private isIPFS: boolean;
   private importMap: ImportMap = {};
   private readonly displayName: string;
@@ -124,7 +113,11 @@ export class FSDriver implements DbDriver {
   }
 
   async getRootNode(): Promise<DataSourceNode> {
-    const displayName = path.basename(this.rootPath);
+    const paths = pathList(this.rootPath);
+    const displayName =
+      paths.length > 1
+        ? `${path.basename(paths[0])} and ${paths.length - 1} more`
+        : path.basename(this.rootPath);
     const rootNode: DataSourceNode = {
       id: ".",
       kind: this.isDir ? "Directory" : "File",
@@ -138,34 +131,33 @@ export class FSDriver implements DbDriver {
       ? this.rootPath
       : path.join(this.rootPath, ...dsPath.path);
   }
+  /**
+   * A directory's data files and subdirectories. A dataset directory (Spark's
+   * `x.parquet/`, or one partitioned Hive style) is one table.
+   */
   async getChildren(dsPath: DataSourcePath): Promise<DataSourceNode[]> {
     const targetPath = this.getTargetPath(dsPath);
     const dirEnts = await fs.promises.readdir(targetPath, {
       withFileTypes: true,
     });
-    const dataEnts = dirEnts.filter((ent) => {
-      const isDir = ent.isDirectory();
-      if (isDir) {
-        return true;
+    const childNodes: DataSourceNode[] = [];
+    for (const ent of dirEnts) {
+      if (ent.name.startsWith(".")) {
+        continue;
       }
-      const extName = extNameEx(ent.name);
-      if (extName !== "") {
-        const ext = extName.slice(1);
-        const index = dataFileExtensions.findIndex((dext) => dext === ext);
-        return index !== -1;
+      const entPath = path.join(targetPath, ent.name);
+      if (ent.isDirectory()) {
+        const isDataset = (await reltabDuckDB.datasetDirFormat(entPath)) !== null;
+        childNodes.push({
+          id: ent.name,
+          kind: isDataset ? "File" : "Directory",
+          displayName: ent.name,
+          isContainer: !isDataset,
+        });
+      } else if (dataFileExtensions.includes(longExt(ent.name)) || reltabDuckDB.isDatabaseFile(entPath)) {
+        childNodes.push({ id: ent.name, kind: "File", displayName: ent.name, isContainer: false });
       }
-      return false;
-    });
-    const childNodes = dataEnts.map((ent) => {
-      const isDir = ent.isDirectory();
-      const node: DataSourceNode = {
-        id: ent.name,
-        kind: isDir ? "Directory" : "File",
-        displayName: ent.name,
-        isContainer: isDir,
-      };
-      return node;
-    });
+    }
     return childNodes;
   }
 
@@ -179,17 +171,8 @@ export class FSDriver implements DbDriver {
         targetPath,
         ", importing..."
       );
-      let tableName: string;
-      const extName = path.extname(targetPath);
-      if (extName === ".parquet") {
-        tableName = await reltabDuckDB.nativeParquetImport(
-          this.dbc.db,
-          targetPath
-        );
-      } else {
-        tableName = await reltabDuckDB.nativeCSVImport(this.dbc.db, targetPath);
-      }
-      if (isIPFSPath(targetPath)) {
+      const tableName = await reltabDuckDB.importFile(this.dbc.db, targetPath);
+      if (isIPFSPath(targetPath) || isGlobPath(targetPath) || isPathList(targetPath)) {
         importInfo = {
           tableName,
         };
@@ -211,21 +194,7 @@ export class FSDriver implements DbDriver {
             targetPath,
             fileStats.mtime
           );
-          const extName = path.extname(targetPath);
-          const tableName = importInfo.tableName;
-          if (extName === ".parquet") {
-            await reltabDuckDB.nativeParquetImport(
-              this.dbc.db,
-              targetPath,
-              tableName
-            );
-          } else {
-            await reltabDuckDB.nativeCSVImport(
-              this.dbc.db,
-              targetPath,
-              tableName
-            );
-          }
+          await reltabDuckDB.importFile(this.dbc.db, targetPath, importInfo.tableName);
           importInfo.importModTime = fileStats.mtime;
         }
       }
@@ -242,7 +211,7 @@ export class FSDriver implements DbDriver {
 async function connectFileSource(
   pathname: string
 ): Promise<DataSourceConnection> {
-  if (isIPFSPath(pathname)) {
+  if (isIPFSPath(pathname) || isGlobPath(pathname) || isPathList(pathname)) {
     const dbc = await getDuckDBDriver();
     const driver = new FSDriver(dbc, pathname, false, true);
     const dsConn = new DbDataSource(driver);
@@ -255,7 +224,8 @@ async function connectFileSource(
     throw new Error(msg);
   }
   const fstats = await fs.promises.stat(pathname);
-  const isDir = fstats.isDirectory();
+  // A dataset directory is one table, not a folder to browse:
+  const isDir = fstats.isDirectory() && (await reltabDuckDB.datasetDirFormat(pathname)) === null;
 
   const dbc = await getDuckDBDriver();
   const driver = new FSDriver(dbc, pathname, isDir, false);

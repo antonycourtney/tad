@@ -89,9 +89,28 @@ if [ $OS == 'Mac' ]; then
     "$TAD_PATH/$TAD_APP_NAME/Contents/MacOS/$TAD_EXECUTABLE_NAME" --executed-from="$(pwd)" "$@"
     exit $?
   else
-    # open -a "$TAD_PATH/$TAD_APP_NAME" -n --args --executed-from="$(pwd)" --pid=$$ --path-environment="$PATH" "$@"
-    # echo "Starting $TAD_PATH/$TAD_APP_NAME" -n --args --executed-from="$(pwd)" "$@"
-    open -a "$TAD_PATH/$TAD_APP_NAME" -n --args --executed-from="$(pwd)" "$@"
+    # `open` doesn't pass stdin on, so save piped data (`some-command | tad`,
+    # or `tad -`) to a file, and open that:
+    NAMED=0
+    DASH=0
+    for arg in "$@"; do
+      case "$arg" in
+        -) DASH=1 ;;
+        -*) ;;
+        *) NAMED=1 ;;
+      esac
+    done
+    if [ $DASH == 1 ] || { [ $NAMED == 0 ] && [ ! -t 0 ] && [ -t 1 ]; }; then
+      STDIN_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tad-XXXXXX")"
+      cat > "$STDIN_DIR/stdin"
+      ARGS=()
+      for arg in "$@"; do
+        [ "$arg" == "-" ] || ARGS+=("$arg")
+      done
+      set -- "${ARGS[@]}" "$STDIN_DIR/stdin"
+    fi
+    # No -n: Tad is a single instance, which opens each file in a window (#129).
+    open -a "$TAD_PATH/$TAD_APP_NAME" --args --executed-from="$(pwd)" "$@"
   fi
 elif [ $OS == 'Linux' ]; then
   SCRIPT=$(readlink -f "$0")
