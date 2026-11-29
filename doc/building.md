@@ -56,7 +56,11 @@ the corresponding flags when starting the web server:
     $ cd packages/tadweb-server
     $ npm start -- --bigquery --snowflake
 
-Without these flags, the server only uses DuckDB (see `main()` in [server.ts](../packages/tadweb-server/src/server.ts)).
+Or set `TAD_BIGQUERY=1` and `TAD_SNOWFLAKE=1` in the environment instead of passing the flags (for example in a container):
+
+    $ TAD_BIGQUERY=1 TAD_SNOWFLAKE=1 npm start
+
+Without these, the server only uses DuckDB (see `main()` in [server.ts](../packages/tadweb-server/src/server.ts)).
 
 ### Snowflake Credentials
 

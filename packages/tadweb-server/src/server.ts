@@ -155,15 +155,22 @@ const handleInvoke = async (
 
 /*
  * The experimental BigQuery and Snowflake backends connect to external
- * services using credentials from the environment, so they are opt-in via
- * command line flags (e.g. `npm start -- --bigquery --snowflake`).
+ * services using credentials from the environment, so they are opt-in:
+ * by command line flags (e.g. `npm start -- --bigquery --snowflake`), or by
+ * environment variables (TAD_BIGQUERY=1, TAD_SNOWFLAKE=1; #223).
  */
+const envOn = (name: string): boolean => {
+  const v = (process.env[name] ?? "").trim().toLowerCase();
+  return v !== "" && v !== "0" && v !== "false" && v !== "no" && v !== "off";
+};
+
 const initOptionalBackend = async (
   flag: string,
+  envVar: string,
   name: string,
   init: () => Promise<void>
 ) => {
-  if (!process.argv.slice(2).includes(flag)) {
+  if (!process.argv.slice(2).includes(flag) && !envOn(envVar)) {
     return;
   }
   try {
@@ -177,8 +184,8 @@ const initOptionalBackend = async (
 async function main() {
   log.setLevel(log.levels.INFO);
 
-  await initOptionalBackend("--bigquery", "BigQuery", initBigquery);
-  await initOptionalBackend("--snowflake", "Snowflake", initSnowflake);
+  await initOptionalBackend("--bigquery", "TAD_BIGQUERY", "BigQuery", initBigquery);
+  await initOptionalBackend("--snowflake", "TAD_SNOWFLAKE", "Snowflake", initSnowflake);
 
   /*
   const dbc = await initSqlite();
