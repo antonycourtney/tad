@@ -157,7 +157,10 @@ test("journey 2: Pclass down the side, Sex across the top, survival and passenge
     const pclass = num(await grid.cellText(0, r));
     const of = (sex: string | null) => TITANIC.filter((t) => t[2] === pclass && (sex === null || t[3] === sex));
     const avg = (ts: typeof TITANIC) => ts.reduce((a, t) => a + t[1], 0) / ts.length;
-    const want = [avg(of("female")), avg(of("male")), avg(of(null)), of("female").length, of("male").length, of(null).length];
+    // (Survived is an integer column, so under Automatic its averages, the
+    // survival rates, show as whole numbers until it's a percentage, below.)
+    const rate = (ts: typeof TITANIC) => Math.round(avg(ts));
+    const want = [rate(of("female")), rate(of("male")), rate(of(null)), of("female").length, of("male").length, of(null).length];
     // (Once the last change's query is in:)
     await expect
       .poll(async () => {

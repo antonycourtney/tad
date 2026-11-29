@@ -120,10 +120,10 @@ test("journey 3: compare groups, several columns changed at once", async ({ open
   await expect(card).toHaveAttribute("aria-label", "Settings for 3 columns");
   await card.getByRole("combobox", { name: "Aggregate" }).selectOption("avg");
   await expect(toast(page)).toContainText("Set 3 columns to Avg");
-  // The totals row:
+  // The totals row (quantity is an integer, so its average is a whole number, under Automatic):
   const qtyCol = await grid.columnIndex("quantity");
   const priceCol = await grid.columnIndex("unit_price");
-  await expectNumber(grid, qtyCol, 0, await queryOrders("avg(quantity)"));
+  await expectNumber(grid, qtyCol, 0, Math.round(await queryOrders("avg(quantity)")));
   for (const c of ["quantity", "unit_price", "revenue"]) {
     await expect(row(page, c).locator(".tui-tag").first()).toHaveText("Avg");
   }
@@ -132,7 +132,7 @@ test("journey 3: compare groups, several columns changed at once", async ({ open
   await toast(page).getByRole("button", { name: "Undo" }).click();
   await expectNumber(grid, qtyCol, 0, await queryOrders("sum(quantity)"));
   await page.keyboard.press("ControlOrMeta+Shift+z");
-  await expectNumber(grid, qtyCol, 0, await queryOrders("avg(quantity)"));
+  await expectNumber(grid, qtyCol, 0, Math.round(await queryOrders("avg(quantity)")));
 
   // 4. Click unit_price, Shift-click revenue; Custom; one decimal place fewer:
   await row(page, "unit_price").locator(".tui-mname").click();

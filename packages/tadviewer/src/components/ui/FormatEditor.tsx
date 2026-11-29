@@ -181,7 +181,7 @@ export const FormatEditor: React.FC<FormatEditorProps> = ({
   const isNumber = opts instanceof NumFormatOptions;
   const given = samples.length > 0 ? samples : FALLBACK_SAMPLES[kind] ?? [];
   const shown = isNumber ? previewValues(given) : given.slice(0, 2);
-  const formatter = opts.getFormatter();
+  const formatter = opts.getFormatter(kind);
   return (
     <>
       <div className="tui-poph tui-fmthead">

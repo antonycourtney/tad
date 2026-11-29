@@ -578,7 +578,7 @@ const ColumnsCard: React.FC<ColumnCardProps & { columns: string[] }> = ({
     let example = "";
     if (one) {
       const v = largestLoaded(viewState, one);
-      const s = v !== null ? fmtOf(one).getFormatter()(v) : null;
+      const s = v !== null ? fmtOf(one).getFormatter(kindOf(one))(v) : null;
       example = s ? `Shows ${s}` : "";
     }
     const def1 = one ? asNum(defaultFormatOf(one)) : null;

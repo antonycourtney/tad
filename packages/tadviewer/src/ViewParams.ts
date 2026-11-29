@@ -496,12 +496,28 @@ export class ViewParams
     return this.set("aggMap", nextAggMap) as ViewParams;
   }
 
-  getColumnFormat(schema: reltab.Schema, cid: string): FormatOptions {
+  /**
+   * The type whose format a column takes. In a pivot an average is real, but
+   * an average of an integer column (one that's integer in `baseSchema`, the
+   * table's schema) keeps the integer format, as its column's values do.
+   */
+  formatKind(schema: reltab.Schema, cid: string, baseSchema?: reltab.Schema): reltab.ColumnKind {
+    const kind = schema.columnType(cid).kind;
+    if (kind === "real" && baseSchema !== undefined && baseSchema.columnIndex(cid) != null) {
+      const own = baseSchema.columnType(cid).kind;
+      if (own === "integer") {
+        return own;
+      }
+    }
+    return kind;
+  }
+
+  getColumnFormat(schema: reltab.Schema, cid: string, baseSchema?: reltab.Schema): FormatOptions {
     let formatOpts: FormatOptions | undefined = this.columnFormats.get(cid);
 
     if (formatOpts == null) {
       formatOpts = this.defaultFormats.get(
-        schema.columnType(cid).kind
+        this.formatKind(schema, cid, baseSchema)
       ) as FormatOptions;
       // A date's part (year(d) …) shows plainly: 2026, not 2,026.
       const calc = this.calcColumns.find((c) => c.id === cid);
@@ -513,8 +529,9 @@ export class ViewParams
     return formatOpts;
   }
 
-  getColumnFormatter(schema: reltab.Schema, cid: string): CellFormatter {
-    const cf = this.getColumnFormat(schema, cid);
+  /** (`baseSchema`: the table's, for an average's format; see formatKind.) */
+  getColumnFormatter(schema: reltab.Schema, cid: string, baseSchema?: reltab.Schema): CellFormatter {
+    const cf = this.getColumnFormat(schema, cid, baseSchema);
     const ct = schema.columnType(cid);
     const calc = this.calcColumns.find((c) => c.id === cid);
     if (calc !== undefined) {
@@ -528,12 +545,12 @@ export class ViewParams
       return cf.formatterFor((v) => ct.stringRender(v));
     }
     const ff: CellFormatter =
-      cf != null ? cf.getFormatter() : defaultCellFormatter(ct);
+      cf != null ? cf.getFormatter(this.formatKind(schema, cid, baseSchema)) : defaultCellFormatter(ct);
     return ff;
   }
 
-  getColumnClassName(schema: reltab.Schema, cid: string): string | null {
-    const cf = this.getColumnFormat(schema, cid);
+  getColumnClassName(schema: reltab.Schema, cid: string, baseSchema?: reltab.Schema): string | null {
+    const cf = this.getColumnFormat(schema, cid, baseSchema);
     return cf?.getClassName();
   }
 

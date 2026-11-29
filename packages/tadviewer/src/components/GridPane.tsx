@@ -119,7 +119,9 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
   const getColumnFormatter = React.useCallback(
     (schema: reltab.Schema, cid: string) => {
       const v = stacked?.valueOf[cid];
-      return v !== undefined ? viewParams.getColumnFormatter(baseSchema, v) : viewParams.getColumnFormatter(schema, cid);
+      return v !== undefined
+        ? viewParams.getColumnFormatter(baseSchema, v)
+        : viewParams.getColumnFormatter(schema, cid, baseSchema);
     },
     [viewParams, stacked, baseSchema]
   );
@@ -127,7 +129,9 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
   const getColumnCssClassName = React.useCallback(
     (schema: reltab.Schema, cid: string) => {
       const v = stacked?.valueOf[cid];
-      return v !== undefined ? viewParams.getColumnClassName(baseSchema, v) : viewParams.getColumnClassName(schema, cid);
+      return v !== undefined
+        ? viewParams.getColumnClassName(baseSchema, v)
+        : viewParams.getColumnClassName(schema, cid, baseSchema);
     },
     [viewParams, stacked, baseSchema]
   );

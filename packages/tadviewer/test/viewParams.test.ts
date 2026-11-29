@@ -156,3 +156,31 @@ describe("aggregation defaults by type", () => {
     expect(vp.getAggFn(schema, "region")).toBe("uniq");
   });
 });
+
+describe("an average's format", () => {
+  // In a pivot, an average is real (quantity's, here); in the table, quantity is an integer:
+  const pivotSchema = new reltab.Schema(
+    reltab.DuckDBDialect,
+    ["quantity", "unit_price"],
+    {
+      quantity: { displayName: "quantity", columnType: "DOUBLE" },
+      unit_price: { displayName: "unit_price", columnType: "DOUBLE" },
+    }
+  );
+  const enUSLike = (1234.5).toLocaleString() === "1,234.5";
+  const localeTest = enUSLike ? test : test.skip;
+
+  test("is its column's type's", () => {
+    const vp = new ViewParams();
+    expect(vp.formatKind(pivotSchema, "quantity", schema)).toBe("integer");
+    expect(vp.formatKind(pivotSchema, "unit_price", schema)).toBe("real");
+    expect(vp.formatKind(pivotSchema, "quantity")).toBe("real");
+    expect(vp.getColumnFormat(pivotSchema, "quantity", schema)).toBe(vp.defaultFormats.get("integer"));
+  });
+
+  localeTest("shows an integer column's average as a whole number, under Automatic", () => {
+    const vp = new ViewParams();
+    expect(vp.getColumnFormatter(pivotSchema, "quantity", schema)(1234.5678)).toBe("1,235");
+    expect(vp.getColumnFormatter(pivotSchema, "unit_price", schema)(1234.5678)).toBe("1,234.5678");
+  });
+});

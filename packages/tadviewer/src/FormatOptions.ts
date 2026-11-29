@@ -12,7 +12,8 @@ export type ClickHandler = (
 ) => void;
 
 export interface FormatOptions {
-  getFormatter(): CellFormatter;
+  /** `kind` is the type of the column the values are from (when known). */
+  getFormatter(kind?: string): CellFormatter;
   getClickHandler(): ClickHandler | null;
   getClassName(): string | null;
 }

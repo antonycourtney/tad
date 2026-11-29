@@ -557,3 +557,12 @@ These items change what the UI offers, and the mock-up doesn't cover them, so th
 - **Cause:** the tree gets each level's sort values by joining on its `_path` columns (`USING`), and NULL doesn't equal NULL, so a group whose key is NULL (no country, or no director) had no sort value and went last, whatever its value.
 - **Fix:** reltab has a null-safe left join (`"LeftOuterNullSafe"`: `ON a IS NOT DISTINCT FROM b`, or `IS` in SQLite, selected from as a subquery), and aggtree uses it for the sort values.
 - Test: "a group whose pivot key is NULL is sorted with the others" in aggtree.test.ts.
+
+### Change: Automatic shows an integer column's averages as whole numbers (2026-11-28)
+
+- **Reported:** on movie_metadata.csv, with gross (an integer column) averaged in a pivot, Automatic showed each average with as many decimals as fit in 12 significant digits (62,256,524.3333 next to 62,453,315), so the longer numbers looked far bigger.
+- **Agreed with the user:** round in the display, not in SQL, so sorting, colours, exports and copies keep the exact average.
+- **Now:** under Automatic (the type default or the column's own), an integer column's values show as whole numbers, averages included, rounded half away from zero (never "-0"). An average takes its column's type's format, though the query types it as real (`ViewParams.formatKind`; GridPane passes the table's schema). Real columns, Custom decimals, % and Full precision are as before, and so are the column card's "Shows …" and the format editor's previews, which follow the same rule.
+- **Decided:** a deviation from the mock-up, whose Automatic shows 12 significant digits for every value.
+- **The cost:** an average of a small-integer column shows rounded until its format changes. A 0/1 column's average (journey 2's survival rate) shows as 0 or 1 until it's a percentage.
+- Tests: "Automatic, for an integer column" in numFormat.test.ts, "an average's format" in viewParams.test.ts, and journeys 1 (the totals row's Avg) and 2 (the survival rates) in the e2e tests.

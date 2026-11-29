@@ -95,6 +95,34 @@ const savedViewParams = (defaultFormats: any, columnFormats: any = {}) => ({
   columnFormats,
 });
 
+describe("Automatic, for an integer column", () => {
+  const auto = new NumFormatOptions({ formatMethod: "auto", decimalPlaces: 0 });
+  const whole = auto.getFormatter("integer");
+
+  localeTest("shows averages as whole numbers, halves away from zero", () => {
+    expect(whole(62256524.3333)).toBe("62,256,524");
+    expect(whole(108180043.5)).toBe("108,180,044");
+    expect(whole(-2.5)).toBe("-3");
+    expect(whole(0.37)).toBe("0");
+    expect(whole(-0.3)).toBe("0");
+  });
+
+  localeTest("shows the column's own values as before", () => {
+    expect(whole(62453315)).toBe("62,453,315");
+    expect(whole(BigInt("12345678901234567890"))).toBe("12,345,678,901,234,567,890");
+    expect(whole(null)).toBeNull();
+  });
+
+  localeTest("only applies to Automatic, and to integer columns", () => {
+    expect(auto.getFormatter("real")(62256524.3333)).toBe("62,256,524.3333");
+    expect(auto.getFormatter()(62256524.3333)).toBe("62,256,524.3333");
+    const custom = new NumFormatOptions({ formatMethod: "toLocaleString", decimalPlaces: 2 });
+    expect(custom.getFormatter("integer")(62256524.3333)).toBe("62,256,524.33");
+    const pct = new NumFormatOptions({ formatMethod: "toLocaleString", decimalPlaces: 1, percent: true });
+    expect(pct.getFormatter("integer")(0.37)).toBe("37.0%");
+  });
+});
+
 describe("percentages", () => {
   const pct = (props: object = {}) =>
     new NumFormatOptions({ formatMethod: "toLocaleString", decimalPlaces: 1, percent: true, ...props }).getFormatter();

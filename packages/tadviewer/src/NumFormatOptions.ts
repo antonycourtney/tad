@@ -50,6 +50,12 @@ const AUTO_SIGNIFICANT_DIGITS = 12;
 const AUTO_EXPONENTIAL_MIN = 1e-6;
 const AUTO_EXPONENTIAL_MAX = 1e15;
 
+/** To the nearest whole number, halves away from zero (as Custom rounds). */
+const roundWhole = (v: number): number => {
+  const r = Math.sign(v) * Math.round(Math.abs(v));
+  return r === 0 ? 0 : r; // (not -0, which shows as "-0")
+};
+
 const autoFormat = (val: any, useGrouping: boolean): string => {
   if (typeof val === "bigint") {
     // integer values are exact; don't round them
@@ -89,7 +95,14 @@ export class NumFormatOptions
   public readonly rangeStep!: number | null;
   public readonly percent!: boolean;
 
-  getFormatter(): CellFormatter {
+  /**
+   * `kind` is the column's type. Automatic shows an integer column's values
+   * as whole numbers, its averages included, so that the rows of a column
+   * line up and the longer number is the bigger one; Custom decimals or %
+   * show an average's fraction.
+   */
+  getFormatter(kind?: string): CellFormatter {
+    const whole = kind === "integer" && this.formatMethod === "auto";
     const fmtOpts = {
       minimumFractionDigits: this.decimalPlaces,
       maximumFractionDigits: this.decimalPlaces,
@@ -107,7 +120,7 @@ export class NumFormatOptions
         const n = typeof val === "bigint" ? Number(val) : val;
         ret = typeof n === "number" ? (n * 100).toLocaleString(undefined, fmtOpts) + "%" : String(val);
       } else if (this.formatMethod === "auto") {
-        ret = autoFormat(val, this.commas);
+        ret = autoFormat(whole && typeof val === "number" ? roundWhole(val) : val, this.commas);
       } else if (this.formatMethod === "toString") {
         ret = val.toString();
       } else {
