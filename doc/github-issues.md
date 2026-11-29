@@ -347,7 +347,7 @@ Work on the recommendations above, in order. Outdated pull requests closed: see 
 - **#303, ARM builds:** not done. A Linux arm64 package needs DuckDB's arm64 binding, which `npm ci` on an x64 agent doesn't install, so it needs an arm64 build agent (or a cross-install step) in CI. The same goes for Windows on ARM.
 - **#292:** aggtree's names changed, so code outside Tad that read `_depth` or `_pivot` from aggtree's rows needs `_tad_depth` and `_tad_pivot`. `aggtree.isInternalColumn` tells the two kinds apart.
 
-**#185, formulas over aggregates:** done as phase 6's proposal 1. A calculated column can be aggregated "Of the totals", so sum(a) / sum(b) works in pivots (doc/direct-plan.md). It's ready to close; I didn't close it, as that's outward-facing.
+**#185, formulas over aggregates:** done as phase 6's proposal 1. A calculated column can be aggregated "Of the totals", so sum(a) / sum(b) works in pivots (doc/direct-plan.md). The commit's message closed it on GitHub (its "Closes #185" keyword), as the recommendation said to once it was built.
 
 **Deferred:**
 - #131, filtering on totals (a HAVING filter). Formulas over aggregates are in, but the filter needs a design: which pivot level it applies to, and how its chip differs from a row filter's.
