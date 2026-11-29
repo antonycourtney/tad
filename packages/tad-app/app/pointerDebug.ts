@@ -42,6 +42,13 @@ const logLine = (line: string): void => {
   fs.appendFileSync(logPath, `${((Date.now() - t0) / 1000).toFixed(3)} ${line}\n`);
 };
 
+/** A line for the log, when it's on. */
+export const note = (line: string): void => {
+  if (enabled()) {
+    logLine(line);
+  }
+};
+
 /** Log a window's moves between displays, focus, and visibility. */
 export const watch = (win: BrowserWindow): void => {
   const id = win.id;

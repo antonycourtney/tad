@@ -19,6 +19,62 @@ for (let i = 0; i < process.argv.length; i++) {
 }
 
 /*
+ * macOS: spot a window whose frame macOS has lost track of after a drag to
+ * another display (see app/windowFrame.ts). Each pointer move in the window
+ * then also yields a mouse-out to nowhere, far outside the window, at the
+ * same offset from the move each time. After 3 such pairs in a second, with
+ * offsets that agree, ask the main process to put the window's frame right
+ * (it checks the pointer is where the offset says before it does).
+ */
+if (process.platform === "darwin") {
+  const { ipcRenderer } = require("electron");
+  const MARGIN = 50; // a mouse-out this far outside the window isn't an exit
+  const AGREE = 80; // offsets within this of each other agree (the pointer moves between the two events)
+  let good = null; // the last mouse move inside the window
+  let pairs = [];
+  let lastSent = -Infinity;
+  window.addEventListener(
+    "mousemove",
+    (e) => {
+      if (e.clientX >= 0 && e.clientY >= 0 && e.clientX < window.innerWidth && e.clientY < window.innerHeight) {
+        good = { x: e.clientX, y: e.clientY, t: performance.now() };
+      }
+    },
+    true
+  );
+  window.addEventListener(
+    "mouseout",
+    (e) => {
+      const now = performance.now();
+      if (e.relatedTarget !== null || good === null || now - good.t > 50) {
+        return;
+      }
+      const far =
+        e.clientX < -MARGIN ||
+        e.clientY < -MARGIN ||
+        e.clientX > window.innerWidth + MARGIN ||
+        e.clientY > window.innerHeight + MARGIN;
+      if (!far) {
+        return;
+      }
+      pairs = pairs.filter((p) => now - p.t < 1000);
+      pairs.push({ x: e.clientX - good.x, y: e.clientY - good.y, at: { x: good.x, y: good.y }, t: now });
+      if (pairs.length < 3 || now - lastSent < 2000) {
+        return;
+      }
+      const [a, b, c] = pairs.slice(-3);
+      const agree = (p, q) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y) < AGREE;
+      if (agree(a, b) && agree(b, c)) {
+        lastSent = now;
+        pairs = [];
+        ipcRenderer.send("tad-stale-window-frame", { x: c.x, y: c.y, at: c.at });
+      }
+    },
+    true
+  );
+}
+
+/*
  * TAD_DEBUG_POINTER=1 (see app/pointerDebug.ts): log the pointer's events,
  * the hovered element (polled, as :hover isn't an event) and the pixel ratio,
  * for the hover bug on a second display. Mouse moves are logged when the

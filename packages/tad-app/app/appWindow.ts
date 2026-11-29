@@ -17,6 +17,7 @@ import fs from "fs";
 import log from "electron-log/main";
 import * as fileExport from "./fileExport";
 import * as pointerDebug from "./pointerDebug";
+import * as staleFrameFix from "./staleFrameFix";
 import * as reltab from "reltab";
 import {
   DataSourceId,
@@ -135,6 +136,7 @@ const create = async (openParams: OpenParams): Promise<BrowserWindow> => {
   }
 
   const win = new BrowserWindow(winProps);
+  staleFrameFix.install();
   if (pointerDebug.enabled()) {
     pointerDebug.watch(win);
   }
