@@ -77,7 +77,7 @@
     "less-loader": "^10.2.0",
     "mkdirp": "^1.0.4",
     "recursive-copy-cli": "^1.0.20",
-    "resolve-url-loader": "^4.0.0",
+    "resolve-url-loader": "^5.0.0",
     "rimraf": "^5.0.5",
     "sass": "^1.80.6",
     "sass-loader": "^14.2.1",
