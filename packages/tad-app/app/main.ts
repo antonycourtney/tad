@@ -253,10 +253,9 @@ const errorDialog = async (
   if (process.env.TAD_TEST_HOOKS === "1") {
     // UI tests can't dismiss a native dialog: record it for them instead.
     const g = global as any;
+    // The window stays open (as if Retry): closing the last one would quit
+    // the app on Linux and Windows before the test could look.
     g.__tadErrorDialogs = [...(g.__tadErrorDialogs ?? []), { title, msg, fatal }];
-    if (fatal && win) {
-      win.close();
-    }
     return;
   }
   if (!fatal) {
