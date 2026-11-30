@@ -16,8 +16,35 @@ const path = require("path");
 // electron-builder's Arch enum (builder-util):
 const ARCH_NAMES = { 0: "ia32", 1: "x64", 2: "armv7l", 3: "arm64", 4: "universal" };
 
+/**
+ * electron-builder (26.18) adds the file associations' MIME types to the
+ * configured linux.mimeTypes array itself, each time it writes a package's
+ * desktop entry, and every Linux package shares that array: the ARM .deb
+ * listed Tad's own types twice, the .rpms three and four times, and
+ * desktop-file-validate warns on it. So adding a type that's there already
+ * does nothing, for this array.
+ */
+function addEachMimeTypeOnce(packager) {
+  const mimeTypes = packager.platformSpecificBuildOptions.mimeTypes;
+  if (Array.isArray(mimeTypes) && mimeTypes.push === Array.prototype.push) {
+    Object.defineProperty(mimeTypes, "push", {
+      value(...items) {
+        for (const item of items) {
+          if (!this.includes(item)) {
+            Array.prototype.push.call(this, item);
+          }
+        }
+        return this.length;
+      },
+    });
+  }
+}
+
 async function afterPack(context) {
   const platform = context.electronPlatformName;
+  if (platform === "linux") {
+    addEachMimeTypeOnce(context.packager);
+  }
   const arch = ARCH_NAMES[context.arch] ?? String(context.arch);
   const resources =
     platform === "darwin"
