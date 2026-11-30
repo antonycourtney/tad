@@ -55,15 +55,17 @@
           <p class="date">Release date to come</p>
 <p>Tad 1.0 is the biggest release since Tad began in 2017. It has a new interface around a new grid. Pivots now go across the top as well as down the side. Calculated columns and colors by value are new, Tad opens more kinds of data, and it runs on DuckDB 2.</p>
 <h3 id="whats-new-1">What's new</h3>
-<ul><li><strong>A new interface.</strong> A sidebar lists every column, with boxes to show, pivot and sort each one. Shelves for Rows, Columns, Values and Sort take columns by dragging. A card under a column's row holds its settings, also for several columns at once. Each column's header has a menu (▾, or right-click). It follows the system's dark mode.
+<ul><li><strong>A new interface.</strong> The View settings sidebar lists every column, with boxes to show it, pivot by it and sort by it. Above the list, <strong>Pivot and Sort</strong> shows the row pivots, the column pivots and the sort order: drag columns there, and drag them again to change their order. Expand a column in the list (›) for its settings, such as its format, aggregation and colors. To change a setting for several columns at once, select them first. In the table, each column's header has a menu (▾, or right-click).
 </li>
 <li><strong>A new grid</strong>, built for Tad. It scrolls smoothly through millions of rows and sizes columns to their contents. It shows a cut-off cell's whole text in a tooltip. Selected rows are tinted across the table. <strong>Edit › Copy with Headers</strong> copies the selection with its column names.
 </li>
-<li><strong>Pivot columns as well as rows.</strong> Drag a column to Columns, and numbers to Values. Each value is shown under each key, with subtotals and a total. A value can be shown as the change, or the % change, from the column before.
+<li><strong>Pivot columns as well as rows.</strong> Pivot columns by Year, say, and each year gets a column of its own across the top, as in a spreadsheet's pivot table, with a total. The columns under <strong>Values</strong>, such as Sales, are summed up for each year. A value can be shown as the change, or the % change, from the year before.
 </li>
 <li><strong>Calculated columns.</strong> The formula bar takes a DuckDB expression, with suggestions, a check as you type and fixes for common mistakes. New column › in a header's menu has templates: date parts (year, quarter, month, weekday…), arithmetic with another column, ranges, text parts, and <strong>Times this row appears</strong>, for finding repeated rows. In a pivot, a ratio such as <code>Profit / Sales</code> can be aggregated <strong>Of the totals</strong>, <code>sum(Profit) / sum(Sales)</code>.
 </li>
 <li><strong>Colors by value.</strong> Seven palettes, set for a column or for every column of a type. A column can be colored by another column's values, and sorted by its colors.
+</li>
+<li><strong>Light and dark mode.</strong> Tad switches between them to match your system (<a href="https://github.com/antonycourtney/tad/issues/159">#159</a>).
 </li>
 <li><strong>The filter bar</strong> below the table has a chip for each condition. A text column's values are listed with their counts. A number column's range is picked on a histogram. <strong>Any column</strong> searches every text column at once.
 </li>
@@ -104,7 +106,7 @@
 </li>
 <li><strong>Comparing text alphabetically</strong> (&lt;, ≤, &gt;, ≥) is no longer offered. Saved views that use it filter as before, and show the condition as a chip that can be removed but not edited.
 </li>
-<li><strong>Numbers follow your region's separators</strong> (4.351,32 in Brazil, for example), and <strong>dark mode follows the system</strong> (<a href="https://github.com/antonycourtney/tad/issues/175">#175</a>, <a href="https://github.com/antonycourtney/tad/issues/159">#159</a>).
+<li><strong>Numbers follow your region's separators</strong> (4.351,32 in Brazil, for example) (<a href="https://github.com/antonycourtney/tad/issues/175">#175</a>).
 </li>
 <li><strong>Shift-click on a column header selects columns.</strong> Sorting by more than one column is on the Sort shelf.
 </li>
