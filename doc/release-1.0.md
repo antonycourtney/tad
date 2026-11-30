@@ -195,7 +195,7 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
   - The look is the app's: Inter (in `doc/site/fonts`, with its licence), the app's colours, light and dark. Bootstrap, jQuery, the glyph font and the old icons are gone.
   - A 17-second video of a pivot being built on 2,000,000 rows, light or dark with the system. It plays muted, without controls, and has a pause button. It doesn't play by itself when motion is reduced. `e2e/site-media.e2e.ts` records the frames and takes the pictures, only with `SITE_MEDIA=1`. `tools/encodeSiteVideo.js` encodes the frames as an H.264 MP4 (2 MB) with Chrome's WebCodecs.
   - "What's new in 1.0", with four pictures: a column pivot with colours, the filter bar and its histogram, the formula bar, and dark mode with a column's menu.
-  - The trust line (MIT, since 2017, over 260,000 downloads) and the measured speed, with the machine named.
+  - The trust line: MIT, since 2017, over 260,000 downloads. After review, the measured speed and its section were dropped (arbitrary figures, and repeated elsewhere), and so were JSON and Excel, how to turn off the update check, and other detail that belongs in the release notes.
   - The downloads already have 1.0's links and file names, so they 404 until the release. The portable Windows build and the .rpm are included.
   - The release notes are on their own page, `release-notes.html`: 1.0 from `doc/release-notes-1.0.md`, with links for its issue numbers, then every earlier version.
   - The mailing list and "Found a problem?" come before a footer that names who makes Tad.
