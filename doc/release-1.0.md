@@ -209,5 +209,11 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
 - **Homebrew and Scoop update themselves.** The `tad` cask has `autobump: true`, and its URLs (`Tad-<version>-arm64.dmg`, `Tad-<version>.dmg`) match 1.0's file names, so Homebrew's bot bumps it once 1.0 is the latest release on GitHub. Scoop's Extras manifest does the same, from `Tad-Setup-<version>.exe` and the hash in `latest.yml`. Neither takes a pre-release.
 - **1.0 needs macOS 13 (Ventura) or later**: Electron 45's `LSMinimumSystemVersion` is 13.0. The release notes now say so under "Before you upgrade".
   - The cask has no `depends_on macos:`, so after the bump Homebrew would install 1.0 on Macs that can't open it. A pull request to Homebrew/homebrew-cask adding `depends_on macos: ">= :ventura"` fixes that. **For you**, after the release (or I can draft it).
-  - 0.14.0's updater (electron-updater 4.6) doesn't check a minimum OS, so it will offer 1.0 on older macOS versions that 0.14.0 ran on, and macOS won't open it there. **Decision for you:** accept that, with the release notes saying so, or build 1.0 on an Electron that runs on older macOS.
+  - 0.14.0's updater (electron-updater 4.6) doesn't check a minimum OS, so it will offer 1.0 on older macOS versions that 0.14.0 ran on, and macOS won't open it there. **Decided:** keep the requirement. The release notes and the website name macOS 13 Ventura (2022) and say how to check: Apple menu › About This Mac.
 - **JSON and Excel** open (checked in the app: a `.json`, a `.jsonl` and an `.xlsx` file), but the website, the release notes and the Quick Start no longer mention them: Tad is for flat tables, and most spreadsheets aren't.
+
+### The Rec column is now Row count (2026-11-29)
+
+- The record count column is shown as "Row count", under an id no table has (`__tad_row_count`), so a table's own Rec, Rows or Row count column is just one of its columns, and the pivot still shows its row counts. Before, a table with its own Rec got none.
+- A view saved with Rec, on a table without a Rec of its own, uses Row count wherever it used Rec. Pivot exports name the column Row count, not Rows.
+- Tests: aggtree (a table with its own Rec, Rows and Row count), tadviewer (old views), and the e2e tests for opening files, the sidebar, the filter bar, exports, the grid, column pivots and the journeys. The release notes' line is updated, and the website's video re-recorded (on `website-1.0`).
