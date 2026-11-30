@@ -26,13 +26,15 @@ Items marked **For you** need the maintainer: credentials, machines, or a decisi
 - **Say so:** the check contacts GitHub. The Quick Start and the website's privacy line (below) should mention it.
 - **Done when:** a test with a stubbed feed shows the notice once for a newer version, nothing for the same version, and nothing when the feed can't be reached.
 
-### 2. A pre-release first
+### 2. Straight to 1.0.0
 
-- Publish 1.0.0-rc.1 as a GitHub **pre-release**, and leave it for about a week before 1.0.0.
-  - A pre-release isn't the repository's "latest" release, so the website's links and `checkGitHubRelease` don't pick it up.
-  - electron-updater shouldn't offer a pre-release to 0.14.0 either, since `allowPrerelease` is off unless the running version is itself a pre-release. Check this rather than rely on it.
-- Ask for testers where the users are: the mailing list, and a comment on the issues this release fixes.
-- **For you:** publishing, and deciding when the week is up.
+- **Decided (2026-11-29):** no release candidate. Tad is small enough to go straight to 1.0.0.
+- In place of a pre-release's week:
+  - The version is 1.0.0 before the checks on real machines (§3), so they're done on CI's builds of the code that ships.
+  - The GitHub release is made as a **draft** first. A draft isn't the "latest" release, so the website's links, `checkGitHubRelease`, the update check and 0.14.0's updater don't see it. Its files can be checked (the names, and `latest-mac.yml` listing both Macs) before it's published.
+  - The update check at launch (§1) tells people about a 1.0.1, if one is needed, the next time they open Tad.
+- The cost: 1.0.0 is the first build anyone outside uses, and Homebrew and Scoop pick it up within hours.
+- **For you:** publishing the release.
 
 ### 3. The packaged builds, on real machines
 
@@ -51,9 +53,9 @@ Items marked **For you** need the maintainer: credentials, machines, or a decisi
 
 ### 4. Release mechanics
 
-- [ ] **Versions.** All 13 packages and `lerna.json` still say 0.14.0.
+- [ ] **Versions.** All 13 packages and `lerna.json` still say 0.14.0. They go to 1.0.0 before the checks on real machines (§2).
 - [x] **Both Mac builds.** (Done: see Progress.) CI runs `npm run dist` once on `macOS-latest`, which builds one architecture. The website offers two. Build both (`dist` and `dist-arm64`), and check that `latest-mac.yml` lists both, so each Mac updates to its own build.
-- [ ] **The update from 0.14.0.** On an Intel Mac and an Apple silicon Mac with 0.14.0 installed, check that Check for Updates finds 1.0 and installs the right build.
+- [ ] **The update from 0.14.0.** On an Intel Mac and an Apple silicon Mac with 0.14.0 installed, check that Check for Updates finds 1.0 and installs the right build. With no pre-release, this can only be checked once 1.0.0 is published, so do it straight away. If a Mac gets the wrong build, the release's `latest-mac.yml` can be replaced.
 - [ ] **Signing and notarization.** The Apple certificate and the notarization login were last used in June 2024. Run a signed, notarized build early, so that an expired certificate isn't found on release day. **For you.**
 - [x] **Release notes.** (Drafted: see Progress.) `doc/ui-todo.md` has a draft covering the filter changes. The notes also need what users will notice or trip over:
   - the Linux package is now `tadviewer` (the command is still `tad`);
@@ -137,12 +139,12 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
 ## A suggested order
 
 1. The update check (app §1), since it must be in the build that goes out.
-2. Versions, both Mac builds, and a signed, notarized build (app §4).
+2. Both Mac builds, and a signed, notarized build (app §4).
 3. Release notes and README.
 4. The website: deploying, the downloads section, the caveat, the headline and copy.
-5. 1.0.0-rc.1 as a pre-release; the checks on real machines (app §3) during its week.
-6. Fixes from the week, then 1.0.0, then the website's links and the mailing list. **The website branch is merged only once the v1.0.0 release and its files are on GitHub:** Netlify publishes the site on every push to master, and its download links point at the 1.0.0 files.
-7. Homebrew and Scoop, after 1.0.0 is out: both update themselves, usually within a few hours, and skip pre-releases such as rc.1. Until then `brew install --cask tad` and `scoop install tad` get 0.14.0. Once the cask has 1.0.0, a pull request to Homebrew/homebrew-cask adds `depends_on macos: ">= :ventura"` (**for you**, or I draft it). Nothing is needed before the release.
+5. The version to 1.0.0 (app §4), then the checks on real machines (app §3), on CI's builds.
+6. Fixes from those checks. Once CI is green on every platform for the commit to release: tag v1.0.0, make the release as a draft from CI's files, check them, and publish it (§2). Then the update from 0.14.0 on both Macs (app §4), the website's links and the mailing list. **The website branch is merged only once the v1.0.0 release and its files are on GitHub:** Netlify publishes the site on every push to master, and its download links point at the 1.0.0 files.
+7. Homebrew and Scoop, after 1.0.0 is out: both update themselves, usually within a few hours, and skip pre-releases. Until then `brew install --cask tad` and `scoop install tad` get 0.14.0. Once the cask has 1.0.0, a pull request to Homebrew/homebrew-cask adds `depends_on macos: ">= :ventura"` (**for you**, or I draft it). Nothing is needed before the release.
 
 ## Progress
 
@@ -153,10 +155,10 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
 - **A newer version** shows a toast at the bottom of the window for 30 seconds: "Tad 1.0.1 is available · What's new · Install…". "What's new" opens the release's page. "Install…" uses electron-updater on macOS and Windows; on Linux it's "Download…" and opens the release's page.
 - **Turning it off:** "Check for Updates at Launch", a checkbox after Check for Updates… (in the Help menu; in the Tad menu on macOS), or `TAD_NO_UPDATE_CHECK=1`. It's kept in `update-check.json` in the user data folder.
 - **The menu item's dialogs** name the version ("Tad 1.0.1 is available. You have 0.14.0.") with Install, What's New and Later. Once downloaded: "Restart Now" or "Later", which installs at the next quit. Errors show only when the user asked for the check or the install.
-- **Versions compare** with pre-releases first (1.0.0-rc.1 < 1.0.0), so an rc.1 user is offered 1.0.0.
+- **Versions compare** with pre-releases first (1.0.0-rc.1 < 1.0.0).
 - **Say so:** the Quick Start has a new section, "Your data, and updates". It says what Tad goes online for: DuckDB extensions the first time a file needs one, and the daily check. The website gets the same line with its copy (§4).
 - **Tests** (`e2e/update-check.e2e.ts`): the version and once-a-day logic, plus the window against a feed the test serves (`TAD_UPDATE_FEED`, only with `TAD_TEST_HOOKS`). A newer version shows the notice once, the next launch that day doesn't check, and the same version, a failing feed, an unreachable feed and `TAD_NO_UPDATE_CHECK` show nothing.
-- **Not tested here:** "Install…" itself. electron-updater only runs in a packaged build, so it's part of the check from 0.14.0 in §4 and the rc.1 week.
+- **Not tested here:** "Install…" itself. electron-updater only runs in a packaged build. 0.14.0's is checked in §4 once 1.0.0 is out; 1.0's own first runs on the update to 1.0.1.
 
 ### App §4, both Mac builds and signing (2026-11-29)
 
@@ -173,11 +175,10 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
 - **README:** the formats Tad opens, the pivot table's features, its own grid in place of SlickGrid, the website's current screenshot in place of 2023's, the Quick Start, the Mac builds, and Homebrew and Scoop.
 - **Package managers, checked:** Homebrew's cask (`tad`) and Scoop's Extras bucket have 0.14.0. Chocolatey's `tad` stops at 0.11.0, so it isn't mentioned. Homebrew's cask fetches `Tad-<version>-arm64.dmg` and `Tad-<version>.dmg`, names 1.0 keeps.
 
-### App §2, a pre-release first: checked (2026-11-29)
+### App §2, a pre-release first: checked (2026-11-29), then dropped
 
+- **Dropped (2026-11-29):** there's no pre-release (§2). What was found about 0.14.0 still holds: it's offered the latest full release, so 1.0.0 once it's published, and not a draft.
 - **0.14.0 won't be offered a pre-release.** It bundles electron-updater 4.6.5 (read from its `app.asar`). That turns pre-releases on only when the running version is one. For 0.14.0 it asks GitHub for `/releases/latest`, which leaves out pre-releases, and offers that release.
-- **1.0.0-rc.1 users will be offered 1.0.0.** 1.0 has electron-updater 6.8.12, which allows pre-releases when the running version is one. So rc.1 sees rc.2 and 1.0.0 in Check for Updates. The launch check (§1) asks only for the latest full release, so it tells rc.1 users about 1.0.0 but not about rc.2.
-- **For you:** publishing rc.1 as a pre-release, the request for testers, and deciding when the week is up.
 
 ### The website (2026-11-29)
 
