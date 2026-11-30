@@ -5,7 +5,10 @@
  * (@duckdb/node-bindings-darwin-arm64 and so on), each 60-70 MB. One run can
  * package Tad for more than one architecture (both Macs:
  * tools/addDuckDBBindings.js adds the other's package), so each app keeps
- * only its own, and the build fails if that one is missing.
+ * only its own, and the build fails if that one is missing. On Linux that
+ * leaves out the musl package (node-bindings-linux-x64-musl), which npm
+ * installs beside the glibc one: DuckDB loads it only on a musl system,
+ * where Electron, built for glibc, doesn't run.
  */
 const fs = require("fs");
 const path = require("path");
@@ -26,7 +29,7 @@ async function afterPack(context) {
     throw new Error(`afterPack: the ${platform} ${arch} build has no @duckdb/${own} (see tools/addDuckDBBindings.js)`);
   }
   for (const name of fs.readdirSync(dir)) {
-    if (name.startsWith("node-bindings-") && name !== own && name !== own + "-musl") {
+    if (name.startsWith("node-bindings-") && name !== own) {
       fs.rmSync(path.join(dir, name), { recursive: true, force: true });
       console.log(`afterPack: the ${platform} ${arch} build leaves out @duckdb/${name}`);
     }
