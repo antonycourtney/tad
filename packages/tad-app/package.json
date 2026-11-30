@@ -92,7 +92,7 @@
       "packageName": "tadviewer",
       "fpm": [
         "--conflicts",
-        "tad (<< 1.0)",
+        "tad",
         "--replaces",
         "tad (<< 1.0)"
       ],
