@@ -228,6 +228,7 @@
               <a id="download-windows" class="btn btn-primary" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/Tad-Setup-1.0.0.exe">Installer <small>.exe</small></a>
               <a id="download-windows-portable" class="btn btn-secondary" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/Tad-1.0.0-portable.exe">Portable, no install <small>.exe</small></a>
               <p class="pm">For Windows 10 or later.</p>
+              <p class="pm">On an ARM PC (Snapdragon, say): the <a id="download-windows-arm64" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/Tad-Setup-1.0.0-arm64.exe">installer for ARM</a>.</p>
               <p class="pm">Or with Scoop: <code>scoop install extras/tad</code></p>
             </div>
             <div class="platform">
@@ -235,6 +236,7 @@
               <a id="download-linux-deb" class="btn btn-primary" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/tadviewer_1.0.0_amd64.deb">Debian, Ubuntu <small>.deb</small></a>
               <a id="download-linux-rpm" class="btn btn-secondary" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/tadviewer-1.0.0.x86_64.rpm">Fedora, RHEL <small>.rpm</small></a>
               <p class="pm">For 64-bit Intel and AMD.</p>
+              <p class="pm">On ARM (aarch64): the <a id="download-linux-deb-arm64" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/tadviewer_1.0.0_arm64.deb">.deb</a> and the <a id="download-linux-rpm-arm64" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/tadviewer-1.0.0.aarch64.rpm">.rpm</a>.</p>
               <p class="pm">Also as a <code>.tar.bz2</code> on the <a href="https://github.com/antonycourtney/tad/releases/latest">Releases page</a>.</p>
             </div>
           </div>
@@ -281,7 +283,8 @@
     <script>
       // The header's button: the download for the visitor's system, from the
       // list under #download. A Mac gets Apple silicon's, as most are now, unless
-      // the browser says it's an Intel Mac (Chrome does). Phones and tablets, and
+      // the browser says it's an Intel Mac (Chrome does); Windows and Linux get
+      // Intel's, unless the browser says it's ARM. Phones and tablets, and
       // systems this doesn't know, keep the link to the list.
       (function () {
         var main = document.getElementById("download-main");
@@ -296,19 +299,32 @@
           main.href = a.href;
           main.querySelector("span").textContent = label;
         };
+        // The machine's architecture, where the browser tells it (Chrome and
+        // Edge do): "x86" or "arm".
+        var arch = function (then) {
+          if (uad && uad.getHighEntropyValues) {
+            uad.getHighEntropyValues(["architecture"]).then(function (v) {
+              then(v.architecture);
+            }, function () {});
+          }
+        };
         if (/iPhone|iPad|iPod|Android/i.test(ua) || touchMac) {
           return;
         } else if (/Mac/i.test(platform)) {
           use("download-mac-arm64", "Download for Mac (Apple silicon)");
-          if (uad && uad.getHighEntropyValues) {
-            uad.getHighEntropyValues(["architecture"]).then(function (v) {
-              if (v.architecture === "x86") use("download-mac-x64", "Download for Mac (Intel)");
-            }, function () {});
-          }
+          arch(function (a) {
+            if (a === "x86") use("download-mac-x64", "Download for Mac (Intel)");
+          });
         } else if (/Win/i.test(platform)) {
           use("download-windows", "Download for Windows");
+          arch(function (a) {
+            if (a === "arm") use("download-windows-arm64", "Download for Windows (ARM)");
+          });
         } else if (/Linux/i.test(platform)) {
           use("download-linux-deb", "Download for Linux (.deb)");
+          arch(function (a) {
+            if (a === "arm") use("download-linux-deb-arm64", "Download for Linux (.deb, ARM)");
+          });
         }
       })();
     </script>
