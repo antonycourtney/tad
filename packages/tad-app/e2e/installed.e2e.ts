@@ -173,6 +173,7 @@ test.describe("an installed Tad", { tag: "@installed" }, () => {
   });
 
   test("the example CSV opens, with all its rows", async ({ openInTad }) => {
+    expect(fs.existsSync(EXAMPLE_CSV), `the package has the example CSV, ${EXAMPLE_CSV}`).toBe(true);
     const { grid } = await open(openInTad, EXAMPLE_CSV);
     await grid.expectRowCount(EXAMPLE_ROWS);
   });
