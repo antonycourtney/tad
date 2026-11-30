@@ -32,6 +32,7 @@ if (process.env.TAD_USER_DATA_DIR) {
 }
 
 import path from "path";
+import { fileURLToPath } from "url";
 
 import pkgInfo from "../package.json";
 import {
@@ -288,10 +289,24 @@ const errorDialog = async (
 const isPipeError = (error: any): boolean =>
   error != null && (error.code === "EPIPE" || error.code === "ERR_STREAM_DESTROYED");
 
-// construct targetPath based on options:
-const getTargetPath = (options: any, filePath: string): string => {
+/**
+ * A file's path, from a command line argument: a file URL as a path (a
+ * Linux file manager passes one, through the desktop entry's %U), and a
+ * relative path from the folder Tad was started in. For a second launch
+ * that hands its arguments to a running Tad, that's the second launch's
+ * folder (workingDirectory), not the running Tad's.
+ */
+const getTargetPath = (options: any, filePath: string, workingDirectory: string | null = null): string => {
+  if (filePath.startsWith("file://")) {
+    try {
+      return fileURLToPath(filePath);
+    } catch (err) {
+      log.warn("not a file URL Tad can open: ", filePath, err);
+      return filePath;
+    }
+  }
   let targetPath = undefined;
-  let srcDir = options["executed-from"];
+  let srcDir = options["executed-from"] ?? workingDirectory;
 
   // TODO: should probably export and use isIPFSPath from
   // reltab-fs
@@ -314,13 +329,22 @@ const getTargetPath = (options: any, filePath: string): string => {
   return targetPath;
 };
 
-async function openSrcFiles(options: commandLineArgs.CommandLineOptions) {
+async function openSrcFiles(options: commandLineArgs.CommandLineOptions, workingDirectory: string | null) {
   // TODO: we may need to re-think this for e.g., url open events
   let win: BrowserWindow | null = null;
   for (const srcfile of options.srcfile) {
-    const targetPath = getTargetPath(options, srcfile);
+    const targetPath = getTargetPath(options, srcfile, workingDirectory);
     if (win == null) {
-      win = await appWindow.createFromFile(targetPath);
+      try {
+        win = await appWindow.createFromFile(targetPath);
+      } catch (e) {
+        // Say so: otherwise nothing opens, and nothing says why. With no
+        // window open, there's nothing more to do, so Tad quits.
+        const err = e as any;
+        log.warn("couldn't open ", targetPath, ": ", err);
+        const msg = err?.code === "ENOENT" ? `There's no file at ${targetPath}.` : String(err?.message ?? err);
+        errorDialog(`Couldn't open ${path.basename(targetPath)}`, msg, BrowserWindow.getAllWindows().length === 0);
+      }
     } else {
       appWindow.runPostInit(win, () => {
         const openParams = appWindow.fileOpenParams(targetPath);
@@ -492,7 +516,7 @@ const initApp =
             appInit(options);
 
             if (!noSrcFile) {
-              openSrcFiles(options);
+              openSrcFiles(options, workingDirectory);
             }
 
             if (showQuickStart) {
@@ -522,7 +546,7 @@ const initApp =
             options
           );
           if (!noSrcFile) {
-            openSrcFiles(options);
+            openSrcFiles(options, workingDirectory);
           } else {
             log.warn("initApp called with no targetPath");
             app.focus();

@@ -13,6 +13,7 @@ import { spawn, spawnSync } from "child_process";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
+import { pathToFileURL } from "url";
 import { ElectronApplication, Page } from "@playwright/test";
 import { DomGrid } from "./dom-grid";
 import { APP_VERSION, expect, INSTALLED_APP, OpenOptions, TadWindow, test } from "./fixtures";
@@ -189,6 +190,36 @@ test.describe("an installed Tad", { tag: "@installed" }, () => {
     await expect.poll(() => tadWindows(app).length).toBe(2);
     const second = tadWindows(app).find((p) => p !== tadWindows(app)[0])!;
     await (await gridOf(second)).expectRowCount(N_ROWS);
+  });
+
+  test("a second launch with a relative path, from another folder, opens that file", async ({ openInTad }) => {
+    const { app, userDataDir } = await open(openInTad, EXAMPLE_CSV);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tad-e2e-cwd-"));
+    fs.copyFileSync(testFile(PARQUET_FILE), path.join(dir, "orders.parquet"));
+    expect(await launchAgain(["orders.parquet"], dir, userDataDir)).toBe(0);
+    await expect.poll(() => tadWindows(app).length).toBe(2);
+    const second = tadWindows(app)[1];
+    await (await gridOf(second)).expectRowCount(N_ROWS);
+  });
+
+  test("a file URL opens, as a Linux file manager passes one (the desktop entry's %U)", async ({ openInTad }) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tad e2e "));
+    const file = path.join(dir, "movie metadata.csv");
+    fs.copyFileSync(EXAMPLE_CSV, file);
+    const { grid } = await open(openInTad, pathToFileURL(file).href);
+    await grid.expectRowCount(EXAMPLE_ROWS);
+  });
+
+  test("a second launch naming a file that isn't there says so", async ({ openInTad }) => {
+    const { app, userDataDir } = await open(openInTad, EXAMPLE_CSV);
+    expect(await launchAgain(["no-such-file.csv"], os.tmpdir(), userDataDir)).toBe(0);
+    const dialogs = () => app.evaluate(() => (global as any).__tadErrorDialogs ?? []);
+    await expect.poll(dialogs).toEqual([
+      expect.objectContaining({ title: "Couldn't open no-such-file.csv", msg: expect.stringContaining("There's no file at") }),
+    ]);
+    // (Expected here, so not one for the check after the test.)
+    await app.evaluate(() => ((global as any).__tadErrorDialogs = []));
+    expect(tadWindows(app).length).toBe(1);
   });
 
   test("--version and --help print, and exit with 0", () => {
