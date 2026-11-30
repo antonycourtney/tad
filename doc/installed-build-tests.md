@@ -175,11 +175,11 @@ Steps 1–4 are worth having before 1.0.0 is tagged. Steps 5 and 6 can follow it
 - **Removal:** `apt-get remove` leaves none of the package's 104 files, `/usr/bin/tad` or the AppArmor profile.
 - **Time:** about 2.5 minutes, with step 4.
 
-### Step 4: the upgrade from 0.14's .deb: it found a fault in the package (2026-11-30)
+### Step 4: the upgrade from 0.14's .deb: done; it found a fault in the package, now fixed (2026-11-30)
 
 - **`tools/ci/linux-upgrade.sh`,** in the same job: installs 0.14.0's `tad_0.14.0_amd64.deb` from its GitHub release, then the new package over it, and expects `tad` gone, `tadviewer` installed, and `tad --version` to print the new version.
 - **It fails (build 508), and the fault is in the package.** Ubuntu (since 22.10) and Debian (since 12) have their own package named `tad`: an unrelated JavaScript test runner, version 3.1.1, which installs a `/usr/bin/tad` of its own. The new package says `Conflicts: tad (<< 1.0)`. To meet that, apt upgrades 0.14's `tad` to the test runner, with 40 Node.js packages, instead of removing it. Fedora and openSUSE have no `tad` package, so the .rpm's `Obsoletes` isn't affected.
-- **Not fixed, as the brief says: a decision for Antony.** The fix proposed is an unversioned `Conflicts: tad` (the two can't share `/usr/bin/tad` anyway), keeping `Replaces: tad (<< 1.0)`. Until then the job fails at this step; the steps before it pass.
+- **Fixed, with Antony's OK** (6fb37b0): `Conflicts: tad`, with no version, since the two can't share `/usr/bin/tad` anyway; `Replaces: tad (<< 1.0)` stays. In build 513, apt removes 0.14's `tad` and installs `tadviewer` alone, `/usr/bin/tad` leads to `/opt/Tad/tad`, and `tad --version` prints the new version. Someone with the test runner installed has to remove it to install Tad.
 
 ### The tests can fail
 
