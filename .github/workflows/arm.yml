@@ -30,8 +30,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      # The tests need Playwright, and DuckDB for their test data; not Electron.
-      - run: npm ci
+      # The tests need Playwright, and DuckDB for their test data (prebuilt
+      # packages); not Electron. No install scripts: sqlite3, which the tests
+      # don't use, has no prebuilt binary for Windows on ARM, and its build
+      # from source fails.
+      - run: npm ci --ignore-scripts
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
       - name: Wait for Azure's Windows packages, and download them
         run: node tools/ci/azure-artifact.js ${{ github.sha }} WindowsBuildOutputs "${{ runner.temp }}"
@@ -75,7 +78,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
       - name: Wait for Azure's Linux packages, and download them
         run: node tools/ci/azure-artifact.js ${{ github.sha }} LinuxBuildOutputs "${{ runner.temp }}"
@@ -122,7 +125,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
       - name: Wait for Azure's Linux packages, and download them
         run: node tools/ci/azure-artifact.js ${{ github.sha }} LinuxBuildOutputs "${{ runner.temp }}"
@@ -157,7 +160,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
       - name: Flatpak, flatpak-builder and a display
         run: sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder bzip2 xvfb desktop-file-utils
