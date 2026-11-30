@@ -27,6 +27,10 @@ $entry = Get-TadEntry $scope
 if (-not $entry -or $entry.DisplayVersion -ne "0.14.0") { throw "Apps doesn't list Tad 0.14.0 after its installer ran" }
 $exe = Get-TadExe $entry $scope
 Write-Host "Apps lists: $($entry.DisplayName) $($entry.DisplayVersion), in $($entry.InstallLocation); Tad.exe is built for $(Get-ExeArch $exe)"
+# The app's code, to tell 0.14.0's from this build's (on master, before a
+# release's version change, both are numbered 0.14.0):
+$asar = Join-Path (Split-Path $exe) "resources\app.asar"
+$oldAsar = (Get-FileHash $asar -Algorithm SHA256).Hash
 
 Write-Host "Installing $($setup.Name) /S /currentuser over it"
 $p = Start-Process -FilePath $setup.FullName -ArgumentList "/S", "/currentuser" -Wait -PassThru
@@ -42,6 +46,10 @@ $fileVersion = (Get-Item $exe).VersionInfo.ProductVersion
 Write-Host "Tad.exe: version $fileVersion, built for $(Get-ExeArch $exe)"
 if (-not $fileVersion.StartsWith($TadVersion)) { throw "Tad.exe is version $fileVersion, not $TadVersion" }
 if ((Get-ExeArch $exe) -ne $Arch) { throw "Tad.exe is built for $(Get-ExeArch $exe), not $Arch" }
+$asar = Join-Path (Split-Path $exe) "resources\app.asar"
+$newAsar = (Get-FileHash $asar -Algorithm SHA256).Hash
+Write-Host "app.asar: 0.14.0's $($oldAsar.Substring(0, 12)), now $($newAsar.Substring(0, 12))"
+if ($newAsar -eq $oldAsar) { throw "app.asar is still 0.14.0's: the new installer didn't replace the app" }
 if (-not (Test-Path $scope.Shortcut)) { throw "No Start menu shortcut at $($scope.Shortcut)" }
 foreach ($ext in $TadExtensions) {
   if (-not (Test-TadRegistered $scope $ext $exe)) { throw "Tad isn't registered to open .$ext files" }
