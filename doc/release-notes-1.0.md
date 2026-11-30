@@ -13,7 +13,7 @@ Tad 1.0 is the biggest release since Tad began in 2017. It has a new interface a
 - **Pivot columns as well as rows.** Pivot columns by Year, say, and each year gets a column of its own across the top, as in a spreadsheet's pivot table, with a total. The columns under **Values**, such as Sales, are summed up for each year. A value can be shown as the change, or the % change, from the year before.
 - **Calculated columns.** The formula bar takes a DuckDB expression, with suggestions, a check as you type and fixes for common mistakes. New column › in a header's menu has templates: date parts (year, quarter, month, weekday…), arithmetic with another column, ranges, text parts, and **Times this row appears**, for finding repeated rows. In a pivot, a ratio such as `Profit / Sales` can be aggregated **Of the totals**, `sum(Profit) / sum(Sales)`.
 - **Colors by value.** Seven palettes, set for a column or for every column of a type. A column can be colored by another column's values, and sorted by its colors.
-- **Light and dark.** Tad matches your system's light or dark appearance (#159).
+- **Light and dark mode.** Tad switches between them to match your system (#159).
 - **The filter bar** below the table has a chip for each condition. A text column's values are listed with their counts. A number column's range is picked on a histogram. **Any column** searches every text column at once.
 - **More ways to open data** (#277, #67, #248, #261, #200, #274, #85):
   - Every table of a DuckDB or SQLite file.
