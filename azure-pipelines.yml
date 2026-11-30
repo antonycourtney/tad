@@ -176,6 +176,68 @@ jobs:
           pathToPublish: packages/tad-app/e2e-results
           artifactName: LinuxUITestResults
 
+  # Installs what the Linux job packaged, on a fresh Ubuntu agent, as a
+  # user would, and tests what was installed: the .deb, with apt; Tad as
+  # installed, with Electron's sandbox (and without the Linux job's change
+  # to the kernel's settings, which a user's machine won't have); the tad
+  # command; removing it; the upgrade from 0.14's package
+  # (doc/installed-build-tests.md). Each run publishes a picture of the
+  # installed app.
+  - job: Linux_installed
+    dependsOn: Linux
+    # (Also when the Linux job's own UI tests failed, after it packaged.)
+    condition: in(dependencies.Linux.result, 'Succeeded', 'SucceededWithIssues', 'Failed')
+    timeoutInMinutes: 30
+    pool:
+      vmImage: ubuntu-latest
+    steps:
+      - task: NodeTool@0
+        inputs:
+          versionSpec: 22.x
+        displayName: "Use node.js 22"
+      - task: DownloadBuildArtifacts@1
+        inputs:
+          buildType: current
+          downloadType: single
+          artifactName: LinuxBuildOutputs
+          downloadPath: $(Agent.TempDirectory)
+        displayName: "Download the Linux job's packages"
+      # The tests need Playwright, and DuckDB for their test data; not Electron.
+      - script: npm ci
+        displayName: "Install npm workspace dependencies"
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
+      # Sets TAD_E2E_APP:
+      - script: tools/ci/linux-install.sh "$(Agent.TempDirectory)/LinuxBuildOutputs"
+        displayName: "Install Tad's .deb with apt"
+      - script: which xvfb-run || sudo apt-get install -y xvfb
+        displayName: "A display for the app (Xvfb)"
+      - script: xvfb-run -a --server-args="-screen 0 1920x1080x24" npx playwright test --grep @installed
+        workingDirectory: packages/tad-app
+        displayName: "Installed-build tests"
+        env: { CI: "true", TAD_E2E_LABEL: "ubuntu-x64", TAD_E2E_COMMAND: "tad" }
+      - task: PublishTestResults@2
+        condition: succeededOrFailed()
+        inputs:
+          testResultsFormat: JUnit
+          testResultsFiles: packages/tad-app/e2e-results/junit.xml
+          testRunTitle: "Installed-build tests (Linux)"
+      - script: tools/ci/linux-remove.sh
+        condition: succeededOrFailed()
+        displayName: "Remove Tad with apt"
+      - script: tools/ci/linux-upgrade.sh "$(Agent.TempDirectory)/LinuxBuildOutputs"
+        condition: succeededOrFailed()
+        displayName: "The upgrade from 0.14's package"
+      - task: PublishBuildArtifacts@1
+        condition: succeededOrFailed()
+        inputs:
+          pathToPublish: packages/tad-app/e2e-results/installed-pictures
+          artifactName: InstalledPictures_Linux
+      - task: PublishBuildArtifacts@1
+        condition: failed()
+        inputs:
+          pathToPublish: packages/tad-app/e2e-results
+          artifactName: LinuxInstalledTestResults
+
   - job: macOS_latest
     timeoutInMinutes: 55
     pool:

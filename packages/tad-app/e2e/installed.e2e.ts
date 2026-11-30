@@ -28,6 +28,12 @@ const resourcesDir = (exe: string): string =>
 const EXAMPLE_CSV = INSTALLED_APP ? path.join(resourcesDir(INSTALLED_APP), "examples", "movie_metadata.csv") : "";
 const EXAMPLE_ROWS = 5043;
 
+/**
+ * The command a user types for Tad: on Linux, `tad` (CI sets
+ * TAD_E2E_COMMAND); elsewhere, the executable.
+ */
+const TAD_COMMAND = process.env.TAD_E2E_COMMAND || INSTALLED_APP || "";
+
 /** Where each run's picture of the app goes (published by CI). */
 const PICTURES_DIR = path.join(__dirname, "..", "e2e-results", "installed-pictures");
 const pictureName = () => process.env.TAD_E2E_LABEL ?? `${process.platform}-${process.arch}`;
@@ -61,6 +67,26 @@ function launchAgain(args: string[], cwd: string, userDataDir: string): Promise<
       stdio: "ignore",
       env: { ...process.env, TAD_TEST_HOOKS: "1", TAD_USER_DATA_DIR: userDataDir, TAD_NO_UPDATE_CHECK: "1" },
     });
+    child.on("error", reject);
+    child.on("exit", (code) => resolve(code));
+  });
+}
+
+/** A shell command line's quoting of a path. */
+const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+
+/**
+ * Run a shell command in a terminal, as a user does (`script` gives it a
+ * pseudo-terminal), while Tad runs: Tad reads piped data only when started
+ * from a terminal. Resolves with the command's exit status.
+ */
+function inTerminal(command: string, userDataDir: string): Promise<number | null> {
+  const args =
+    process.platform === "darwin" ? ["-q", "/dev/null", "sh", "-c", command] : ["-q", "-e", "-c", command, "/dev/null"];
+  const env: NodeJS.ProcessEnv = { ...process.env, TAD_USER_DATA_DIR: userDataDir, TAD_NO_UPDATE_CHECK: "1" };
+  delete env.TAD_TEST_HOOKS; // (which turns reading stdin off)
+  return new Promise((resolve, reject) => {
+    const child = spawn("script", args, { stdio: "ignore", env });
     child.on("error", reject);
     child.on("exit", (code) => resolve(code));
   });
@@ -220,6 +246,21 @@ test.describe("an installed Tad", { tag: "@installed" }, () => {
     // (Expected here, so not one for the check after the test.)
     await app.evaluate(() => ((global as any).__tadErrorDialogs = []));
     expect(tadWindows(app).length).toBe(1);
+  });
+
+  test("the tad command, from a terminal, opens a file, and data piped to it", async ({ openInTad }) => {
+    test.skip(process.platform === "win32", "a command for macOS and Linux");
+    const { app, userDataDir } = await open(openInTad, EXAMPLE_CSV);
+    // `tad orders.parquet`:
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tad-e2e-cmd-"));
+    fs.copyFileSync(testFile(PARQUET_FILE), path.join(dir, "orders.parquet"));
+    expect(await inTerminal(`cd ${shellQuote(dir)} && ${shellQuote(TAD_COMMAND)} orders.parquet`, userDataDir)).toBe(0);
+    await expect.poll(() => tadWindows(app).length).toBe(2);
+    await (await gridOf(tadWindows(app)[1])).expectRowCount(N_ROWS);
+    // `cat movie_metadata.csv | tad`, as the Quick Start shows:
+    expect(await inTerminal(`cat ${shellQuote(EXAMPLE_CSV)} | ${shellQuote(TAD_COMMAND)}`, userDataDir)).toBe(0);
+    await expect.poll(() => tadWindows(app).length).toBe(3);
+    await (await gridOf(tadWindows(app)[2])).expectRowCount(EXAMPLE_ROWS);
   });
 
   test("on Windows, a .tad file opened through the shell, as a double-click does, opens in the running Tad", async ({ openInTad }) => {
