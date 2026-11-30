@@ -447,6 +447,11 @@ test("journey 6: a decade for each column, formatted, coloured and sorted as one
   await card.getByRole("group", { name: "Colors" }).getByRole("button", { name: "Greens" }).click();
   const ids = (await grid.columnIds()).filter((c) => c !== "_tad_pivot");
   const dom = grid as DomGrid;
+  // Chile's average in the 1950s, once the averages are in (its sum, until
+  // then, also has one decimal place):
+  const chile50s = co2.filter((r) => r[0] === "Chile" && (r[1] as number) < 1960).map((r) => r[3] as number);
+  const avg = (chile50s.reduce((a, b) => a + b, 0) / chile50s.length).toFixed(1);
+  await expect.poll(() => grid.cellText(1, 0)).toBe(avg);
   for (const id of ids) {
     await expect
       .poll(async () => {
