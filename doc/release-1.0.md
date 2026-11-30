@@ -47,16 +47,23 @@ Items marked **For you** need the maintainer: credentials, machines, or a decisi
 - [ ] **macOS, Intel and Apple silicon:** install each. Drag a window between two displays (the stale frame workaround).
 - [ ] **A machine with 8 GB:** open a 1–2 GB CSV. The large-file timings came from a 64 GB Mac.
 - [ ] **#170 and #278:** closed as fixed, but not checked.
-- [ ] **Saved views from 0.14:** the bundled examples are version 1 files and a UI test opens them. Open a few real `.tad` files saved by 0.14 as well.
+- [ ] **Saved views from 0.14:** 0.14 saved file format 2, which the UI tests' views use; a UI test opens a format 1 view (`csv/`, as the bundled examples were, which no longer ship). Open a few real `.tad` files saved by 0.14 as well.
 
 **For you:** most of these need machines CI doesn't have.
+
+**What CI covers now** (`doc/installed-build-tests.md`): each push to master installs the Windows and Linux builds on fresh agents and runs the installed-build checks on them, with a picture of each.
+
+- **Windows:** the installer, silently, for one user and for all users, with its shortcut, its Apps entry and its file types, and the uninstaller; the portable build opens a CSV and installs nothing; a CSV, a Parquet file and a `.tad` file open, the last through the shell as a double-click does; Help's About and Check for Updates. #212 is in the UI tests on all three systems. **Still a person's:** a double-click in Explorer, and what Windows says about the unsigned installer when it's downloaded.
+- **Ubuntu:** the `.deb` with apt, started with the sandbox (no `sysctl` change); the `tad` command, with a file and with piped data; the desktop entry's file types; removal; the upgrade over 0.14's `tad`, which **fails: a fault in the package, in that file's Progress, step 4**. **Still a person's:** #146, and a double-click in a file manager.
+- **macOS:** the same checks, run locally on CI's notarized builds of 0.14.0 (build 503): arm64, and x64 under Rosetta. **Still a person's:** two displays, and the update from 0.14.0.
+- **Not covered:** Fedora and openSUSE (the containers, after 1.0), Flatpak, a machine with 8 GB, #170 and #278.
 
 ### 4. Release mechanics
 
 - [ ] **Versions.** All 13 packages and `lerna.json` still say 0.14.0. They go to 1.0.0 before the checks on real machines (§2).
 - [x] **Both Mac builds.** (Done: see Progress.) CI runs `npm run dist` once on `macOS-latest`, which builds one architecture. The website offers two. Build both (`dist` and `dist-arm64`), and check that `latest-mac.yml` lists both, so each Mac updates to its own build.
 - [ ] **The update from 0.14.0.** On an Intel Mac and an Apple silicon Mac with 0.14.0 installed, check that Check for Updates finds 1.0 and installs the right build. With no pre-release, this can only be checked once 1.0.0 is published, so do it straight away. If a Mac gets the wrong build, the release's `latest-mac.yml` can be replaced.
-- [ ] **Signing and notarization.** The Apple certificate and the notarization login were last used in June 2024. Run a signed, notarized build early, so that an expired certificate isn't found on release day. **For you.**
+- [x] **Signing and notarization.** (Done: see Progress.) The Apple certificate and the notarization login were last used in June 2024. Run a signed, notarized build early, so that an expired certificate isn't found on release day. **For you.**
 - [x] **Release notes.** (Drafted: see Progress.) `doc/ui-todo.md` has a draft covering the filter changes. The notes also need what users will notice or trip over:
   - the Linux package is now `tadviewer` (the command is still `tad`);
   - `.tad` files saved by 1.0 can't be read by 0.14;
