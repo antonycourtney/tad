@@ -1,0 +1,55 @@
+name: Bug report
+description: Something in Tad doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. If your file is private, you can email it to tad-feedback@tadviewer.com instead of attaching it here: say so below.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what Tad did instead. A screenshot helps.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Tad version
+      description: In Help › About Tad (in the Tad menu on macOS).
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: With its version, and on a Mac whether it's Apple silicon or Intel.
+      placeholder: "macOS 15 (Apple silicon), Windows 11, Ubuntu 24.04"
+    validations:
+      required: true
+  - type: dropdown
+    id: file-type
+    attributes:
+      label: File type
+      description: What Tad was showing.
+      options:
+        - CSV or TSV
+        - Parquet
+        - SQLite
+        - DuckDB
+        - A folder or a set of files
+        - Data piped to Tad
+        - A saved view (.tad)
+        - Something else, or no file
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: A sample file
+      description: |
+        A small file that shows the problem, if one can be shared publicly: drag it here (zip it first if GitHub won't take its type). If it's private, email it to tad-feedback@tadviewer.com instead, and say so here.
+    validations:
+      required: false
