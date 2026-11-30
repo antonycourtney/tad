@@ -90,6 +90,20 @@
     "buildNumber": "1",
     "deb": {
       "packageName": "tadviewer",
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "libgbm1",
+        "libasound2",
+        "libx11-xcb1"
+      ],
       "fpm": [
         "--conflicts",
         "tad",
@@ -220,9 +234,25 @@
     "productName": "Tad",
     "rpm": {
       "packageName": "tadviewer",
+      "depends": [
+        "gtk3",
+        "libnotify",
+        "nss",
+        "libXScrnSaver",
+        "(libXtst or libXtst6)",
+        "xdg-utils",
+        "at-spi2-core",
+        "(libuuid or libuuid1)",
+        "libgbm.so.1()(64bit)",
+        "libasound.so.2()(64bit)",
+        "libX11-xcb.so.1()(64bit)",
+        "liberation-fonts"
+      ],
       "fpm": [
         "--replaces",
-        "tad < 1.0"
+        "tad < 1.0",
+        "--directories",
+        "/opt/Tad"
       ],
       "artifactName": "tadviewer-${version}.${arch}.${ext}"
     },
