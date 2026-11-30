@@ -153,3 +153,34 @@ Steps 1–4 are worth having before 1.0.0 is tagged. Steps 5 and 6 can follow it
   - a file URL, as a Linux file manager passes one through the desktop entry's `%U`, opened nothing;
   - in both, nothing said why, or was logged: a file named on the command line that couldn't be opened was dropped. Now it's reported, and with no window open Tad quits after saying so.
 - **On a packaged Mac build** (an unsigned arm64 zip, unpacked outside the checkout): all 14 pass, in 22 seconds. The regular UI tests for opening files pass too.
+
+### Step 2: the Windows job: done (2026-11-30)
+
+- **`Windows_installed`** (`azure-pipelines.yml`), after the Windows job, on a fresh agent: the checkout and `npm ci` (with `ELECTRON_SKIP_BINARY_DOWNLOAD`, so the agent has no Electron of its own to fall back on), the Windows job's packages, and no build. The scripts are in `tools/ci`.
+- **Install:** `Tad Setup <version>.exe /S /currentuser` exits with 0; the job checks the Start menu shortcut, the entry under Apps (with this version) and that Tad is registered for each of its seven file types. The entry has no `InstallLocation`, so the scripts fall back to the default folder.
+- **The checks:** all of `installed.e2e.ts` on the installed `Tad.exe`, plus one for Windows: a `.tad` file opened with `Start-Process`, as a double-click does, opens in the running Tad.
+- **Uninstall:** silently, with the entry's own command; then the app, the shortcut, the entry and the file types are gone.
+- **The portable build** opens the example CSV (its window shows the file after 16 seconds, from its unpacked copy in Temp) and installs nothing. Playwright can't drive it, as the launcher doesn't pass on the app's output, so the script checks the window's title.
+- **For all users,** as IT would install Tad: `/S /allusers`, as administrator, installs into `C:\Program Files\Tad`, with the same checks; it opens the example CSV, and its uninstaller, run silently, leaves nothing (build 510).
+- **#212:** in the regular UI tests (`open-files.e2e.ts`), so on all three systems: while Tad shows a CSV or a Parquet file, another program can overwrite, rename and delete it.
+- **Time:** about 4.5 minutes, of which `npm ci` is 1.5 (build 510).
+- **Results** go to the Tests tab; the picture of the installed app is the artifact `InstalledPictures_Windows`.
+
+### Step 3: the Ubuntu job: done (2026-11-30)
+
+- **`Linux_installed`** (`azure-pipelines.yml`), after the Linux job, on a fresh `ubuntu-latest` agent (Ubuntu 26.04): `npm ci`, the Linux job's packages, no build.
+- **Install:** `apt-get install ./tadviewer_<version>_amd64.deb` works; `/usr/bin/tad` leads to `/opt/Tad/tad`; the desktop entry passes `desktop-file-validate` and lists the same types as `package.json`, each with its definition in `/usr/share/mime`.
+- **Without the sandbox workaround:** the agent restricts unprivileged user namespaces (`kernel.apparmor_restrict_unprivileged_userns = 1`), `chrome-sandbox` isn't setuid, and the package's AppArmor profile is in place. Tad starts with Chromium's sandbox on, both as Playwright launches it and from the `tad` command, without `--no-sandbox`.
+- **The checks:** 14 pass, under Xvfb, in 36 seconds, the `tad` command among them (a file, and data piped to it). The two skipped are for Windows and for `app-update.yml`, which a .deb doesn't have.
+- **Removal:** `apt-get remove` leaves none of the package's 104 files, `/usr/bin/tad` or the AppArmor profile.
+- **Time:** about 2.5 minutes, with step 4.
+
+### Step 4: the upgrade from 0.14's .deb: it found a fault in the package (2026-11-30)
+
+- **`tools/ci/linux-upgrade.sh`,** in the same job: installs 0.14.0's `tad_0.14.0_amd64.deb` from its GitHub release, then the new package over it, and expects `tad` gone, `tadviewer` installed, and `tad --version` to print the new version.
+- **It fails (build 508), and the fault is in the package.** Ubuntu (since 22.10) and Debian (since 12) have their own package named `tad`: an unrelated JavaScript test runner, version 3.1.1, which installs a `/usr/bin/tad` of its own. The new package says `Conflicts: tad (<< 1.0)`. To meet that, apt upgrades 0.14's `tad` to the test runner, with 40 Node.js packages, instead of removing it. Fedora and openSUSE have no `tad` package, so the .rpm's `Obsoletes` isn't affected.
+- **Not fixed, as the brief says: a decision for Antony.** The fix proposed is an unversioned `Conflicts: tad` (the two can't share `/usr/bin/tad` anyway), keeping `Replaces: tad (<< 1.0)`. Until then the job fails at this step; the steps before it pass.
+
+### The tests can fail
+
+CI builds only master, so a package broken on purpose can't go through the jobs without being pushed there. On a packaged Mac build instead (step 1's setup): without `examples`, 12 checks fail; without DuckDB's native package, 15 do, as the app can't start. Each failure named the missing file only in a stack trace, so two checks now say it first (ea75e9f, ae27606): "the package has the example CSV" and "the package has DuckDB's native package, for this platform", with the path.
