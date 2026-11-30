@@ -1,6 +1,6 @@
 {
   "name": "reltab-fs",
-  "version": "0.14.0",
+  "version": "1.0.0",
   "description": "filesystem datasource for reltab",
   "main": "dist/reltab-fs.js",
   "types": "dist/reltab-fs.d.ts",
@@ -29,14 +29,14 @@
     "jest": "^30.5.2",
     "mkdirp": "^1.0.4",
     "prettier": "^2.5.1",
-    "reltab": "^0.14.0",
-    "reltab-duckdb": "^0.14.0",
+    "reltab": "^1.0.0",
+    "reltab-duckdb": "^1.0.0",
     "ts-jest": "^29.4.15",
     "typescript": "^5.9.3"
   },
   "peerDependencies": {
-    "reltab": "^0.14.0",
-    "reltab-duckdb": "^0.14.0"
+    "reltab": "^1.0.0",
+    "reltab-duckdb": "^1.0.0"
   },
   "files": [
     "dist",

@@ -1,6 +1,6 @@
 {
   "name": "tadviewer",
-  "version": "0.14.0",
+  "version": "1.0.0",
   "description": "Tabular data viewer library",
   "main": "dist/tadviewer.js",
   "types": "dist/tadviewer.d.ts",
@@ -49,10 +49,10 @@
   "devDependencies": {
     "@types/react": "^18.0.15",
     "@types/react-dom": "^18.2.4",
-    "aggtree": "^0.14.0",
+    "aggtree": "^1.0.0",
     "ajv": "^6.9.1",
     "css-loader": "^6.5.1",
-    "reltab": "^0.14.0",
+    "reltab": "^1.0.0",
     "source-map-loader": "^3.0.1",
     "style-loader": "^3.3.1",
     "ts-loader": "^9.2.6",
@@ -61,10 +61,10 @@
     "webpack-node-externals": "^3.0.0"
   },
   "peerDependencies": {
-    "aggtree": "^0.14.0",
+    "aggtree": "^1.0.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "reltab": "^0.14.0"
+    "reltab": "^1.0.0"
   },
   "files": [
     "dist",

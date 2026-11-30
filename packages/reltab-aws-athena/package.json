@@ -1,6 +1,6 @@
 {
   "name": "reltab-aws-athena",
-  "version": "0.14.0",
+  "version": "1.0.0",
   "description": "AWS Athena driver for reltab",
   "main": "dist/reltab-aws-athena.js",
   "types": "dist/reltab-aws-athena.d.ts",
@@ -29,17 +29,17 @@
   "devDependencies": {
     "@types/jest": "^30.0.0",
     "@types/node": "^22.20.5",
-    "aggtree": "^0.14.0",
+    "aggtree": "^1.0.0",
     "console.table": "^0.10.0",
     "jest": "^30.5.2",
     "mkdirp": "^1.0.4",
     "prettier": "^2.5.1",
-    "reltab": "^0.14.0",
+    "reltab": "^1.0.0",
     "ts-jest": "^29.4.15",
     "typescript": "^5.9.3"
   },
   "peerDependencies": {
-    "aggtree": "^0.14.0",
-    "reltab": "^0.14.0"
+    "aggtree": "^1.0.0",
+    "reltab": "^1.0.0"
   }
 }

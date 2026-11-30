@@ -1,6 +1,6 @@
 {
   "name": "tadweb-server",
-  "version": "0.14.0",
+  "version": "1.0.0",
   "description": "ExpressJS based web server for Tad",
   "main": "dist/server.js",
   "scripts": {
@@ -31,12 +31,12 @@
     "express": "^4.17.2",
     "express-validator": "^6.14.0",
     "loglevel": "^1.8.0",
-    "reltab": "^0.14.0",
-    "reltab-aws-athena": "^0.14.0",
-    "reltab-bigquery": "^0.14.0",
-    "reltab-duckdb": "^0.14.0",
-    "reltab-snowflake": "^0.14.0",
-    "tadweb-app": "^0.14.0",
+    "reltab": "^1.0.0",
+    "reltab-aws-athena": "^1.0.0",
+    "reltab-bigquery": "^1.0.0",
+    "reltab-duckdb": "^1.0.0",
+    "reltab-snowflake": "^1.0.0",
+    "tadweb-app": "^1.0.0",
     "typed-promisify": "^0.4.0"
   },
   "devDependencies": {

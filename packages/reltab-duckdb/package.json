@@ -1,6 +1,6 @@
 {
   "name": "reltab-duckdb",
-  "version": "0.14.0",
+  "version": "1.0.0",
   "description": "sqlite driver for reltab",
   "main": "dist/reltab-duckdb.js",
   "types": "dist/reltab-duckdb.d.ts",
@@ -30,12 +30,12 @@
     "jest": "^30.5.2",
     "mkdirp": "^1.0.4",
     "prettier": "^2.5.1",
-    "reltab": "^0.14.0",
+    "reltab": "^1.0.0",
     "ts-jest": "^29.4.15",
     "typescript": "^5.9.3"
   },
   "peerDependencies": {
-    "reltab": "^0.14.0"
+    "reltab": "^1.0.0"
   },
   "files": [
     "dist",

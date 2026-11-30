@@ -1,6 +1,6 @@
 {
   "name": "aggtree",
-  "version": "0.14.0",
+  "version": "1.0.0",
   "description": "pivot table built on top of reltab",
   "author": "Antony Courtney <antony.courtney@gmail.com>",
   "homepage": "https://www.tadviewer.com",
@@ -23,14 +23,14 @@
     "jest": "^30.5.2",
     "mkdirp": "^1.0.4",
     "prettier": "^2.5.1",
-    "reltab": "^0.14.0",
-    "reltab-duckdb": "^0.14.0",
-    "reltab-sqlite": "^0.14.0",
+    "reltab": "^1.0.0",
+    "reltab-duckdb": "^1.0.0",
+    "reltab-sqlite": "^1.0.0",
     "ts-jest": "^29.4.15",
     "typescript": "^5.9.3"
   },
   "peerDependencies": {
-    "reltab": "^0.14.0"
+    "reltab": "^1.0.0"
   },
   "repository": {
     "type": "git",

@@ -1,6 +1,6 @@
 {
   "name": "tad",
-  "version": "0.14.0",
+  "version": "1.0.0",
   "homepage": "https://www.tadviewer.com",
   "description": "Tabular data viewer desktop app, built with Electron",
   "main": "dist/main.bundle.js",
@@ -37,7 +37,7 @@
   "author": "Antony Courtney <antony@antonycourtney.com>",
   "license": "MIT",
   "dependencies": {
-    "aggtree": "^0.14.0",
+    "aggtree": "^1.0.0",
     "command-line-args": "^5.2.0",
     "command-line-usage": "^6.1.1",
     "console.table": "^0.10.0",
@@ -47,11 +47,11 @@
     "oneref": "^0.9.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "reltab": "^0.14.0",
-    "reltab-duckdb": "^0.14.0",
-    "reltab-fs": "^0.14.0",
+    "reltab": "^1.0.0",
+    "reltab-duckdb": "^1.0.0",
+    "reltab-fs": "^1.0.0",
     "source-map-support": "^0.5.21",
-    "tadviewer": "^0.14.0"
+    "tadviewer": "^1.0.0"
   },
   "devDependencies": {
     "@duckdb/node-api": "2.0.1-r.1",
