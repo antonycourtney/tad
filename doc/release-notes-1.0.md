@@ -29,7 +29,7 @@ Tad 1.0 is the biggest release since Tad began in 2017. It has a new interface a
 
 ## Before you upgrade
 
-- **Tad 1.0 needs macOS 13 (Ventura) or later.**
+- **Tad 1.0 needs macOS 13 Ventura (from 2022) or later.** To see which version you have, choose **Apple menu › About This Mac**.
 - **The Linux package is now `tadviewer`** (`tadviewer_1.0.0_amd64.deb`, `tadviewer-1.0.0.x86_64.rpm`). Installing it replaces 0.14's `tad` package. The command is still `tad` (#250).
 - **Views saved by 1.0 can't be opened by 0.14** or earlier, which use an older file format. 1.0 opens views saved by every earlier version, and warns about a file from a newer one.
 - **The Rec column is hidden** when a table opens. Show it from the column list (#9).
