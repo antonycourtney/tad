@@ -209,22 +209,7 @@ p { margin: 0 0 14px; }
 }
 .feature .icon svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .feature p { color: var(--text-2); margin: 0; }
-
-/* --- Speed --- */
-
-.split { display: grid; grid-template-columns: 1.1fr 1fr; gap: 56px; align-items: center; }
-.split p { color: var(--text-2); font-size: 17px; }
-.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0; }
-.stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 22px 22px 20px; box-shadow: var(--card-shadow); }
-.stat dt { font-size: clamp(34px, 4vw, 44px); font-weight: 750; letter-spacing: -0.03em; color: var(--accent); line-height: 1.05; font-variant-numeric: tabular-nums; }
-.stat dd { margin: 8px 0 0; color: var(--text-2); font-size: 15px; line-height: 1.45; }
-.stats .note { grid-column: 1 / -1; font-size: 13.5px; color: var(--muted); margin: 0; }
-
-/* --- Formats --- */
-
-.formats { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 10px; }
-.formats li { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 7px 15px; font-size: 15px; color: var(--text-2); }
-.formats li b { color: var(--text); font-weight: 650; }
+.feature code { white-space: nowrap; }
 
 /* --- What's new --- */
 
@@ -301,9 +286,9 @@ p { margin: 0 0 14px; }
 /* --- Narrow screens --- */
 
 @media (max-width: 900px) {
-  .grid3, .cards, .platforms, .two, .split { grid-template-columns: 1fr; }
+  .grid3, .cards, .platforms, .two { grid-template-columns: 1fr; }
   .grid3 { gap: 32px; }
-  .split, .two { gap: 32px; }
+  .two { gap: 32px; }
   .also { grid-template-columns: 1fr; }
   .section { padding: 64px 0; }
 }
@@ -321,7 +306,6 @@ p { margin: 0 0 14px; }
   .titlebar .title { font-size: 11.5px; }
   .playpause { width: 22px; height: 22px; right: 4px; }
   .playpause svg { width: 10px; height: 10px; }
-  .stats { grid-template-columns: 1fr; }
   .privacy { flex-direction: column; gap: 14px; }
 }
 @media (max-width: 420px) {

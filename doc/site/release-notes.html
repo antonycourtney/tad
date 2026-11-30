@@ -53,7 +53,7 @@
         <section class="release" id="v1.0.0">
           <h2>Tad 1.0.0</h2>
           <p class="date">Release date to come</p>
-<p>Tad 1.0 is the biggest release since Tad began in 2017. It has a new interface around a new grid. Pivots now go across the top as well as down the side. Calculated columns, colours by value and many more file formats are new, all on DuckDB 2.</p>
+<p>Tad 1.0 is the biggest release since Tad began in 2017. It has a new interface around a new grid. Pivots now go across the top as well as down the side. Calculated columns and colors by value are new, Tad opens more kinds of data, and it runs on DuckDB 2.</p>
 <h3 id="whats-new-1">What's new</h3>
 <ul><li><strong>A new interface.</strong> A sidebar lists every column, with boxes to show, pivot and sort each one. Shelves for Rows, Columns, Values and Sort take columns by dragging. A card under a column's row holds its settings, also for several columns at once. Each column's header has a menu (▾, or right-click). It follows the system's dark mode.
 </li>
@@ -63,14 +63,12 @@
 </li>
 <li><strong>Calculated columns.</strong> The formula bar takes a DuckDB expression, with suggestions, a check as you type and fixes for common mistakes. New column › in a header's menu has templates: date parts (year, quarter, month, weekday…), arithmetic with another column, ranges, text parts, and <strong>Times this row appears</strong>, for finding repeated rows. In a pivot, a ratio such as <code>Profit / Sales</code> can be aggregated <strong>Of the totals</strong>, <code>sum(Profit) / sum(Sales)</code>.
 </li>
-<li><strong>Colours by value.</strong> Seven palettes, set for a column or for every column of a type. A column can be coloured by another column's values, and sorted by its colours.
+<li><strong>Colors by value.</strong> Seven palettes, set for a column or for every column of a type. A column can be colored by another column's values, and sorted by its colors.
 </li>
-<li><strong>The filter bar</strong> below the table has a chip for each condition. A text column's values are listed with their counts. A number column's range is picked on a histogram. <strong>Any column</strong> finds text in every text column.
+<li><strong>The filter bar</strong> below the table has a chip for each condition. A text column's values are listed with their counts. A number column's range is picked on a histogram. <strong>Any column</strong> searches every text column at once.
 </li>
-<li><strong>More files</strong> (<a href="https://github.com/antonycourtney/tad/issues/86">#86</a>, <a href="https://github.com/antonycourtney/tad/issues/251">#251</a>, <a href="https://github.com/antonycourtney/tad/issues/277">#277</a>, <a href="https://github.com/antonycourtney/tad/issues/67">#67</a>, <a href="https://github.com/antonycourtney/tad/issues/248">#248</a>, <a href="https://github.com/antonycourtney/tad/issues/261">#261</a>, <a href="https://github.com/antonycourtney/tad/issues/200">#200</a>, <a href="https://github.com/antonycourtney/tad/issues/274">#274</a>, <a href="https://github.com/antonycourtney/tad/issues/85">#85</a>):
-<ul><li>JSON and Excel files.
-</li>
-<li>Every table of a DuckDB or SQLite file.
+<li><strong>More ways to open data</strong> (<a href="https://github.com/antonycourtney/tad/issues/277">#277</a>, <a href="https://github.com/antonycourtney/tad/issues/67">#67</a>, <a href="https://github.com/antonycourtney/tad/issues/248">#248</a>, <a href="https://github.com/antonycourtney/tad/issues/261">#261</a>, <a href="https://github.com/antonycourtney/tad/issues/200">#200</a>, <a href="https://github.com/antonycourtney/tad/issues/274">#274</a>, <a href="https://github.com/antonycourtney/tad/issues/85">#85</a>):
+<ul><li>Every table of a DuckDB or SQLite file.
 </li>
 <li>Dataset folders (Spark and Hive), globs, and several files at once as one table.
 </li>
@@ -79,7 +77,7 @@
 <li>Files that aren't UTF-8 (read as Latin-1, <a href="https://github.com/antonycourtney/tad/issues/265">#265</a>).
 </li></ul>
 </li>
-<li><strong>Large files.</strong> A 50-million-row CSV (5.9 GB) opens in 2.8 seconds, and a Parquet file at once, on an M-series Mac with 64 GB. Files bigger than DuckDB's memory spill to disk (<a href="https://github.com/antonycourtney/tad/issues/156">#156</a>, <a href="https://github.com/antonycourtney/tad/issues/187">#187</a>).
+<li><strong>Large files.</strong> A 50-million-row CSV (5.9 GB) opens in 2.8 seconds on an M-series Mac with 64 GB. Files bigger than DuckDB's memory spill to disk (<a href="https://github.com/antonycourtney/tad/issues/156">#156</a>, <a href="https://github.com/antonycourtney/tad/issues/187">#187</a>).
 </li>
 <li><strong>Export the view as shown</strong> (a pivot's rows, in order) or the filtered rows, as CSV or Parquet (<a href="https://github.com/antonycourtney/tad/issues/144">#144</a>).
 </li>
@@ -87,14 +85,16 @@
 </li>
 <li><strong>View › Reload</strong> (⌘R / Ctrl+R) reads a file again and keeps the view (<a href="https://github.com/antonycourtney/tad/issues/212">#212</a>).
 </li>
-<li><strong>A check for updates</strong> when Tad starts, once a day. A newer version shows a notice at the bottom of the window. Turn it off with <strong>Check for Updates at Launch</strong> (in the Help menu, or the Tad menu on macOS), or <code>TAD_NO_UPDATE_CHECK=1</code>.
+<li><strong>A check for updates</strong>, once a day, with a notice at the bottom of the window when there's a new version. Turn it off with <strong>Check for Updates at Launch</strong> in the Help menu (the Tad menu on macOS), or <code>TAD_NO_UPDATE_CHECK=1</code>.
 </li>
 <li><strong>A new Quick Start</strong> (Help › Quick Start Guide).
 </li>
-<li><strong>Packages:</strong> Mac builds for Intel and Apple silicon, a portable Windows build (<a href="https://github.com/antonycourtney/tad/issues/76">#76</a>), and a redrawn Mac icon (<a href="https://github.com/antonycourtney/tad/issues/282">#282</a>).
+<li><strong>Packages:</strong> a portable Windows build (<a href="https://github.com/antonycourtney/tad/issues/76">#76</a>), and a redrawn Mac icon (<a href="https://github.com/antonycourtney/tad/issues/282">#282</a>).
 </li></ul>
 <h3 id="before-you-upgrade">Before you upgrade</h3>
-<ul><li><strong>The Linux package is now <code>tadviewer</code></strong> (<code>tadviewer_1.0.0_amd64.deb</code>, <code>tadviewer-1.0.0.x86_64.rpm</code>). Installing it replaces 0.14's <code>tad</code> package. The command is still <code>tad</code> (<a href="https://github.com/antonycourtney/tad/issues/250">#250</a>).
+<ul><li><strong>Tad 1.0 needs macOS 13 (Ventura) or later.</strong>
+</li>
+<li><strong>The Linux package is now <code>tadviewer</code></strong> (<code>tadviewer_1.0.0_amd64.deb</code>, <code>tadviewer-1.0.0.x86_64.rpm</code>). Installing it replaces 0.14's <code>tad</code> package. The command is still <code>tad</code> (<a href="https://github.com/antonycourtney/tad/issues/250">#250</a>).
 </li>
 <li><strong>Views saved by 1.0 can't be opened by 0.14</strong> or earlier, which use an older file format. 1.0 opens views saved by every earlier version, and warns about a file from a newer one.
 </li>
@@ -299,12 +299,11 @@
 
     <footer class="site-footer">
       <div class="wrap">
-        <p>Tad is made by Antony Courtney, and has been free and open source since 2017. MIT licence.</p>
+        <p>Made by Antony Courtney · MIT license</p>
         <nav aria-label="More">
           <a href="quickstart.html">Quick Start</a>
           <a href="release-notes.html">Release notes</a>
           <a href="https://github.com/antonycourtney/tad">GitHub</a>
-          <a href="https://github.com/antonycourtney/tad/issues">Report a problem</a>
         </nav>
       </div>
     </footer>

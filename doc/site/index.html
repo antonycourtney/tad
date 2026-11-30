@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <title>Tad: a free CSV and Parquet viewer with a pivot table</title>
-    <meta name="description" content="Tad is a free, open-source desktop viewer for CSV, Parquet, JSON, Excel, SQLite and DuckDB files, with a fast pivot table built in. For macOS, Windows and Linux.">
+    <meta name="description" content="Tad is a free, open-source desktop app for viewing and pivoting CSV, Parquet, SQLite and DuckDB files, even with millions of rows. For macOS, Windows and Linux.">
     <meta property="og:title" content="Tad: a free CSV and Parquet viewer with a pivot table">
-    <meta property="og:description" content="A free, open-source desktop viewer for CSV, Parquet, JSON, Excel, SQLite and DuckDB files, with a fast pivot table built in.">
+    <meta property="og:description" content="A free, open-source desktop app for viewing and pivoting CSV, Parquet, SQLite and DuckDB files, even with millions of rows.">
     <meta property="og:image" content="https://www.tadviewer.com/images/tad-og.jpg">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -36,9 +36,9 @@
     <main id="main">
       <section class="hero">
         <div class="wrap">
-          <a class="pill" href="#whats-new"><b>New</b> Tad 1.0: pivot columns, formulas, colours and more →</a>
+          <a class="pill" href="#whats-new"><b>New</b> Tad 1.0 is here: see what's new →</a>
           <h1>A better way to view &amp; analyze data</h1>
-          <p class="lede">Tad is a free, open-source desktop viewer for CSV, Parquet, JSON, Excel, SQLite and DuckDB files, with a fast pivot table built in. Millions of rows, all on your machine.</p>
+          <p class="lede">Open CSV, Parquet, SQLite and DuckDB files with millions of rows, and sort, filter and pivot them on your own computer.</p>
           <div class="cta">
             <!-- The visitor's system's download (the script at the end); without it, the list of downloads: -->
             <a id="download-main" class="btn btn-primary" href="#download">
@@ -47,12 +47,11 @@
             </a>
             <a class="btn btn-secondary" href="quickstart.html">Quick Start</a>
           </div>
-          <p class="cta-note">Version 1.0.0 for macOS, Windows and Linux · <a href="#download">All downloads</a> · <code>brew install --cask tad</code></p>
+          <p class="cta-note">Version 1.0 for macOS, Windows and Linux · <a href="#download">All downloads</a></p>
           <ul class="facts">
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Free and open source (MIT)</li>
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>In use since 2017</li>
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Over 260,000 downloads</li>
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>No account, no usage tracking</li>
           </ul>
         </div>
         <div class="showcase">
@@ -66,7 +65,7 @@
             <!-- Made by packages/tad-app/e2e/site-media.e2e.ts and tools/encodeSiteVideo.js. A browser that
                  doesn't know <source media> plays the light one. -->
             <video id="hero-video" muted loop playsinline controls preload="metadata" width="1920" height="1080"
-              aria-label="Tad pivoting 2,000,000 orders: Region and Category dragged to Rows, Year to Columns, then the sales coloured by value">
+              aria-label="Tad pivoting 2,000,000 orders: Region and Category dragged to Rows, Year to Columns, then the sales colored by value">
               <source src="images/tad-pivot-light.mp4" type="video/mp4" media="(prefers-color-scheme: light)">
               <source src="images/tad-pivot-dark.mp4" type="video/mp4">
             </video>
@@ -112,7 +111,7 @@
               })();
             </script>
           </figure>
-          <p class="caption">2,000,000 orders: dragging Region and Category to Rows and Year to Columns, then colouring the sales by value. Recorded in real time in Tad 1.0.</p>
+          <p class="caption">Building a pivot of 2,000,000 orders, recorded in real time.</p>
         </div>
       </section>
 
@@ -120,110 +119,84 @@
         <div class="wrap grid3">
           <div class="feature">
             <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
-            <h3>Opens big files fast</h3>
-            <p>A 50-million-row CSV opens in seconds. Parquet opens at once. <a href="https://duckdb.org/">DuckDB</a> does the work.</p>
+            <h3>Fast with big files</h3>
+            <p>Tad is built on <a href="https://duckdb.org/">DuckDB</a>, so a file with tens of millions of rows opens in seconds, and stays responsive as you work with it.</p>
           </div>
           <div class="feature">
             <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 3v18"/><path d="M13 13h4"/><path d="M13 17h4"/></svg></div>
             <h3>A pivot table you build by dragging</h3>
-            <p>Rows, columns, totals and colours by value, by dragging. Calculated columns from templates or a short formula.</p>
+            <p>Drag columns to group rows, with subtotals and totals at every level. Open just the groups you want to look at.</p>
           </div>
           <div class="feature">
             <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg></div>
             <h3>Fits how you work</h3>
-            <p><code>tad sales.parquet</code> from a terminal, or <code>some-command | tad</code>. Save a view, or export it as CSV or Parquet.</p>
+            <p>Open a file from a terminal with <code>tad sales.parquet</code>, or pipe data in with <code>some-command | tad</code>. Save a view to pick up where you left off.</p>
           </div>
         </div>
       </section>
 
-      <section class="section section-soft">
-        <div class="wrap split">
-          <div>
-            <h2>Big files, opened in seconds</h2>
-            <p>Tad reads your files with DuckDB, a fast analytical database, instead of loading them into a spreadsheet. It scrolls, sorts, filters and pivots millions of rows, and files bigger than DuckDB's memory spill to disk.</p>
-            <ul class="formats" aria-label="Files Tad opens">
-              <li><b>CSV</b> and TSV</li>
-              <li><b>Parquet</b></li>
-              <li><b>JSON</b></li>
-              <li><b>Excel</b></li>
-              <li><b>SQLite</b> and <b>DuckDB</b> databases</li>
-              <li>Folders of files</li>
-              <li>Data piped in</li>
-            </ul>
-          </div>
-          <dl class="stats">
-            <div class="stat"><dt>2.8 s</dt><dd>to open a 50-million-row CSV file (5.9 GB)</dd></div>
-            <div class="stat"><dt>2,000,000</dt><dd>rows pivoted in the video above, with results as you drop each column</dd></div>
-            <p class="note">Measured on an M-series Mac with 64 GB of memory.</p>
-          </dl>
-        </div>
-      </section>
-
-      <section id="whats-new" class="section">
+      <section id="whats-new" class="section section-soft">
         <div class="wrap">
           <div class="section-head">
             <h2>What's new in Tad 1.0</h2>
-            <p>The biggest release since Tad began: a new interface around a new grid, pivots across the top as well as down the side, calculated columns, colours by value and more file formats, on DuckDB 2.</p>
+            <p>The biggest release since Tad began, with a redesigned interface around a new grid.</p>
           </div>
           <div class="cards">
             <article class="card">
               <img src="images/whats-new-pivot.webp" width="1400" height="808" loading="lazy" alt="Sales by region and category down the side and by year across the top, with subtotals, a total and the cells shaded in blues by value">
               <div class="card-body">
-                <h3>Pivot columns as well as rows</h3>
-                <p>Drag a column to Columns for a value under each of its keys, with subtotals and a total. Show a value as the change, or the % change, from the column before.</p>
+                <h3>Pivot across the top, too</h3>
+                <p>Drag a column to Columns to spread its values across the top, with subtotals and a total. Show a value as the change, or the % change, from the column before.</p>
               </div>
             </article>
             <article class="card">
               <img src="images/whats-new-filter.webp" width="1400" height="808" loading="lazy" alt="The filter bar with a Region chip and a Ship Cost chip, and the Ship Cost range picked on a histogram">
               <div class="card-body">
                 <h3>A filter bar</h3>
-                <p>Each condition is a chip. Pick a text column's values from a list with their counts, or a number column's range on a histogram. <strong>Any column</strong> finds text in every text column.</p>
+                <p>Each condition is a chip you can click to change. Pick values from a list with their counts, pick a range on a histogram, or search all text columns at once.</p>
               </div>
             </article>
             <article class="card">
               <img src="images/whats-new-formula.webp" width="1400" height="808" loading="lazy" alt="The formula bar defining Margin as round(100 * Profit / Sales, 1), checked as a DOUBLE from -25 to 50, with the new column previewed in the grid">
               <div class="card-body">
                 <h3>Calculated columns</h3>
-                <p>Type a DuckDB expression, with suggestions and a check as you type, or start from a template: date parts, arithmetic, ranges and text parts.</p>
+                <p>Write a formula in DuckDB's SQL, with suggestions and checking as you type, or start from a template for date parts, arithmetic, ranges or text.</p>
               </div>
             </article>
             <article class="card">
-              <img src="images/whats-new-dark.webp" width="1400" height="808" loading="lazy" alt="Tad in dark mode, with a column's menu open showing sorting, pivoting, aggregations and colour palettes">
+              <img src="images/whats-new-dark.webp" width="1400" height="808" loading="lazy" alt="Tad in dark mode, with a column's menu open showing sorting, pivoting, aggregations and color palettes">
               <div class="card-body">
-                <h3>A menu for every column, and dark mode</h3>
-                <p>Sort, pivot, aggregate, format and colour from a column's header. Tad follows your system's dark mode.</p>
+                <h3>Color by value, and dark mode</h3>
+                <p>Shade cells by their values, from any column's menu. Tad also follows your system's dark mode.</p>
               </div>
             </article>
           </div>
           <ul class="also">
-            <li>JSON and Excel files, every table of a database, and folders of files as one table</li>
-            <li>Median and percentiles (P75, P95, P99) as aggregations</li>
-            <li>Export the view as shown, or the filtered rows, as CSV or Parquet</li>
-            <li><strong>View › Reload</strong> reads a file again and keeps your view</li>
-            <li>Builds for Apple silicon and Intel Macs, and a portable Windows build</li>
-            <li>A check for new versions, once a day, which you can turn off</li>
+            <li>Open every table in a DuckDB or SQLite database, or a folder of files as one table</li>
+            <li>Aggregate with the median and percentiles</li>
+            <li>Export a pivot as you see it, or the filtered rows, as CSV or Parquet</li>
+            <li>Reload a file that changed, and keep your view</li>
           </ul>
-          <p class="more"><a href="release-notes.html#v1.0.0">All the changes in 1.0, and what to know before you upgrade →</a></p>
+          <p class="more"><a href="release-notes.html#v1.0.0">All the changes in 1.0 →</a></p>
         </div>
       </section>
 
-      <section class="section section-soft">
+      <section class="section">
         <div class="wrap">
           <div class="privacy">
             <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
             <div>
               <h2>Your data stays on your computer</h2>
-              <p>Tad reads your files where they are, and they stay there. It has no account and no usage tracking. It goes online only to download a DuckDB extension the first time a file needs one, and once a day to ask GitHub whether there's a newer version. To turn the check off, uncheck <strong>Check for Updates at Launch</strong> in the Help menu (the Tad menu on a Mac).</p>
+              <p>Tad reads your files where they are and never uploads them. It has no account and no usage tracking. It goes online only to download a DuckDB extension the first time a file needs one, and (optionally) once a day to check GitHub for updates.</p>
             </div>
           </div>
         </div>
       </section>
 
-      <section id="download" class="section">
+      <section id="download" class="section section-soft">
         <div class="wrap">
           <div class="section-head">
             <h2>Download Tad 1.0</h2>
-            <p>Free for macOS, Windows and Linux. No account, no sign-up.</p>
           </div>
           <!-- At a release: the version here, in the note under the header's button, and in the file names below. -->
           <div class="platforms">
@@ -231,30 +204,30 @@
               <h3>macOS</h3>
               <a id="download-mac-arm64" class="btn btn-primary" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/Tad-1.0.0-arm64.dmg">Apple silicon <small>.dmg</small></a>
               <a id="download-mac-x64" class="btn btn-secondary" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/Tad-1.0.0.dmg">Intel <small>.dmg</small></a>
-              <p class="pm">Or with Homebrew: <code>brew install --cask tad</code></p>
+              <p class="pm">macOS 13 or later. Or with Homebrew: <code>brew install --cask tad</code></p>
             </div>
             <div class="platform">
               <h3>Windows</h3>
               <a id="download-windows" class="btn btn-primary" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/Tad-Setup-1.0.0.exe">Installer <small>.exe</small></a>
               <a id="download-windows-portable" class="btn btn-secondary" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/Tad-1.0.0-portable.exe">Portable, no install <small>.exe</small></a>
-              <p class="pm">Or with Scoop: <code>scoop install extras/tad</code></p>
+              <p class="pm">Windows 10 or later. Or with Scoop: <code>scoop install extras/tad</code></p>
             </div>
             <div class="platform">
               <h3>Linux</h3>
               <a id="download-linux-deb" class="btn btn-primary" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/tadviewer_1.0.0_amd64.deb">Debian, Ubuntu <small>.deb</small></a>
               <a id="download-linux-rpm" class="btn btn-secondary" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/tadviewer-1.0.0.x86_64.rpm">Fedora, RHEL <small>.rpm</small></a>
-              <p class="pm">The package is now <code>tadviewer</code>; the command is still <code>tad</code>.</p>
+              <p class="pm">64-bit Intel and AMD. Also as a <code>.tar.bz2</code> on the <a href="https://github.com/antonycourtney/tad/releases/latest">Releases page</a>.</p>
             </div>
           </div>
-          <p class="after">A <code>.tar.bz2</code> for Linux, and earlier versions, are on the <a href="https://github.com/antonycourtney/tad/releases/latest">Releases page</a> on GitHub. Upgrading from 0.14? Read <a href="release-notes.html#before-you-upgrade">Before you upgrade</a>. New to Tad? The <a href="quickstart.html">Quick Start</a> shows how to use it.</p>
+          <p class="after">Upgrading from 0.14? Read <a href="release-notes.html#before-you-upgrade">Before you upgrade</a>. Earlier versions are on the <a href="https://github.com/antonycourtney/tad/releases">Releases page</a>.</p>
         </div>
       </section>
 
-      <section id="contact" class="section section-soft">
+      <section id="contact" class="section">
         <div class="wrap two">
           <div>
             <h2>Hear about new versions</h2>
-            <p>Join the Tad Users mailing list: a few emails a year, only about Tad. Your address is never shared, sold or used for advertising.</p>
+            <p>Join the Tad Users mailing list for announcements of new releases, and nothing else. Your address is never sold or shared.</p>
             <!-- A plain post to MailChimp's own page, in a new tab: MailChimp's validation script
                  (mc-validate.js) is blocked by Firefox's tracking protection (#88). -->
             <form class="subscribe" action="https://antonycourtney.us11.list-manage.com/subscribe/post?u=4a062893d094fd95772ee9877&amp;id=4b00ee874b" method="post" target="_blank">
@@ -266,9 +239,8 @@
             </form>
           </div>
           <div>
-            <h2>Found a problem?</h2>
-            <p>Use <strong>Help › Report a Problem or Suggest a Feature…</strong> in Tad, or <a href="https://github.com/antonycourtney/tad/issues">open an issue on GitHub</a>. Ideas are welcome there too.</p>
-            <p>Tad is open source: the code is on <a href="https://github.com/antonycourtney/tad">GitHub</a>, under the MIT licence.</p>
+            <h2>Problems and ideas</h2>
+            <p><a href="https://github.com/antonycourtney/tad/issues">Open an issue on GitHub</a>. In Tad, <strong>Help › Report a Problem or Suggest a Feature…</strong> takes you there.</p>
           </div>
         </div>
       </section>
@@ -276,12 +248,11 @@
 
     <footer class="site-footer">
       <div class="wrap">
-        <p>Tad is made by Antony Courtney, and has been free and open source since 2017. MIT licence.</p>
+        <p>Made by Antony Courtney · MIT license</p>
         <nav aria-label="More">
           <a href="quickstart.html">Quick Start</a>
           <a href="release-notes.html">Release notes</a>
           <a href="https://github.com/antonycourtney/tad">GitHub</a>
-          <a href="https://github.com/antonycourtney/tad/issues">Report a problem</a>
         </nav>
       </div>
     </footer>
