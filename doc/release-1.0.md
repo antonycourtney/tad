@@ -75,7 +75,7 @@ Items marked **For you** need the maintainer: credentials, machines, or a decisi
 
 Left out of 1.0 on purpose:
 
-- the CSV import options and column types UI (#241, #70), whose backend is in;
+- first, the CSV import options and column types UI (#241, #70), whose backend is in: import problems (the delimiter, the header row, skipped rows, column types) are the most common kind of problem reported;
 - filtering on totals (#131);
 - an order of your own for a text pivot (phase 6, proposal 5);
 - line numbers (#134), saved filters (#287), link text for URLs (#264), fonts (#298);
