@@ -43,7 +43,7 @@ Items marked **For you** need the maintainer: credentials, machines, or a decisi
 - [ ] **Windows 10 or 11:** the installer and the portable build. Open a CSV and a Parquet file by double-click. Check that Tad doesn't keep a file locked while it's open (#212). Help has About and Check for Updates.
 - [ ] **Ubuntu or Debian:** install the `.deb` over 0.14's `tad` package, and check that it's replaced (`Conflicts` and `Replaces`). Cancel the first Open dialog (#146).
 - [ ] **Fedora or openSUSE:** the `.rpm`, over 0.14's (`Obsoletes`).
-- [ ] **Flatpak:** the files in `packaging/flatpak` have never been built.
+- [ ] **Flatpak:** CI builds and tests it now, on both architectures (below). It reaches people once it's on Flathub, through a submission made after the release from its tarballs (`packaging/flatpak/README.md`). **For you.**
 - [ ] **macOS, Intel and Apple silicon:** install each. Drag a window between two displays (the stale frame workaround).
 - [ ] **A machine with 8 GB:** open a 1–2 GB CSV. The large-file timings came from a 64 GB Mac.
 - [ ] **#170 and #278:** closed as fixed, but not checked.
@@ -51,12 +51,14 @@ Items marked **For you** need the maintainer: credentials, machines, or a decisi
 
 **For you:** most of these need machines CI doesn't have.
 
-**What CI covers now** (`doc/installed-build-tests.md`): each push to master installs the Windows and Linux builds on fresh agents and runs the installed-build checks on them, with a picture of each.
+**What CI covers now** (`doc/installed-build-tests.md`): each push to master installs the Windows and Linux builds on fresh agents and runs the installed-build checks on them, with a picture of each: the Intel builds on Azure, and the ARM builds on GitHub's ARM runners (`.github/workflows/arm.yml`).
 
-- **Windows:** the installer, silently, for one user and for all users, with its shortcut, its Apps entry and its file types, and the uninstaller; the portable build opens a CSV and installs nothing; a CSV, a Parquet file and a `.tad` file open, the last through the shell as a double-click does; Help's About and Check for Updates. #212 is in the UI tests on all three systems. **Still a person's:** a double-click in Explorer, and what Windows says about the unsigned installer when it's downloaded.
+- **Windows:** the installer, silently, for one user and for all users, with its shortcut, its Apps entry and its file types, and the uninstaller; the portable build opens a CSV and installs nothing; a CSV, a Parquet file and a `.tad` file open, the last through the shell as a double-click does; Help's About and Check for Updates; the upgrade over 0.14.0's installer, which leaves one entry in Apps and replaces the app. The ARM installer gets the same checks on an ARM machine, over 0.14.0's Intel build. #212 is in the UI tests on all three systems. **Still a person's:** a double-click in Explorer, and what Windows says about the unsigned installer when it's downloaded.
 - **Ubuntu:** the `.deb` with apt, started with the sandbox (no `sysctl` change); the `tad` command, with a file and with piped data; the desktop entry's file types; removal; the upgrade over 0.14's `tad`, which found a fault in the package's `Conflicts`, now fixed (that file's Progress, step 4). **Still a person's:** #146, and a double-click in a file manager.
-- **macOS:** the same checks, run locally on CI's notarized builds of 0.14.0 (build 503): arm64, and x64 under Rosetta. **Still a person's:** two displays, and the update from 0.14.0.
-- **Not covered:** Fedora and openSUSE (the containers, after 1.0), Flatpak, a machine with 8 GB, #170 and #278.
+- **Other distributions:** the `.deb` and `.rpm`, Intel and ARM, in clean containers of Debian 13, Ubuntu 22.04, Fedora, openSUSE Tumbleweed and Leap 15.6, with only the dependencies the packages declare; the `.rpm` over 0.14's on Fedora; the `.tar.bz2`. They found four faults in the packages, fixed on the local branch `linux-package-deps` (that file's Progress, step 5). **For you:** merging it. **Still a person's:** a desktop session; the containers run Tad under Xvfb, without Chromium's sandbox.
+- **Flatpak:** built from CI's tarball for x86_64 and aarch64, checked with Flathub's linter, installed, and the same checks through `flatpak run`.
+- **macOS:** the same checks, run locally on CI's notarized builds (build 514): arm64, and x64 under Rosetta. **Still a person's:** two displays, and the update from 0.14.0.
+- **Not covered:** a machine with 8 GB, #170 and #278.
 
 ### 4. Release mechanics
 
@@ -85,8 +87,7 @@ Left out of 1.0 on purpose:
 - first, the CSV import options and column types UI (#241, #70), whose backend is in: import problems (the delimiter, the header row, skipped rows, column types) are the most common kind of problem reported;
 - filtering on totals (#131);
 - an order of your own for a text pivot (phase 6, proposal 5);
-- line numbers (#134), saved filters (#287), link text for URLs (#264), fonts (#298);
-- ARM builds for Linux and Windows (#303).
+- line numbers (#134), saved filters (#287), link text for URLs (#264), fonts (#298).
 
 ## The website: before the release
 
@@ -238,3 +239,17 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
 - Menus scroll when they're taller than the room left in the window. A column's menu, in a short window, ran off the foot of the window, out of reach.
 - "Before you upgrade" says how to go back to 0.14 on macOS 10.15 to 12.
 - The README no longer lists JSON and Excel, as the website, the release notes and the Quick Start don't.
+
+### App §3, the containers, ARM builds and the Flatpak (2026-11-30)
+
+- **Asked for on 2026-11-30,** as exceptions to "no new features before 1.0": ARM builds for Windows and Linux (#303), and the Flatpak, built and tested. The details are in `doc/installed-build-tests.md` (Progress, step 5).
+- **ARM:** `Tad Setup <version>-arm64.exe` sits beside the Intel installer, and `latest.yml` lists both, so each PC updates to its own build. Linux gets an ARM `.deb`, `.rpm` and `.tar.bz2`. The portable build stays Intel only. The website branch links the ARM files.
+- **Tested on ARM machines:** Azure has no ARM agents, so a GitHub Actions workflow (`.github/workflows/arm.yml`) tests Azure's files on GitHub's ARM runners. It builds nothing. **For you:** whether that's acceptable, since CI was meant to stay on Azure.
+- **The Flatpak:** runtime 26.08 (24.08 is end of life), both architectures, and Tad's file types. **For you:** the Flathub submission.
+- **The containers found four faults in the Linux packages:**
+  - missing dependencies: Tad doesn't start on a minimal Debian, Fedora or openSUSE;
+  - DuckDB's musl build (88 MB) in the Intel packages, which can never load;
+  - a "Transaction failed" from dnf on the upgrade from 0.14's `.rpm`;
+  - the desktop entry listing its file types several times.
+
+  The fixes are on the local branch `linux-package-deps`. **For you:** merging it, before the version change. Until then, `Linux_containers` and the ARM Linux jobs are red on master.

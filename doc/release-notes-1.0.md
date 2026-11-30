@@ -26,12 +26,12 @@ Tad 1.0 is the biggest release since Tad began in 2017. It has a new interface a
 - **View › Reload** (⌘R / Ctrl+R) reads a file again and keeps the view (#212).
 - **A check for updates**, once a day, with a notice at the bottom of the window when there's a new version. Turn it off with **Check for Updates at Launch** in the Help menu (the Tad menu on macOS), or `TAD_NO_UPDATE_CHECK=1`.
 - **A new Quick Start** (Help › Quick Start Guide).
-- **Packages:** a portable Windows build (#76), and a redrawn Mac icon (#282).
+- **Packages:** ARM builds for Windows and Linux: an installer, a `.deb`, an `.rpm` and a `.tar.bz2` (#303). A portable Windows build (#76), and a redrawn Mac icon (#282).
 
 ## Before you upgrade
 
 - **Tad 1.0 needs macOS 13 Ventura (from 2022) or later.** To see which version you have, choose **Apple menu › About This Mac**. On macOS 10.15 to 12, keep using Tad 0.14. Its **Check for Updates** offers 1.0 there, which won't open: answer No. If 1.0 is already installed, download Tad 0.14.0 from [its release page](https://github.com/antonycourtney/tad/releases/tag/v0.14.0) and drag it to Applications, replacing 1.0.
-- **The Linux package is now `tadviewer`** (`tadviewer_1.0.0_amd64.deb`, `tadviewer-1.0.0.x86_64.rpm`). Installing it replaces 0.14's `tad` package. The command is still `tad` (#250).
+- **The Linux package is now `tadviewer`** (`tadviewer_1.0.0_amd64.deb`, `tadviewer-1.0.0.x86_64.rpm`, and for ARM `tadviewer_1.0.0_arm64.deb`, `tadviewer-1.0.0.aarch64.rpm`). Installing it replaces 0.14's `tad` package. The command is still `tad` (#250).
 - **Views saved by 1.0 can't be opened by 0.14** or earlier, which use an older file format. 1.0 opens views saved by every earlier version, and warns about a file from a newer one.
 - **The Rec column is now Row count**, and is hidden when a table opens. Show it from the column list. Saved views that use Rec get Row count, and a table's own column named Rec, Rows or Row count is just one of its columns (#9).
 - **Filters and NULL:** "is not one of" and "doesn't contain" now keep rows where the column has no value, with a box to drop them. Before, they dropped those rows without saying so.

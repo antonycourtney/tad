@@ -23,7 +23,7 @@ The [Quick Start](doc/site/quickstart.html) (Help › Quick Start Guide in the a
 
 # Installing Tad
 
-The easiest way to install the Tad desktop app is to use a pre-packaged binary release, for macOS (Intel and Apple silicon), Windows and Linux. See [the Tad website](https://www.tadviewer.com) for the latest release and download links, or go straight to the [releases](https://github.com/antonycourtney/tad/releases) page.
+The easiest way to install the Tad desktop app is to use a pre-packaged binary release, for macOS (Intel and Apple silicon), and Windows and Linux (Intel and ARM). See [the Tad website](https://www.tadviewer.com) for the latest release and download links, or go straight to the [releases](https://github.com/antonycourtney/tad/releases) page.
 
 Tad is also in Homebrew (`brew install --cask tad`) and in Scoop's Extras bucket (`scoop install extras/tad`).
 
@@ -31,6 +31,8 @@ On Windows, the installer can run silently, to roll Tad out to many computers:
 
     Tad-Setup-1.0.0.exe /S /allusers      # for every user of the computer, in Program Files (as administrator)
     Tad-Setup-1.0.0.exe /S /currentuser   # for the current user only
+
+On an ARM PC, the installer is `Tad-Setup-1.0.0-arm64.exe`, with the same options.
 
 To uninstall silently: `"C:\Program Files\Tad\Uninstall Tad.exe" /S /allusers`. Tad checks GitHub for a new version once a day; setting the environment variable `TAD_NO_UPDATE_CHECK=1` for its users turns that off.
 
