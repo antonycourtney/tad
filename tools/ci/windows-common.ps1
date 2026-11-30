@@ -49,3 +49,36 @@ function Test-TadRegistered($scope, $ext, $exe) {
   }
   return $false
 }
+
+# Every entry for Tad under Apps, for this user and for all users:
+function Get-TadEntries {
+  $keys = @(
+    "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall",
+    "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall",
+    "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"
+  )
+  @(Get-ChildItem $keys -ErrorAction SilentlyContinue |
+    ForEach-Object { Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue } |
+    Where-Object { $_.DisplayName -like "Tad*" })
+}
+
+# The architecture a program is built for, from its PE header: x64 or arm64.
+function Get-ExeArch([string]$path) {
+  $bytes = [System.IO.File]::ReadAllBytes($path)
+  $pe = [BitConverter]::ToInt32($bytes, 0x3C)
+  switch ([BitConverter]::ToUInt16($bytes, $pe + 4)) {
+    0x8664 { "x64" }
+    0xAA64 { "arm64" }
+    0x014C { "x86" }
+    default { "unknown" }
+  }
+}
+
+# A variable for the job's later steps, on Azure Pipelines or GitHub Actions.
+function Set-CiVariable([string]$name, [string]$value) {
+  if ($env:GITHUB_ENV) {
+    Add-Content -Path $env:GITHUB_ENV -Value "$name=$value"
+  } else {
+    Write-Host "##vso[task.setvariable variable=$name]$value"
+  }
+}

@@ -2,7 +2,8 @@
 /*
  * Adds DuckDB's native package for other architectures to node_modules, so
  * that one electron-builder run can package Tad for each of them: on macOS,
- * `node tools/addDuckDBBindings.js darwin-x64 darwin-arm64`. (npm installs
+ * `node tools/addDuckDBBindings.js darwin-x64 darwin-arm64`; on Windows and
+ * Linux, `win32-x64 win32-arm64` and `linux-x64 linux-arm64`. (npm installs
  * only the package for the machine it runs on. tools/afterPack.js removes
  * the ones an app doesn't need.)
  */
@@ -27,16 +28,16 @@ for (const target of process.argv.slice(2)) {
     continue;
   }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "duckdb-bindings-"));
-  const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-  const tgz = execFileSync(npm, ["pack", `${name}@${version}`, "--pack-destination", tmp], {
-    cwd: tmp,
-    encoding: "utf8",
-  })
+  // npm pack writes the tarball to the current folder (tmp) and prints its
+  // name. On Windows npm is npm.cmd, which Node runs only through a shell.
+  const tgz = execFileSync(`npm pack ${name}@${version}`, { cwd: tmp, encoding: "utf8", shell: true })
     .trim()
     .split("\n")
-    .pop();
+    .pop()
+    .trim();
   fs.mkdirSync(dest, { recursive: true });
-  execFileSync("tar", ["-xzf", path.join(tmp, tgz), "-C", dest, "--strip-components=1"]);
+  // The archive by its bare name, from tmp: GNU tar reads "C:..." as a host.
+  execFileSync("tar", ["-xzf", tgz, "-C", dest, "--strip-components=1"], { cwd: tmp });
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(`${name}@${version}: added`);
 }

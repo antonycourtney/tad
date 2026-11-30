@@ -5,19 +5,24 @@
 # TAD_E2E_PORTABLE (the portable build) for the tests.
 # doc/installed-build-tests.md.
 #
-#   windows-install.ps1 -ArtifactsDir <folder>             # Setup.exe /S /currentuser
-#   windows-install.ps1 -ArtifactsDir <folder> -AllUsers   # Setup.exe /S /allusers (as administrator)
+#   windows-install.ps1 -ArtifactsDir <folder>               # Setup.exe /S /currentuser
+#   windows-install.ps1 -ArtifactsDir <folder> -AllUsers     # Setup.exe /S /allusers (as administrator)
+#   windows-install.ps1 -ArtifactsDir <folder> -Arch arm64   # the ARM installer (Setup <version>-arm64.exe)
 param(
   [Parameter(Mandatory = $true)][string]$ArtifactsDir,
-  [switch]$AllUsers
+  [switch]$AllUsers,
+  [ValidateSet("x64", "arm64")][string]$Arch = "x64"
 )
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "windows-common.ps1")
 
-$setup = Get-ChildItem -Path $ArtifactsDir -Recurse -File -Filter "*Setup*$TadVersion.exe" | Select-Object -First 1
-if (-not $setup) { throw "No installer for $TadVersion under $ArtifactsDir" }
+# (The Intel installer's name has no architecture; the ARM one's ends in -arm64.)
+$suffix = if ($Arch -eq "arm64") { "-arm64" } else { "" }
+$setup = Get-ChildItem -Path $ArtifactsDir -Recurse -File -Filter "*Setup*$TadVersion$suffix.exe" | Select-Object -First 1
+if (-not $setup) { throw "No $Arch installer for $TadVersion under $ArtifactsDir" }
+# (The portable build is Intel only.)
 $portable = Get-ChildItem -Path $ArtifactsDir -Recurse -File -Filter "*$TadVersion-portable.exe" | Select-Object -First 1
-if (-not $portable) { throw "No portable build for $TadVersion under $ArtifactsDir" }
+if (-not $portable -and $Arch -eq "x64") { throw "No portable build for $TadVersion under $ArtifactsDir" }
 
 $scope = Get-TadScope -AllUsers:$AllUsers
 Write-Host "Installing $($setup.Name) /S $($scope.Flag)"
@@ -31,6 +36,9 @@ if ($entry.DisplayVersion -ne $TadVersion) { throw "Apps lists Tad $($entry.Disp
 
 $exe = Get-TadExe $entry $scope
 if (-not (Test-Path $exe)) { throw "No Tad.exe at $exe" }
+$exeArch = Get-ExeArch $exe
+Write-Host "Tad.exe is built for $exeArch"
+if ($exeArch -ne $Arch) { throw "Tad.exe is built for $exeArch, not $Arch" }
 if (-not (Test-Path $scope.Shortcut)) { throw "No Start menu shortcut at $($scope.Shortcut)" }
 
 # Tad is registered for each of its file types (whether it's the default
@@ -40,5 +48,5 @@ foreach ($ext in $TadExtensions) {
   Write-Host "Registered for .$ext"
 }
 
-Write-Host "##vso[task.setvariable variable=TAD_E2E_APP]$exe"
-Write-Host "##vso[task.setvariable variable=TAD_E2E_PORTABLE]$($portable.FullName)"
+Set-CiVariable TAD_E2E_APP $exe
+if ($portable) { Set-CiVariable TAD_E2E_PORTABLE $portable.FullName }

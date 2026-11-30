@@ -37,6 +37,10 @@ jobs:
         displayName: "Build all packages"
       - script: npm test
         displayName: "Unit tests"
+      # Intel and ARM installers (package.json's win targets): npm installed
+      # DuckDB's native package for this agent's architecture only.
+      - script: node tools/addDuckDBBindings.js win32-x64 win32-arm64
+        displayName: "Add DuckDB's native packages for Intel and ARM"
       - script: npm run dist
         workingDirectory: packages/tad-app
         displayName: "Build packaged tad-app with electron-builder"
@@ -93,6 +97,10 @@ jobs:
       - script: npm ci
         displayName: "Install npm workspace dependencies"
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
+      # latest.yml lists both installers, as they are, and Tad's updater
+      # picks each machine's own:
+      - script: node tools/ci/check-update-files.js "$(Agent.TempDirectory)/WindowsBuildOutputs"
+        displayName: "The update file, for Intel and ARM"
       # Sets TAD_E2E_APP and TAD_E2E_PORTABLE:
       - pwsh: '& ./tools/ci/windows-install.ps1 -ArtifactsDir "$(Agent.TempDirectory)/WindowsBuildOutputs"'
         displayName: "Install Tad, silently, for this user"
@@ -150,6 +158,10 @@ jobs:
         displayName: "Build all packages"
       - script: npm test
         displayName: "Unit tests"
+      # Intel and ARM packages (package.json's linux targets): npm installed
+      # DuckDB's native package for this agent's architecture only.
+      - script: node tools/addDuckDBBindings.js linux-x64 linux-arm64
+        displayName: "Add DuckDB's native packages for Intel and ARM"
       - script: "( cd packages/tad-app && BUILD_BUILDNUMBER='' npm run dist )"
         displayName: "Build packaged tad-app with electron-builder"
         env:
