@@ -67,6 +67,7 @@ body {
 img, video { max-width: 100%; }
 a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
 a:hover { color: var(--accent-strong); }
+a[href^="mailto:"] { white-space: nowrap; } /* an address doesn't break at its hyphen */
 code, kbd {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 0.86em;
@@ -243,6 +244,7 @@ p { margin: 0 0 14px; }
 .platform .pm { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
 .platform .pm code { font-size: 12.5px; }
 .after { margin-top: 28px; color: var(--text-2); }
+.after + .after { margin-top: 8px; }
 
 /* --- Mailing list, feedback --- */
 
