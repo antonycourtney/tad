@@ -37,8 +37,8 @@
       <section class="hero">
         <div class="wrap">
           <a class="pill" href="#whats-new"><b>New</b> Tad 1.0 is here: see what's new →</a>
-          <h1>A better way to view &amp; analyze data</h1>
-          <p class="lede">Open CSV, Parquet, SQLite and DuckDB files with millions of rows, and sort, filter and pivot them on your own computer.</p>
+          <h1>The fast, free tabular data viewer</h1>
+          <p class="lede">Open CSV, Parquet, SQLite and DuckDB files with millions of rows, and pivot, filter and sort them on your own computer.</p>
           <div class="cta">
             <!-- The visitor's system's download (the script at the end); without it, the list of downloads: -->
             <a id="download-main" class="btn btn-primary" href="#download">
@@ -49,7 +49,7 @@
           </div>
           <p class="cta-note">Version 1.0 for macOS, Windows and Linux · <a href="#download">All downloads</a></p>
           <ul class="facts">
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Free and open source (MIT)</li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Open source (MIT)</li>
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>In use since 2017</li>
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Over 260,000 downloads</li>
           </ul>
@@ -64,15 +64,18 @@
             </div>
             <!-- Made by packages/tad-app/e2e/site-media.e2e.ts and tools/encodeSiteVideo.js. A browser that
                  doesn't know <source media> plays the light one. -->
-            <video id="hero-video" muted loop playsinline controls preload="metadata" width="1920" height="1080"
-              aria-label="Tad pivoting 2,000,000 orders: Region and Category dragged to Rows, Year to Columns, then the sales colored by value">
+            <video id="hero-video" muted loop playsinline controls preload="none" poster="images/tad-pivot-light.webp" width="1920" height="1080"
+              aria-label="Tad pivoting 2,000,000 orders: the rows by Region and Category with their Pivot boxes, Year dragged to Columns, a region opened, the sales colored by value, and a category opened down to its orders, each labeled with its date">
               <source src="images/tad-pivot-light.mp4" type="video/mp4" media="(prefers-color-scheme: light)">
               <source src="images/tad-pivot-dark.mp4" type="video/mp4">
             </video>
             <script>
               // The video: its poster for the system's mode (and the video again when the
-              // mode changes); it plays by itself unless motion is reduced, and the
-              // button pauses it.
+              // mode changes). It loads nothing until it plays. On a wide screen
+              // it plays by itself once it's in view, and the button pauses it. On a
+              // phone (where it's small, and its captions too small to read), with motion
+              // reduced, or when the browser asks to save data, it waits for its play
+              // control.
               (function () {
                 var v = document.getElementById("hero-video");
                 var button = document.getElementById("hero-video-toggle");
@@ -95,23 +98,35 @@
                     if (playing) v.play().catch(show);
                   });
                 }
-                v.removeAttribute("controls");
-                button.hidden = false;
+                var saveData = navigator.connection && navigator.connection.saveData;
+                var narrow = window.matchMedia("(max-width: 640px)").matches;
+                var auto = !reduce.matches && !saveData && !narrow;
                 v.addEventListener("play", show);
                 v.addEventListener("pause", show);
                 button.addEventListener("click", function () {
                   if (v.paused) v.play().catch(show);
                   else v.pause();
                 });
-                if (!reduce.matches) {
-                  v.preload = "auto";
-                  v.play().catch(show);
+                if (auto) {
+                  v.removeAttribute("controls");
+                  button.hidden = false;
+                  if (window.IntersectionObserver) {
+                    var seen = new IntersectionObserver(function (entries) {
+                      if (entries.some(function (e) { return e.isIntersecting; })) {
+                        seen.disconnect();
+                        v.play().catch(show);
+                      }
+                    });
+                    seen.observe(v);
+                  } else {
+                    v.play().catch(show);
+                  }
                 }
                 show();
               })();
             </script>
           </figure>
-          <p class="caption">Building a pivot of 2,000,000 orders, recorded in real time.</p>
+          <p class="caption">Recorded in real time: building a pivot of 2,000,000 orders, then opening a group down to its rows.</p>
         </div>
       </section>
 
@@ -124,8 +139,8 @@
           </div>
           <div class="feature">
             <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 3v18"/><path d="M13 13h4"/><path d="M13 17h4"/></svg></div>
-            <h3>Pivot by any column</h3>
-            <p>Group rows by one column or several, with subtotals and totals at every level. Open just the groups you want to look at.</p>
+            <h3>See the rows behind every total</h3>
+            <p>Group rows by one column or several, with subtotals at every level. Open any group and keep going, down to the rows themselves, so you can see where a number comes from.</p>
           </div>
           <div class="feature">
             <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg></div>
@@ -143,28 +158,28 @@
           </div>
           <div class="cards">
             <article class="card">
-              <img src="images/whats-new-pivot.webp" width="1400" height="808" loading="lazy" alt="Sales by region and category down the side and by year across the top, with subtotals, a total and the cells shaded in blues by value">
+              <img src="images/whats-new-pivot.webp" width="1148" height="662" loading="lazy" alt="Sales by region and category down the side and by year across the top, with a subtotal for each region and the cells shaded in blues by value">
               <div class="card-body">
                 <h3>Pivot across the top, too</h3>
                 <p>Pivot columns by Year, say, and each year gets a column of its own, as in a spreadsheet's pivot table, with a total. Show a value as the change, or the % change, from the year before.</p>
               </div>
             </article>
             <article class="card">
-              <img src="images/whats-new-filter.webp" width="1400" height="808" loading="lazy" alt="The filter bar with a Region chip and a Ship Cost chip, and the Ship Cost range picked on a histogram">
+              <img src="images/whats-new-filter.webp" width="1102" height="636" loading="lazy" alt="The filter bar with a Region chip and a Ship Cost chip, and the Ship Cost range picked on a histogram">
               <div class="card-body">
                 <h3>A filter bar</h3>
                 <p>Each condition is a chip you can click to change. Pick values from a list with their counts, pick a range on a histogram, or search all text columns at once.</p>
               </div>
             </article>
             <article class="card">
-              <img src="images/whats-new-formula.webp" width="1400" height="808" loading="lazy" alt="The formula bar defining Margin as round(100 * Profit / Sales, 1), checked as a DOUBLE from -25 to 50, with the new column previewed in the grid">
+              <img src="images/whats-new-formula.webp" width="1102" height="636" loading="lazy" alt="The formula bar defining Margin as round(100 * Profit / Sales, 1), checked as a DOUBLE from -25 to 50, with the new column previewed in the grid">
               <div class="card-body">
                 <h3>Calculated columns</h3>
                 <p>Write a formula in DuckDB's SQL, with suggestions and checking as you type, or start from a template for date parts, arithmetic, ranges or text.</p>
               </div>
             </article>
             <article class="card">
-              <img src="images/whats-new-dark.webp" width="1400" height="808" loading="lazy" alt="Tad in dark mode, with a column's menu open showing sorting, pivoting, aggregations and color palettes">
+              <img src="images/whats-new-dark.webp" width="1280" height="740" loading="lazy" alt="Tad in dark mode, with a column's menu open at its aggregations and color palettes">
               <div class="card-body">
                 <h3>Color by value, and dark mode</h3>
                 <p>Shade cells by their values, from any column's menu. Tad switches between light and dark mode to match your system.</p>
@@ -205,6 +220,7 @@
               <a id="download-mac-arm64" class="btn btn-primary" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/Tad-1.0.0-arm64.dmg">Apple silicon <small>.dmg</small></a>
               <a id="download-mac-x64" class="btn btn-secondary" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/Tad-1.0.0.dmg">Intel <small>.dmg</small></a>
               <p class="pm">For macOS 13 Ventura (2022) or later. To check yours: Apple menu › About This Mac.</p>
+              <p class="pm">On macOS 10.15 to 12? Use <a href="https://github.com/antonycourtney/tad/releases/tag/v0.14.0">Tad 0.14</a>.</p>
               <p class="pm">Or with Homebrew: <code>brew install --cask tad</code></p>
             </div>
             <div class="platform">
@@ -251,7 +267,7 @@
 
     <footer class="site-footer">
       <div class="wrap">
-        <p>Made by Antony Courtney · MIT license</p>
+        <p>Made by <a href="https://www.antonycourtney.com/">Antony Courtney</a> · MIT license</p>
         <nav aria-label="More">
           <a href="quickstart.html">Quick Start</a>
           <a href="release-notes.html">Release notes</a>
@@ -294,14 +310,5 @@
         }
       })();
     </script>
-    <script>
-  (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
-  (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
-  m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
-  })(window,document,'script','https://www.google-analytics.com/analytics.js','ga');
-
-  ga('create', 'UA-96857028-1', 'auto');
-  ga('send', 'pageview');
-</script>
   </body>
 </html>

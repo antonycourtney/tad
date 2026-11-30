@@ -265,6 +265,8 @@ p { margin: 0 0 14px; }
 .site-footer nav { display: flex; flex-wrap: wrap; gap: 6px 20px; }
 .site-footer a { color: var(--muted); text-decoration: none; }
 .site-footer a:hover { color: var(--text); text-decoration: underline; }
+.site-footer p a { text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+.site-footer p a:hover { text-decoration-color: currentColor; }
 
 /* --- Release notes page --- */
 
