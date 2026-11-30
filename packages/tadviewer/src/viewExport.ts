@@ -48,7 +48,7 @@ export const viewExportColumns = (viewState: ViewState): ExportColumn[] => {
     viewParams.getAggFn(baseSchema, aggtree.recordCountColumn) === "sum"
   ) {
     // (The count the grid shows beside each pivot row's label.)
-    add({ id: aggtree.recordCountColumn, name: "Rows" });
+    add({ id: aggtree.recordCountColumn, name: baseSchema.displayName(aggtree.recordCountColumn) });
   }
   if (spread !== null) {
     const names = viewStackedHeader(spread, viewParams, baseSchema).names;

@@ -6,7 +6,7 @@ import * as fs from "fs";
 import { Page } from "@playwright/test";
 import { DomGrid } from "./dom-grid";
 import { expect, test } from "./fixtures";
-import { countOrders, N_ROWS, PARQUET_FILE, tadFile, testFile } from "./test-data";
+import { countOrders, N_ROWS, PARQUET_FILE, REC_COLUMN, tadFile, testFile } from "./test-data";
 
 const bar = (page: Page) => page.locator(".tui-filterbar");
 const chip = (page: Page, column: string) =>
@@ -169,7 +169,7 @@ test("Any column finds text in every text column (#198)", async ({ openInTad }) 
   await bar(page).locator(".tui-addbtn").click();
   // (The list has the table's columns, not the record count Tad adds:)
   await expect(page.locator('.tui-narrow .tui-mi[data-column="note"]')).toBeVisible();
-  await expect(page.locator('.tui-narrow .tui-mi[data-column="Rec"]')).toHaveCount(0);
+  await expect(page.locator(`.tui-narrow .tui-mi[data-column="${REC_COLUMN}"]`)).toHaveCount(0);
   // Typing "any" and Enter picks it:
   await page.keyboard.type("any");
   await page.keyboard.press("Enter");

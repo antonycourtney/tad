@@ -20,7 +20,7 @@ import { FormatOptions } from "./FormatOptions";
 import { NumFormatOptions } from "./NumFormatOptions";
 import { TextFormatOptions } from "./TextFormatOptions";
 import { builtinDefaultFormat, CalcColumn, ColorSettings, ColPivotOptions, ViewParams } from "./ViewParams";
-import { sortIdValue } from "aggtree";
+import { legacyRecordCountColumn, recordCountColumn, sortIdValue } from "aggtree";
 import { renameRefs } from "./calcColumns";
 import { canColor, colorable, defaultColorSource, KIND_PALETTES } from "./colorScales";
 
@@ -636,6 +636,22 @@ export function renameColumn(vp: ViewParams, from: string, to: string): ViewPara
     .set("columnColors", colors)
     .set("columnFormats", formats)
     .set("filterExp", mapFilterColumns(vp.filterExp, swap)) as ViewParams;
+}
+
+/**
+ * A view saved before 1.0, where the record count column was named "Rec",
+ * with "Rec" changed to the record count column's id wherever the view uses
+ * it. Not when the table (`schema`) or one of the view's calculated columns
+ * has a column of that name, which the view means instead; nor when the
+ * table has no record count column. Otherwise the view itself, unchanged.
+ */
+export function withRecordCountId(vp: ViewParams, schema: Schema, recordCount: boolean): ViewParams {
+  const from = legacyRecordCountColumn;
+  if (!recordCount || schema.columns.includes(from) || vp.calcColumns.some((c) => c.id === from)) {
+    return vp;
+  }
+  const next = renameColumn(vp, from, recordCountColumn);
+  return JSON.stringify(next) === JSON.stringify(vp) ? vp : next;
 }
 
 /**

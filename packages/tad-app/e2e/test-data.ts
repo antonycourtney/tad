@@ -24,7 +24,8 @@ export const COLUMNS = [
 
 export const PARQUET_FILE = "orders.parquet";
 // Tad adds a record count column when opening a table:
-export const REC_COLUMN = "Rec";
+/** The record count column's id (aggtree's recordCountColumn), shown as "Row count". Before 1.0, "Rec". */
+export const REC_COLUMN = "__tad_row_count";
 // Flat view, sorted by order_id:
 export const SORTED_TAD_FILE = "orders-sorted.tad";
 // Pivoted by region > country (leaf column: product), sorted by order_id:

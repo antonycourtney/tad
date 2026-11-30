@@ -17,7 +17,7 @@ test.describe("flat table", () => {
   test("opens a Parquet file", async ({ openInTad }) => {
     const { grid } = await openInTad(testFile(PARQUET_FILE));
     await grid.expectRowCount(N_ROWS);
-    // (Not the record count column, Rec: it's hidden until shown, #9.)
+    // (Not the record count column, Row count: it's hidden until shown, #9.)
     expect(await grid.columnIds()).toEqual(COLUMNS);
     expect(await grid.headerTitles()).toEqual(COLUMNS);
   });

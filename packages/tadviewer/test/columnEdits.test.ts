@@ -230,3 +230,47 @@ describe("colours by value", () => {
     expect(edits.resetTypeDefault(flipped, "real").defaultColors).toEqual({});
   });
 });
+
+describe("a view saved before 1.0, which calls the row count Rec", () => {
+  const ROWS = "__tad_row_count";
+  const withCount = new reltab.Schema(reltab.DuckDBDialect, [...columns, ROWS], {
+    ...Object.fromEntries(columns.map((c) => [c, schema.columnMetadata[c]])),
+    [ROWS]: { displayName: "Row count", columnType: "INTEGER" },
+  });
+  const old = ViewParams.deserialize(
+    {
+      showRoot: false,
+      displayColumns: ["region", "quantity", "Rec"],
+      vpivots: ["region"],
+      sortKey: [["Rec", false]],
+      openPaths: { _rep: {} },
+      aggMap: { Rec: "sum", quantity: "avg" },
+      columnFormats: { Rec: { type: "NumFormatOptions", formatMethod: "toLocaleString", decimalPlaces: 0, commas: true } },
+    },
+    2
+  );
+
+  test("uses the row count column wherever it named Rec", () => {
+    const vp = edits.withRecordCountId(old, withCount, true);
+    expect(vp.displayColumns).toEqual(["region", "quantity", ROWS]);
+    expect(vp.sortKey).toEqual([[ROWS, false]]);
+    expect(vp.aggMap).toEqual({ [ROWS]: "sum", quantity: "avg" });
+    expect(vp.columnFormats.has(ROWS)).toBe(true);
+    expect(vp.columnFormats.has("Rec")).toBe(false);
+  });
+
+  test("leaves it alone when Rec is the table's own column, or a calculated one, or there's no row count", () => {
+    const ownRec = new reltab.Schema(reltab.DuckDBDialect, ["Rec", ...withCount.columns], {
+      ...withCount.columnMetadata,
+      Rec: { displayName: "Rec", columnType: "INTEGER" },
+    });
+    expect(edits.withRecordCountId(old, ownRec, true)).toBe(old);
+    const calcRec = old.set("calcColumns", [{ id: "Rec", sql: "quantity * 2", type: "INTEGER" }]) as ViewParams;
+    expect(edits.withRecordCountId(calcRec, withCount, true)).toBe(calcRec);
+    expect(edits.withRecordCountId(old, schema, false)).toBe(old);
+  });
+
+  test("a view that doesn't name Rec is the same view", () => {
+    expect(edits.withRecordCountId(vp0, withCount, true)).toBe(vp0);
+  });
+});

@@ -86,7 +86,7 @@ test("initial applyPath operations", async () => {
     "Name",
     "Base",
     "TCOE",
-    "Rec",
+    aggtree.recordCountColumn,
     "_tad_depth",
     "_tad_pivot",
     "_tad_isRoot",
@@ -337,7 +337,7 @@ test("a group whose pivot key is NULL is sorted with the others", async () => {
   const q = reltab.tableQuery("nullkeys");
   const schema = await aggtree.getBaseSchema(testCtx, q);
   const keys = async (desc: boolean) => {
-    const aggMap: { [c: string]: reltab.AggFn } = { Rec: "sum" };
+    const aggMap: { [c: string]: reltab.AggFn } = { [aggtree.recordCountColumn]: "sum" };
     for (const c of schema.columns) {
       aggMap[c] = schema.columnType(c).defaultAggFn;
     }
@@ -349,4 +349,24 @@ test("a group whose pivot key is NULL is sorted with the others", async () => {
   // Averages: NULL 55, b 10, c 5, a 1.5.
   expect(await keys(true)).toEqual([null, "b", "c", "a"]);
   expect(await keys(false)).toEqual(["a", "c", "b", null]);
+});
+
+test("the record count column is shown as Row count, and a table's own Rec, Rows and Row count are its own", async () => {
+  const db = ((testCtx as DbDataSource).db as reltabSqlite.SqliteDriver).db;
+  const sql = `CREATE TABLE counts ("Rec" INTEGER, "Rows" INTEGER, "Row count" INTEGER, k TEXT);
+    INSERT INTO counts VALUES (5, 50, 500, 'a'), (6, 60, 600, 'b'), (7, 70, 700, 'a');`;
+  await new Promise<void>((resolve, reject) => db.exec(sql, (err) => (err ? reject(err) : resolve())));
+  const q = reltab.tableQuery("counts");
+  const { schema, recordCount } = await aggtree.getTableSchema(testCtx, q);
+  expect(recordCount).toBe(true);
+  expect(schema.columns).toEqual(["Rec", "Rows", "Row count", "k", aggtree.recordCountColumn]);
+  expect(schema.displayName(aggtree.recordCountColumn)).toBe(aggtree.recordCountName);
+  // Pivoted by k: the table's own columns sum their values, and the record
+  // count column counts each group's rows.
+  const aggMap: { [c: string]: reltab.AggFn } = { Rec: "sum", Rows: "sum", "Row count": "sum", k: "uniq" };
+  aggMap[aggtree.recordCountColumn] = "sum";
+  const tree = aggtree.vpivot(testCtx, q, schema, ["k"], null, false, [], aggMap);
+  const res = await testCtx.evalQuery(tree.getSortedTreeQuery(new PathTree({})));
+  const a = res.rowData.find((r: any) => r._tad_depth === 1 && r._tad_pivot === "a")!;
+  expect([a.Rec, a.Rows, a["Row count"], a[aggtree.recordCountColumn]].map(Number)).toEqual([12, 120, 1200, 2]);
 });

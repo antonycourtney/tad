@@ -446,12 +446,30 @@ export class VPivotTree {
     return stq;
   }
 }
-/** The record count column added to a table: 1 on every row, so its sum counts rows. */
-export const recordCountColumn = "Rec";
+/**
+ * The record count column added to a table: 1 on every row, so its sum counts
+ * rows. Its id is one no table has (not internalColumnPrefix, as it's listed
+ * like the table's columns), and it's shown as recordCountName, so a table's
+ * own "Row count" or "Rows" column is just another column.
+ */
+export const recordCountColumn = "__tad_row_count";
+
+/** The record count column's name, as the column list, grid and exports show it. */
+export const recordCountName = "Row count";
+
+/**
+ * The record count column's id before 1.0, in saved views. A view that names
+ * it, on a table without a column of its own by that name, means
+ * recordCountColumn.
+ */
+export const legacyRecordCountColumn = "Rec";
+
+const withRecordCount = (q: QueryExp): QueryExp =>
+  q.extend(recordCountColumn, constVal(1), { displayName: recordCountName });
 
 /**
  * A table's schema, with the record count column (`recordCount`) when
- * `showRecordCount` is set, unless the table has a column of that name.
+ * `showRecordCount` is set, unless the table has a column with its id.
  */
 export const getTableSchema = async (
   rt: DataSourceConnection,
@@ -464,7 +482,7 @@ export const getTableSchema = async (
   if (!showRecordCount || own.columns.includes(recordCountColumn)) {
     return { schema: own, recordCount: false };
   }
-  const schema = (await rt.evalQuery(schemaQuery.extend(recordCountColumn, constVal(1)))).schema;
+  const schema = (await rt.evalQuery(withRecordCount(schemaQuery))).schema;
   return { schema, recordCount: true };
 };
 
@@ -487,7 +505,7 @@ export function vpivot(
   const aggMap = inAggMap; // just for Flow
 
   if (showRecordCount) {
-    baseQuery = baseQuery.extend(recordCountColumn, constVal(1));
+    baseQuery = withRecordCount(baseQuery);
   }
   const hiddenCols = ["_tad_depth", "_tad_pivot", "_tad_isRoot"];
   const outCols = baseSchema.columns.concat(hiddenCols);

@@ -65,7 +65,7 @@ test("exports the view as shown: a pivot's rows, the shown columns (#144)", asyn
 
   const lines = await exportView(app, page, rows, testInfo.outputPath("view.csv"));
   // The pivot's column, its count of rows, then the shown columns:
-  expect(lines[0]).toBe("region,Rows,quantity");
+  expect(lines[0]).toBe("region,Row count,quantity");
   expect(lines).toHaveLength(rows + 1);
   const sum = (where: string) => queryOrders("sum(quantity)", where);
   expect(lines).toContain(`North,${N_ROWS / REGIONS.length},${await sum("region = 'North'")}`);
@@ -92,7 +92,7 @@ test("exports a column pivot as shown, its columns named as in the header (#144)
   const { app, page, grid } = await openInTad(file);
   await expect.poll(() => grid.rowCount()).toBe(REGIONS.length);
   const lines = await exportView(app, page, REGIONS.length, testInfo.outputPath("colpivot.csv"));
-  expect(lines[0]).toBe("region,Rows,quantity in Country 00,quantity in Country 01,\"quantity, the total\"");
+  expect(lines[0]).toBe("region,Row count,quantity in Country 00,quantity in Country 01,\"quantity, the total\"");
   const sum = (where: string) => queryOrders("sum(quantity)", where);
   const north = "region = 'North'";
   const p0 = await sum(`${north} AND country = 'Country 00'`);

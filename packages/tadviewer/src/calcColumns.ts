@@ -247,7 +247,7 @@ export const calcBaseQuery = (
 ): QueryExp =>
   calcs.reduce((q, c) => (c.id in broken ? q : q.extend(c.id, sqlExp(c.sql, c.type))), tableQuery);
 
-/** The table's schema (with Rec) with the working calculated columns after it. */
+/** The table's schema (with the row count) with the working calculated columns after it. */
 export const calcBaseSchema = (
   tableSchema: Schema,
   calcs: readonly CalcColumn[],

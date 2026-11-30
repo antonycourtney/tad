@@ -74,7 +74,7 @@ export const showOnly = (cs: string[], stateRef: StateRef<AppState>): void => {
 };
 
 /** The All row's box: show every column, or hide them all if they're all shown. */
-/** Show the table's own columns (not Rec, #9), or if they're all shown, hide every column. */
+/** Show the table's own columns (not the row count, #9), or if they're all shown, hide every column. */
 export const toggleAllShown = (stateRef: StateRef<AppState>): void => {
   const { vp, columns, own } = current(stateRef);
   const allShown = own.every((c) => vp.displayColumns.includes(c));

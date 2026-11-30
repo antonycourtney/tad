@@ -32,7 +32,7 @@ Tad 1.0 is the biggest release since Tad began in 2017. It has a new interface a
 - **Tad 1.0 needs macOS 13 Ventura (from 2022) or later.** To see which version you have, choose **Apple menu › About This Mac**.
 - **The Linux package is now `tadviewer`** (`tadviewer_1.0.0_amd64.deb`, `tadviewer-1.0.0.x86_64.rpm`). Installing it replaces 0.14's `tad` package. The command is still `tad` (#250).
 - **Views saved by 1.0 can't be opened by 0.14** or earlier, which use an older file format. 1.0 opens views saved by every earlier version, and warns about a file from a newer one.
-- **The Rec column is hidden** when a table opens. Show it from the column list (#9).
+- **The Rec column is now Row count**, and is hidden when a table opens. Show it from the column list. Saved views that use Rec get Row count, and a table's own column named Rec, Rows or Row count is just one of its columns (#9).
 - **Filters and NULL:** "is not one of" and "doesn't contain" now keep rows where the column has no value, with a box to drop them. Before, they dropped those rows without saying so.
 - **Comparing text alphabetically** (<, ≤, >, ≥) is no longer offered. Saved views that use it filter as before, and show the condition as a chip that can be removed but not edited.
 - **Numbers follow your region's separators** (4.351,32 in Brazil, for example), and **dark mode follows the system** (#175, #159).

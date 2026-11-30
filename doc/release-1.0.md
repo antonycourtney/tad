@@ -58,7 +58,7 @@ Items marked **For you** need the maintainer: credentials, machines, or a decisi
 - [x] **Release notes.** (Drafted: see Progress.) `doc/ui-todo.md` has a draft covering the filter changes. The notes also need what users will notice or trip over:
   - the Linux package is now `tadviewer` (the command is still `tad`);
   - `.tad` files saved by 1.0 can't be read by 0.14;
-  - the Rec column is hidden when a table opens;
+  - the Rec column is now Row count, hidden when a table opens;
   - filters treat NULL differently, and alphabetical comparisons on text are read-only;
   - numbers follow the system region's separators, and dark mode follows the system;
   - for code that uses aggtree: internal columns are named `_tad_…`.

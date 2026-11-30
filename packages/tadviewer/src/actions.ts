@@ -27,7 +27,7 @@ import * as util from "./util";
 import { QueryView } from "./QueryView";
 import { chipsToFilterExp, filterExpToChips, RangeChip } from "./filterChips";
 import * as undoHistory from "./undo";
-import { reorderShown } from "./columnEdits";
+import { reorderShown, withRecordCountId } from "./columnEdits";
 import type { ExportWhat } from "./viewExport";
 
 export async function initAppState(
@@ -79,8 +79,8 @@ export async function stopAppLoadingTimer(
 
 /**
  * The columns a table first shows: all of them but the record count column,
- * Rec, which people took for their data (#9). The pivot column shows its
- * counts, and it can be shown from the column list.
+ * Row count (Rec before 1.0), which people took for their data (#9). The
+ * pivot column shows its counts, and it can be shown from the column list.
  */
 const initialColumns = (schema: reltab.Schema, recordCount: boolean): string[] =>
   schema.columns.filter((c) => !(recordCount && c === aggtree.recordCountColumn));
@@ -104,7 +104,7 @@ export const setQueryView = async (
     appState.showRecordCount
   );
 
-  // start off with all columns displayed (but Rec: #9):
+  // start off with all columns displayed (but the row count: #9):
   const displayColumns = initialColumns(baseSchema, recordCount);
 
   const openPaths = new PathTree();
@@ -166,7 +166,7 @@ export const replaceCurrentView = async (
     appState.showRecordCount
   );
 
-  // start off with all columns displayed (but Rec: #9):
+  // start off with all columns displayed (but the row count: #9):
   const displayColumns = initialColumns(baseSchema, recordCount);
 
   const openPaths = new PathTree();
@@ -175,6 +175,9 @@ export const replaceCurrentView = async (
       displayColumns,
       openPaths,
     });
+  } else {
+    // A view saved before 1.0 calls the row count "Rec":
+    viewParams = withRecordCountId(viewParams, baseSchema, recordCount);
   }
   // A saved view's calculated columns, checked again (see calcColumns.ts):
   let calcErrors: { [id: string]: string } = {};

@@ -62,7 +62,7 @@ export interface FxPreview {
 export interface ViewStateProps {
   dbc: reltab.DataSourceConnection | null;
   dsPath: DataSourcePath | null;
-  /** The table's query and schema (with Rec), before calculated columns. */
+  /** The table's query and schema (with the row count), before calculated columns. */
   tableQuery: reltab.QueryExp | null;
   tableSchema: reltab.Schema | null;
   /**
@@ -73,7 +73,7 @@ export interface ViewStateProps {
   baseQuery: reltab.QueryExp | null;
   baseSchema: reltab.Schema | null; // always in sync with baseQuery
   /**
-   * Whether the schema has the record count column, Rec, that aggtree adds
+   * Whether the schema has the record count column, Row count, that aggtree adds
    * (not when the table has a column of its own by that name).
    */
   recordCount: boolean;
@@ -291,7 +291,7 @@ export const shownSchema = (vs: ViewState): reltab.Schema => vs.fxPreview?.schem
 
 /**
  * The table's own columns (and calculated ones): all but the record count
- * column, Rec, which "all columns" leaves out (#9).
+ * column, Row count, which "all columns" leaves out (#9).
  */
 export const ownColumns = (vs: ViewState): string[] =>
   vs.recordCount ? vs.baseSchema.columns.filter((c) => c !== recordCountColumn) : vs.baseSchema.columns;

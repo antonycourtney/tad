@@ -7,7 +7,7 @@
  */
 import { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { ensureWideTable, PARQUET_FILE, testFile, WIDE_PARQUET_FILE } from "./test-data";
+import { ensureWideTable, PARQUET_FILE, REC_COLUMN, testFile, WIDE_PARQUET_FILE } from "./test-data";
 
 const sidebar = (page: Page) => page.getByRole("complementary", { name: "View settings" });
 
@@ -102,17 +102,17 @@ test("the column list: drag to reorder, show all, search", async ({ openInTad })
   const moved = before.filter((c) => c !== "quantity");
   moved.splice(moved.indexOf("region"), 0, "quantity");
   await expect.poll(() => listOrder(page)).toEqual(moved);
-  // (The record count column, Rec, is listed but hidden: #9.)
-  await expect.poll(() => grid.columnIds()).toEqual(moved.filter((c) => c !== "Rec"));
+  // (The record count column, Row count, is listed but hidden: #9.)
+  await expect.poll(() => grid.columnIds()).toEqual(moved.filter((c) => c !== REC_COLUMN));
 
-  // With one column hidden, "all" is mixed; a click shows every column but Rec:
+  // With one column hidden, "all" is mixed; a click shows every column but Row count:
   const all = sidebar(page).getByRole("button", { name: "Show all columns" });
   await controls.setShown("note", false);
   await expect(all).toHaveAttribute("aria-pressed", "mixed");
   await all.click();
   await expect(all).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => grid.columnIds()).toContain("note");
-  expect(await grid.columnIds()).not.toContain("Rec");
+  expect(await grid.columnIds()).not.toContain(REC_COLUMN);
 
   // Search narrows the list:
   const search = sidebar(page).getByRole("textbox", { name: "Find a column" });
@@ -274,8 +274,10 @@ test("only the shown columns, next to each other, to put them in order", async (
   const { page, controls, grid } = await openInTad(testFile(PARQUET_FILE));
   await controls.openViewSettings();
   const all = (await listOrder(page)) as string[];
-  // Three columns far apart in the list (the first, one in the middle, the last):
-  const three = [all[0], all[Math.floor(all.length / 2)], all[all.length - 1]];
+  // Three of the table's columns far apart in the list (the first, one in the
+  // middle, the last). (Not the row count: its buttons have its name, not its id.)
+  const own = all.filter((c) => c !== REC_COLUMN);
+  const three = [own[0], own[Math.floor(own.length / 2)], own[own.length - 1]];
   await sidebar(page).getByRole("button", { name: "Show all columns" }).click();
   await expect.poll(() => grid.columnIds()).toEqual([]);
   for (const c of three) {
@@ -327,7 +329,9 @@ test("the column lists can be A to Z", async ({ openInTad }) => {
       .locator(".tui-mrow[data-column]")
       .evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.column));
   const tableOrder = (await listed()) as string[];
-  const az = [...tableOrder].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  // (By name: the record count column's is "Row count".)
+  const nameOf = (c: string) => (c === REC_COLUMN ? "Row count" : c);
+  const az = [...tableOrder].sort((a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { sensitivity: "base" }));
   expect(tableOrder).not.toEqual(az);
 
   const toggle = sidebar(page).getByRole("button", { name: "List columns A to Z" });
@@ -341,18 +345,18 @@ test("the column lists can be A to Z", async ({ openInTad }) => {
   ).toBeVisible();
   // Searching keeps the order:
   await sidebar(page).getByRole("textbox", { name: "Find a column" }).fill("r");
-  await expect.poll(listed).toEqual(az.filter((c) => c.toLowerCase().includes("r")));
+  await expect.poll(listed).toEqual(az.filter((c) => nameOf(c).toLowerCase().includes("r")));
   await sidebar(page).getByRole("textbox", { name: "Find a column" }).fill("");
 
   // "Filter by column" lists the columns the same way, and can switch back:
   await page.locator(".tui-filterbar .tui-addbtn").click();
   const pop = page.getByRole("dialog", { name: "Filter by column" });
-  // (After "Any column", the table's own columns: not Rec, which counts the rows.)
+  // (After "Any column", the table's own columns: not Row count, which counts the rows.)
   const offered = () =>
     pop
       .getByRole("menuitem")
       .evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.column).filter((c) => c !== undefined));
-  const own = (cs: string[]) => cs.filter((c) => c !== "Rec");
+  const own = (cs: string[]) => cs.filter((c) => c !== REC_COLUMN);
   await expect.poll(offered).toEqual(own(az));
   await pop.getByRole("button", { name: "List columns A to Z" }).click();
   await expect.poll(offered).toEqual(own(tableOrder));

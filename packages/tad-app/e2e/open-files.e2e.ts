@@ -7,7 +7,9 @@ import * as fs from "fs";
 import * as path from "path";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { ElectronApplication, Page } from "@playwright/test";
+import { DomGrid } from "./dom-grid";
 import { expect, test } from "./fixtures";
+import { REC_COLUMN, tadFile } from "./test-data";
 
 const sqlString = (s: string) => "'" + s.replace(/'/g, "''") + "'";
 
@@ -80,16 +82,48 @@ test("columns named _id and _depth keep their values, and pivot (#292)", async (
   await grid.expectCellText(0, 0, "a");
 });
 
-test("a table's own Rec column is shown, and pivots (#9)", async ({ openInTad }, testInfo) => {
+test("a table's own Rec, Rows and Row count columns are its own, and the rows are still counted (#9)", async ({ openInTad }, testInfo) => {
   const file = testInfo.outputPath("rec.csv");
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, "Rec,kind\n5,a\n6,b\n7,a\n");
+  fs.writeFileSync(file, "Rec,Rows,Row count,kind\n5,50,500,a\n6,60,600,b\n7,70,700,a\n");
   const { grid, controls } = await openInTad(file);
-  expect(await grid.columnIds()).toEqual(["Rec", "kind"]);
+  // Tad's own row count column is hidden when a table opens:
+  expect(await grid.columnIds()).toEqual(["Rec", "Rows", "Row count", "kind"]);
   await grid.expectCellText(0, 1, "6");
   await controls.setPivot(["kind"]);
   await grid.expectRowCount(2);
-  await grid.expectCellText(await grid.columnIndex("Rec"), 0, "12"); // a's sum
+  // a's sums of its own columns, and its count of rows beside its label:
+  await grid.expectCellText(await grid.columnIndex("Rec"), 0, "12");
+  await grid.expectCellText(await grid.columnIndex("Rows"), 0, "120");
+  await grid.expectCellText(await grid.columnIndex("Row count"), 0, "1,200");
+  await expect.poll(() => (grid as DomGrid).pivotCount(0)).toBe("2");
+});
+
+test("a view saved before 1.0 that shows and sorts by Rec has the row count there (#9)", async ({ openInTad }, testInfo) => {
+  const csv = testInfo.outputPath("kinds.csv");
+  fs.mkdirSync(path.dirname(csv), { recursive: true });
+  fs.writeFileSync(csv, "kind,v\na,1\nb,2\nc,3\na,4\nc,5\na,6\n");
+  // (A .tad file of format version 2, as Tad 0.14 and earlier wrote them.)
+  const view = testInfo.outputPath("kinds.tad");
+  fs.writeFileSync(
+    view,
+    tadFile(csv, {
+      displayColumns: ["kind", "v", "Rec"],
+      vpivots: ["kind"],
+      sortKey: [["Rec", false]],
+      aggMap: { Rec: "sum" },
+    })
+  );
+  const { grid } = await openInTad(view);
+  const dom = grid as DomGrid;
+  await grid.expectRowCount(3);
+  expect(await grid.columnIds()).toContain(REC_COLUMN);
+  expect(await dom.headerTitles()).toContain("Row count");
+  // Sorted by the row count, most first: a (3), c (2), b (1).
+  const col = await grid.columnIndex(REC_COLUMN);
+  await grid.expectCellText(col, 0, "3");
+  await grid.expectCellText(col, 1, "2");
+  await grid.expectCellText(col, 2, "1");
 });
 
 test("a CSV that isn't UTF-8 opens as Latin-1 (#265)", async ({ openInTad }, testInfo) => {
