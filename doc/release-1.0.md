@@ -142,6 +142,7 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
 4. The website: deploying, the downloads section, the caveat, the headline and copy.
 5. 1.0.0-rc.1 as a pre-release; the checks on real machines (app §3) during its week.
 6. Fixes from the week, then 1.0.0, then the website's links and the mailing list.
+7. Homebrew and Scoop, after 1.0.0 is out: both update themselves, usually within a few hours, and skip pre-releases such as rc.1. Until then `brew install --cask tad` and `scoop install tad` get 0.14.0. Once the cask has 1.0.0, a pull request to Homebrew/homebrew-cask adds `depends_on macos: ">= :ventura"` (**for you**, or I draft it). Nothing is needed before the release.
 
 ## Progress
 
