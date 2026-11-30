@@ -10,8 +10,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 pkg="$here/../../packages/tad-app/package.json"
 version=$(node -p "require('$pkg').version")
-deb=$(find "$1" -name "tadviewer_${version}_amd64.deb" | head -1)
-[ -n "$deb" ] || { echo "No tadviewer_${version}_amd64.deb under $1"; exit 1; }
+deb=$(find "$1" -name "tadviewer_${version}_$(dpkg --print-architecture).deb" | head -1)
+[ -n "$deb" ] || { echo "No tadviewer_${version}_$(dpkg --print-architecture).deb under $1"; exit 1; }
 deb=$(readlink -f "$deb") # (apt takes a path to a file, not a name)
 
 echo "Installing $deb"
@@ -45,4 +45,9 @@ echo "kernel.apparmor_restrict_unprivileged_userns = $(sysctl -n kernel.apparmor
 echo "AppArmor profile: $(ls /etc/apparmor.d/tad 2>/dev/null || echo none)"
 echo "chrome-sandbox: $(stat -c '%A %U' /opt/Tad/chrome-sandbox)"
 
-echo "##vso[task.setvariable variable=TAD_E2E_APP]/opt/Tad/tad"
+# (For the job's later steps, on Azure Pipelines or GitHub Actions.)
+if [ -n "${GITHUB_ENV:-}" ]; then
+  echo "TAD_E2E_APP=/opt/Tad/tad" >>"$GITHUB_ENV"
+else
+  echo "##vso[task.setvariable variable=TAD_E2E_APP]/opt/Tad/tad"
+fi

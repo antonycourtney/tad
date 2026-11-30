@@ -98,7 +98,8 @@ jobs:
         displayName: "Install npm workspace dependencies"
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
       # latest.yml lists both installers, as they are, and Tad's updater
-      # picks each machine's own:
+      # picks each machine's own (the ARM one is tested on GitHub Actions,
+      # .github/workflows/arm.yml):
       - script: node tools/ci/check-update-files.js "$(Agent.TempDirectory)/WindowsBuildOutputs"
         displayName: "The update file, for Intel and ARM"
       # Sets TAD_E2E_APP and TAD_E2E_PORTABLE:
@@ -270,7 +271,8 @@ jobs:
   # and without recommended packages, so what the package declares has to
   # be enough; then the installed-build tests on Tad there, and removing it
   # (tools/ci/linux-container.sh). Where 0.14's package installs, the
-  # upgrade from it. Ubuntu 22.04 also runs the .tar.bz2.
+  # upgrade from it. Ubuntu 22.04 also runs the .tar.bz2. (The ARM packages:
+  # .github/workflows/arm.yml.)
   - job: Linux_containers
     dependsOn: Linux
     condition: in(dependencies.Linux.result, 'Succeeded', 'SucceededWithIssues', 'Failed')
@@ -369,7 +371,7 @@ jobs:
   # Linux job's .tar.bz2, as Flathub will build it from the release's; with
   # Flathub's linter; installed; and the installed-build tests on Tad as
   # `flatpak run` runs it, in its sandbox (tools/ci/flatpak.sh). The bundle
-  # (.flatpak) is published, to try.
+  # (.flatpak) is published, to try. (The ARM one: .github/workflows/arm.yml.)
   - job: Flatpak
     dependsOn: Linux
     condition: in(dependencies.Linux.result, 'Succeeded', 'SucceededWithIssues', 'Failed')

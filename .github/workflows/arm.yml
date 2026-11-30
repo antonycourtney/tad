@@ -1,0 +1,175 @@
+# Tad's ARM packages, installed and tested on ARM machines: GitHub's
+# windows-11-arm and ubuntu-24.04-arm runners (free for public repositories).
+#
+# Azure Pipelines builds every package, Intel and ARM (azure-pipelines.yml),
+# but has no ARM agents. So each job here waits for Azure's build of the same
+# commit, downloads what it packaged (tools/ci/azure-artifact.js), and tests
+# that, as the Azure jobs test the Intel packages: the same scripts and the
+# same installed-build tests (doc/installed-build-tests.md). Nothing is built
+# here.
+name: ARM installed builds
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # The ARM installer, silently, for this user; the installed-build tests;
+  # uninstalling; the upgrade from 0.14 (whose installer was Intel only, so
+  # an ARM machine ran it emulated, and the ARM build replaces it).
+  windows-arm64:
+    runs-on: windows-11-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # The tests need Playwright, and DuckDB for their test data; not Electron.
+      - run: npm ci
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
+      - name: Wait for Azure's Windows packages, and download them
+        run: node tools/ci/azure-artifact.js ${{ github.sha }} WindowsBuildOutputs "${{ runner.temp }}"
+      # Sets TAD_E2E_APP:
+      - name: Install Tad's ARM installer, silently, for this user
+        shell: pwsh
+        run: ./tools/ci/windows-install.ps1 -ArtifactsDir "${{ runner.temp }}/WindowsBuildOutputs" -Arch arm64
+      - name: Installed-build tests
+        working-directory: packages/tad-app
+        # (In quotes: PowerShell, GitHub's shell on Windows, reads @name as splatting.)
+        run: npx playwright test --grep '@installed'
+        env: { CI: "true", TAD_E2E_LABEL: "windows-arm64" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: InstalledPictures_Windows_arm64
+          path: packages/tad-app/e2e-results/installed-pictures
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: WindowsArmInstalledTestResults
+          path: packages/tad-app/e2e-results
+      - name: Uninstall Tad
+        if: always()
+        shell: pwsh
+        run: ./tools/ci/windows-uninstall.ps1
+      - name: The upgrade from 0.14's installer
+        if: always()
+        shell: pwsh
+        run: ./tools/ci/windows-upgrade.ps1 -ArtifactsDir "${{ runner.temp }}/WindowsBuildOutputs" -Arch arm64
+
+  # The ARM .deb on Ubuntu, with apt, as the Azure job Linux_installed does
+  # with the Intel one: Tad as installed, with Electron's sandbox; the tad
+  # command; removing it. (0.14 had no ARM .deb to upgrade from.)
+  ubuntu-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
+      - name: Wait for Azure's Linux packages, and download them
+        run: node tools/ci/azure-artifact.js ${{ github.sha }} LinuxBuildOutputs "${{ runner.temp }}"
+      # Sets TAD_E2E_APP:
+      - name: Install Tad's ARM .deb with apt
+        run: tools/ci/linux-install.sh "${{ runner.temp }}/LinuxBuildOutputs"
+      - name: A display for the app (Xvfb)
+        run: which xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
+      - name: Installed-build tests
+        working-directory: packages/tad-app
+        run: xvfb-run -a --server-args="-screen 0 1920x1080x24" npx playwright test --grep @installed
+        env: { CI: "true", TAD_E2E_LABEL: "ubuntu-arm64", TAD_E2E_COMMAND: "tad" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: InstalledPictures_Linux_arm64
+          path: packages/tad-app/e2e-results/installed-pictures
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: LinuxArmInstalledTestResults
+          path: packages/tad-app/e2e-results
+      - name: Remove Tad with apt
+        if: always()
+        run: tools/ci/linux-remove.sh
+
+  # The ARM packages on other distributions, each in a clean container, as
+  # the Azure job Linux_containers does with the Intel ones
+  # (tools/ci/linux-container.sh).
+  linux-arm64-containers:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "debian:stable", package: "tadviewer_*_arm64.deb", label: "debian-arm64", tarball: "yes" }
+          - { image: "fedora:latest", package: "tadviewer-*.aarch64.rpm", label: "fedora-arm64", tarball: "no" }
+          - { image: "opensuse/tumbleweed", package: "tadviewer-*.aarch64.rpm", label: "tumbleweed-arm64", tarball: "no" }
+          - { image: "opensuse/leap:15.6", package: "tadviewer-*.aarch64.rpm", label: "leap-arm64", tarball: "no" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
+      - name: Wait for Azure's Linux packages, and download them
+        run: node tools/ci/azure-artifact.js ${{ github.sha }} LinuxBuildOutputs "${{ runner.temp }}"
+      - name: A display for the app (Xvfb)
+        run: which xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
+      - name: Install Tad in ${{ matrix.image }}, and the installed-build tests
+        env: { CI: "true", IMAGE: "${{ matrix.image }}", PACKAGE: "${{ matrix.package }}", LABEL: "${{ matrix.label }}", TARBALL: "${{ matrix.tarball }}" }
+        run: |
+          dir="${{ runner.temp }}/LinuxBuildOutputs"
+          pkg=$(find "$dir" -name "$PACKAGE" | head -1)
+          [ -n "$pkg" ] || { echo "No $PACKAGE under $dir"; exit 1; }
+          args=("$IMAGE" "$pkg" "$LABEL")
+          if [ "$TARBALL" = yes ]; then
+            args+=(--tarball "$(find "$dir" -name 'tad-*-arm64.tar.bz2' | head -1)")
+          fi
+          # (-ac: the container's Tad reaches the display without the cookie.)
+          xvfb-run -a --server-args="-screen 0 1920x1080x24 -ac" tools/ci/linux-container.sh "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Containers_${{ matrix.label }}
+          path: packages/tad-app/e2e-results-containers
+
+  # The ARM Flatpak (aarch64), built from Azure's ARM .tar.bz2, installed,
+  # and tested (tools/ci/flatpak.sh), as the Azure job Flatpak does for Intel.
+  flatpak-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
+      - name: Flatpak, flatpak-builder and a display
+        run: sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder bzip2 xvfb desktop-file-utils
+      - name: Wait for Azure's Linux packages, and download them
+        run: node tools/ci/azure-artifact.js ${{ github.sha }} LinuxBuildOutputs "${{ runner.temp }}"
+      - name: Build the Flatpak, install it, and the installed-build tests
+        env: { CI: "true" }
+        run: |
+          tarball=$(find "${{ runner.temp }}/LinuxBuildOutputs" -name 'tad-*-arm64.tar.bz2' | head -1)
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" tools/ci/flatpak.sh "$tarball" flatpak-arm64
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Flatpak_arm64
+          path: packages/tad-app/e2e-results-flatpak
