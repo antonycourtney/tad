@@ -9,7 +9,7 @@ import { DuckDBInstance } from "@duckdb/node-api";
 import { ElectronApplication, Page } from "@playwright/test";
 import { DomGrid } from "./dom-grid";
 import { expect, test } from "./fixtures";
-import { REC_COLUMN, tadFile } from "./test-data";
+import { N_ROWS, PARQUET_FILE, REC_COLUMN, tadFile, testFile } from "./test-data";
 
 const sqlString = (s: string) => "'" + s.replace(/'/g, "''") + "'";
 
@@ -188,3 +188,29 @@ test("Reload reads a changed file again, and keeps the view (#212)", async ({ op
   await grid.expectRowCount(3);
   await grid.expectCellText(0, 0, "3"); // still sorted, descending
 });
+
+// On Windows, a file a program holds open can be locked against others.
+// Tad copies a CSV into DuckDB when it opens it, and DuckDB opens a Parquet
+// file for each query, so neither should stay locked while Tad shows it.
+for (const kind of ["CSV", "Parquet"]) {
+  test(`another program can overwrite, rename and delete a ${kind} file Tad shows (#212)`, async ({ openInTad }, testInfo) => {
+    const file = testInfo.outputPath(kind === "CSV" ? "shown.csv" : "shown.parquet");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    if (kind === "CSV") {
+      fs.writeFileSync(file, "n,s\n1,a\n2,b\n");
+    } else {
+      fs.copyFileSync(testFile(PARQUET_FILE), file);
+    }
+    const { grid } = await openInTad(file);
+    await grid.expectRowCount(kind === "CSV" ? 2 : N_ROWS);
+
+    const renamed = file + ".renamed";
+    fs.renameSync(file, renamed);
+    fs.renameSync(renamed, file);
+    fs.writeFileSync(file, "overwritten");
+    fs.unlinkSync(file);
+    expect(fs.existsSync(file)).toBe(false);
+    // Tad still shows what it read:
+    await grid.expectRowCount(kind === "CSV" ? 2 : N_ROWS);
+  });
+}
