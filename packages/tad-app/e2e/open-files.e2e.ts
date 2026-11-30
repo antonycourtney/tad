@@ -214,3 +214,19 @@ for (const kind of ["CSV", "Parquet"]) {
     await grid.expectRowCount(kind === "CSV" ? 2 : N_ROWS);
   });
 }
+
+// Views saved by Tad before 0.12 (file format 1) named their file by
+// `targetPath`. csv/ keeps one: pivoted by country and director, by gross.
+test("a view saved in the first file format opens, with its pivot and sort", async ({ openInTad }, testInfo) => {
+  const saved = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "csv", "movie-grossByCountryDirector.tad"), "utf8"));
+  expect(saved.tadFileFormatVersion).toBe(1);
+  saved.contents.targetPath = path.join(__dirname, "..", "examples", "movie_metadata.csv");
+  const file = testInfo.outputPath("format-1.tad");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(saved));
+  const { app, grid } = await openInTad(file);
+  // The total row, then the countries, the largest gross first:
+  await grid.expectCellText(0, 1, "USA");
+  expect(await grid.columnIndex("gross")).toBeGreaterThan(0);
+  expect(await errorDialogs(app)).toEqual([]);
+});
