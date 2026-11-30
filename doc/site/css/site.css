@@ -85,8 +85,8 @@ p { margin: 0 0 14px; }
 .narrow { max-width: 760px; }
 .section { padding: 88px 0; }
 .section-soft { background: var(--bg-soft); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-.section-head { max-width: 680px; margin-bottom: 40px; }
-.section-head p { color: var(--text-2); font-size: 18px; }
+.section-head { max-width: 780px; margin-bottom: 40px; }
+.section-head p { color: var(--text-2); font-size: 18px; text-wrap: pretty; }
 .center { text-align: center; margin-left: auto; margin-right: auto; }
 .skip { position: absolute; left: -9999px; }
 .skip:focus { left: 16px; top: 12px; z-index: 10; background: var(--surface); padding: 8px 12px; }

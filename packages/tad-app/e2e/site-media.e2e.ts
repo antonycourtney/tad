@@ -254,12 +254,15 @@ test("the website's video", async ({ openInTad }) => {
   await film.start(size.width - 260, size.height - 150);
   await film.hold(1000);
 
-  await film.drag(row(page, "Region").locator(".tui-grip"), shelf(page, "Rows"));
+  // Pivot the rows by Region, then Category, with their Pivot boxes:
+  const pivotBox = (c: string) => sidebar(page).getByRole("button", { name: `Pivot by ${c}` });
+  await film.click(pivotBox("Region"), 800);
   await expect(shelf(page, "Rows").locator(".tui-shelfchip")).toHaveCount(1);
   await film.hold(700);
-  await film.drag(row(page, "Category").locator(".tui-grip"), shelf(page, "Rows"), "end");
+  await film.click(pivotBox("Category"), 600);
   await expect(shelf(page, "Rows").locator('.tui-shelfchip[data-column="Category"]')).toBeVisible();
   await film.hold(700);
+  // And the columns by Year, dragged onto the Columns shelf:
   await film.drag(row(page, "Year").locator(".tui-grip"), shelf(page, "Columns"));
   await expect(page.locator(".tad-grid-header-block")).toHaveCount(1);
   await film.hold(1100);
