@@ -28,6 +28,14 @@ const panel = (page: Page) => page.getByRole("complementary", { name: "Data sour
 /** Error dialogs Tad has shown from the main process (recorded, with TAD_TEST_HOOKS=1). */
 const errorDialogs = (app: ElectronApplication) => app.evaluate(() => (global as any).__tadErrorDialogs ?? []);
 
+test("options meant for Electron, such as --no-sandbox, don't stop the file opening", async ({ openInTad }, testInfo) => {
+  const file = testInfo.outputPath("switches.csv");
+  fs.writeFileSync(file, "a,b\n1,x\n2,y\n");
+  const { app, grid } = await openInTad(file, { extraArgs: ["--no-sandbox", "--ozone-platform-hint=auto"] });
+  await grid.expectRowCount(2);
+  expect(await errorDialogs(app)).toEqual([]);
+});
+
 test("a file named all.csv, with an apostrophe in its folder", async ({ openInTad }, testInfo) => {
   const dir = testInfo.outputPath("it's here");
   fs.mkdirSync(dir, { recursive: true });

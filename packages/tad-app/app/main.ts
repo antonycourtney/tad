@@ -382,12 +382,15 @@ const initApp =
       }
 
       let options: CommandLineOptions;
-      const argOptions: ParseOptions = { argv };
-      if (!firstInstance) {
-        argOptions.partial = true;
-      }
+      // Options Tad doesn't know are left for Electron, Chromium and Node,
+      // which read the same command line (`--no-sandbox`,
+      // `--ozone-platform=wayland`, a test runner's `--inspect=0`):
+      const argOptions: ParseOptions = { argv, partial: true };
       try {
         options = commandLineArgs(optionDefinitions, argOptions);
+        if (options._unknown) {
+          log.warn("not Tad's options, left for Electron: ", options._unknown);
+        }
       } catch (e) {
         const argErr = e as any;
         console.error("Error parsing command line arguments: ", argErr.message);

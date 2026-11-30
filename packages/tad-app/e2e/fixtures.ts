@@ -35,6 +35,8 @@ export interface OpenOptions {
   windowSize?: { width: number; height: number };
   /** More environment variables for the app. */
   env?: { [name: string]: string };
+  /** More command line arguments, before the file's. */
+  extraArgs?: string[];
 }
 
 /**
@@ -71,7 +73,7 @@ export const test = base.extend<TadFixtures>({
       const app = await electron.launch({
         cwd: APP_DIR,
         // Same arguments as `npm start -- -f <file>`:
-        args: [".", "-f", file],
+        args: [".", ...(options.extraArgs ?? []), "-f", file],
         env: {
           ...process.env,
           TAD_TEST_HOOKS: "1",
