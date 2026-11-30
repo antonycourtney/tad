@@ -174,7 +174,9 @@ test.describe("an installed Tad", { tag: "@installed" }, () => {
 
   test("the package has DuckDB's native package, for this platform", () => {
     // (Checked here, as without it Tad can't start, and the other tests can only say that.)
-    const pkg = `node-bindings-${process.platform}-${process.arch}`;
+    // (The app's architecture: the test runner's, unless TAD_E2E_ARCH says,
+    // as for an Intel Mac build run under Rosetta.)
+    const pkg = `node-bindings-${process.platform}-${process.env.TAD_E2E_ARCH || process.arch}`;
     const dir = path.join(resourcesDir(INSTALLED_APP!), "app.asar.unpacked", "node_modules", "@duckdb", pkg);
     expect(fs.existsSync(path.join(dir, "duckdb.node")), `the package has @duckdb/${pkg}, in ${dir}`).toBe(true);
   });

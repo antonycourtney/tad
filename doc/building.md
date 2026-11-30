@@ -120,7 +120,7 @@ ditto -x -k release/Tad-*-arm64-mac.zip /tmp/tad-installed
 TAD_E2E_APP=/tmp/tad-installed/Tad.app/Contents/MacOS/Tad npx playwright test --grep @installed
 ```
 
-(A zip rather than `--dir`: electron-builder adds `app-update.yml`, which the tests look for, only to a zip or dmg.) On Windows or Linux, `TAD_E2E_APP` is the installed `Tad.exe` or `/opt/Tad/tad`. Each run saves a picture of the app showing a pivot to `e2e-results/installed-pictures/`.
+(A zip rather than `--dir`: electron-builder adds `app-update.yml`, which the tests look for, only to a zip or dmg.) To test the Intel build on an Apple silicon Mac, under Rosetta, add `TAD_E2E_ARCH=x64` (the app's architecture, for the check on DuckDB's native package) and `--timeout 240000`: each launch under Rosetta takes half a minute. On Windows or Linux, `TAD_E2E_APP` is the installed `Tad.exe` or `/opt/Tad/tad`. Each run saves a picture of the app showing a pivot to `e2e-results/installed-pictures/`.
 
 # Additional Info
 
