@@ -27,6 +27,13 @@ The easiest way to install the Tad desktop app is to use a pre-packaged binary r
 
 Tad is also in Homebrew (`brew install --cask tad`) and in Scoop's Extras bucket (`scoop install extras/tad`).
 
+On Windows, the installer can run silently, to roll Tad out to many computers:
+
+    Tad-Setup-1.0.0.exe /S /allusers      # for every user of the computer, in Program Files (as administrator)
+    Tad-Setup-1.0.0.exe /S /currentuser   # for the current user only
+
+To uninstall silently: `"C:\Program Files\Tad\Uninstall Tad.exe" /S /allusers`. Tad checks GitHub for a new version once a day; setting the environment variable `TAD_NO_UPDATE_CHECK=1` for its users turns that off.
+
 # Problems and ideas
 
 [Open an issue on GitHub](https://github.com/antonycourtney/tad/issues), or email [tad-feedback@tadviewer.com](mailto:tad-feedback@tadviewer.com) if you'd rather. Email is best for anything private, such as a file you can't share publicly. To report a security problem, see [SECURITY.md](SECURITY.md).
