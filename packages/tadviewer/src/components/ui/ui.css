@@ -788,6 +788,10 @@
 .tui-menu {
   z-index: 30;
   min-width: 210px;
+  /* A menu taller than the room left in the window (a column's, in a short
+     window) scrolls, rather than running off its foot. */
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  overflow-y: auto;
   background: var(--tui-surface);
   border: 1px solid rgba(0, 0, 0, 0.12);
   border-radius: 8px;

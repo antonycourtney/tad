@@ -3,6 +3,7 @@
  * and aggregations set through it are also covered by view-controls.e2e.ts.
  */
 import { Page } from "@playwright/test";
+import { DomGrid } from "./dom-grid";
 import { expect, test } from "./fixtures";
 import { N_ROWS, PARQUET_FILE, SORTED_TAD_FILE, testFile } from "./test-data";
 
@@ -109,4 +110,20 @@ test("a column's format goes back to the default", async ({ openInTad }) => {
   const card = page.getByRole("group", { name: "Settings for revenue" });
   await card.getByRole("button", { name: /^Use the Real default/ }).click();
   await grid.expectCellText(revenueCol, 1, "4,351.32");
+});
+
+test("in a short window, the menu scrolls to its last items", async ({ openInTad }) => {
+  const height = 420;
+  const { page, grid } = await openInTad(testFile(PARQUET_FILE), { windowSize: { width: 900, height } });
+  await header(page, "quantity").click({ button: "right" });
+  const menu = page.getByRole("menu").first();
+  await expect(menu).toBeVisible();
+  // It ends inside the window:
+  const b = (await menu.boundingBox())!;
+  expect(b.y + b.height).toBeLessThanOrEqual(height);
+  // and its colors, at its foot, can be picked:
+  await page.getByRole("menuitemradio", { name: /^Blues/ }).click();
+  await page.keyboard.press("Escape");
+  const dom = grid as DomGrid;
+  await expect(dom.cell(await grid.columnIndex("quantity"), 0)).toHaveClass(/tad-grid-colored/);
 });
