@@ -218,3 +218,9 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
 - The record count column is shown as "Row count", under an id no table has (`__tad_row_count`), so a table's own Rec, Rows or Row count column is just one of its columns, and the pivot still shows its row counts. Before, a table with its own Rec got none.
 - A view saved with Rec, on a table without a Rec of its own, uses Row count wherever it used Rec. Pivot exports name the column Row count, not Rows.
 - Tests: aggtree (a table with its own Rec, Rows and Row count), tadviewer (old views), and the e2e tests for opening files, the sidebar, the filter bar, exports, the grid, column pivots and the journeys. The release notes' line is updated, and the website's video re-recorded (on `website-1.0`).
+
+### NULLs are blank cells again (2026-11-29)
+
+- The grid showed a NULL in a leaf row as the word NULL, in the DuckDB UI's style, which made sparse data hard to read. It's now a blank cell, as in 0.14, on a faint shade that tells it apart from an empty string. In a column pivot's leaf rows, a cell under another key is a plain blank: it isn't a NULL in the data.
+- "NULL" is still shown where it names a value: a pivot group's label, a filter's list of values, a color legend.
+- The Quick Start's screenshots are taken again.

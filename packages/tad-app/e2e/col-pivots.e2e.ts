@@ -585,3 +585,38 @@ test("journey 5: the hours down the side and the days across the top, each in it
   const [, , tip] = TRIPS.find(([p]) => p === "2026-03-06 10:15:00")!;
   await expect.poll(async () => num(await grid.cellText(await grid.columnIndex(fri), HOURS.indexOf(10)))).toBe(tip);
 });
+
+test("in a column pivot's leaf rows, a cell under another key is blank, and a NULL is shaded", async ({ openInTad }) => {
+  // Two orders of a: one x with no note, one y with a note.
+  const file = writeCsv("sparse.csv", ["k", "s", "v", "note"], [["a", "x", 1, null], ["a", "y", 2, "late"]]);
+  const { page, grid, controls } = await openInTad(file);
+  const nc = controls as NewUIControls;
+  await nc.setShowTotalsRow(false);
+  await nc.setAllShown(false);
+  await nc.setShown("note", true);
+  await button(page, "Pivot by k").click();
+  await drag(page, row(page, "s").locator(".tui-grip"), shelf(page, "Columns"));
+  await drag(page, row(page, "v").locator(".tui-grip"), shelf(page, "Values"));
+  await expect.poll(() => leafTitles(grid)).toEqual(["x", "y", "Total"]);
+  await grid.expectRowCount(1);
+  // Open a, down to its two rows:
+  await page.locator(".tad-grid-toggle").first().click();
+  await grid.expectRowCount(3);
+  const dom = grid as DomGrid;
+  const ids = await grid.columnIds();
+  const [x, y, note] = [ids.indexOf("_tad_cp0_0"), ids.indexOf("_tad_cp0_1"), ids.indexOf("note")];
+  for (const r of [1, 2]) {
+    const isX = (await grid.cellText(x, r)) === "1";
+    // The other key's cell: blank, not shaded as a NULL.
+    const other = dom.cell(isX ? y : x, r);
+    await expect(other).toHaveText("");
+    await expect(other).not.toHaveClass(/tad-grid-null/);
+    // x's order has no note: a blank cell, shaded.
+    await dom.expectCellText(note, r, isX ? "" : "late");
+    if (isX) {
+      await expect(dom.cell(note, r)).toHaveClass(/tad-grid-null/);
+    } else {
+      await expect(dom.cell(note, r)).not.toHaveClass(/tad-grid-null/);
+    }
+  }
+});

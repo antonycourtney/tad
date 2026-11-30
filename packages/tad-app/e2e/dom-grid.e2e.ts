@@ -81,13 +81,14 @@ test("small wheel steps move the rows smoothly, and back to the top", async ({
   await expect.poll(() => dom.rowOffset(0)).toBe(0);
 });
 
-test("shows NULL in leaf rows", async ({ openInTad }) => {
+test("a NULL in a leaf row is a blank cell, shaded", async ({ openInTad }) => {
   const { grid } = await openInTad(testFile(PARQUET_FILE));
   const dom = grid as DomGrid;
   const urlCol = await dom.columnIndex("order_url");
   // order_url is set for every fourth order:
   await dom.expectCellText(urlCol, 0, "https://example.com/orders/0");
-  await dom.expectCellText(urlCol, 1, "NULL");
+  await expect(dom.cell(urlCol, 0)).not.toHaveClass(/tad-grid-null/);
+  await dom.expectCellText(urlCol, 1, "");
   await expect(dom.cell(urlCol, 1)).toHaveClass(/tad-grid-null/);
 });
 

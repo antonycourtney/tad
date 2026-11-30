@@ -86,6 +86,11 @@ interface ColumnMeta {
   cellClass: string;
   /** Colours by value, if the column has them. */
   coloring?: ColumnColoring | null;
+  /**
+   * A column pivot's column: a leaf row's cell there is empty when the row
+   * has another key, which isn't a NULL in the data.
+   */
+  spread?: boolean;
 }
 
 const DATE_KINDS = new Set(["date", "time", "datetime", "timestamp"]);
@@ -261,11 +266,11 @@ const cellContent = (
   isLeafRow: boolean
 ): [string, string] => {
   if (val == null) {
-    // Only leaf rows show NULL: an aggregate row's null usually means "no
-    // single value", not a NULL in the data.
-    return isLeafRow
-      ? ['<span class="tad-grid-null-text">NULL</span>', " tad-grid-null"]
-      : ["", ""];
+    // A NULL in a leaf row is a blank cell on a faint shade, as 0.14 left it
+    // blank: told apart from an empty string, without "NULL" in every gap of
+    // sparse data. An aggregate row's null usually means "no single value",
+    // and a column pivot's that the row has another key: plain blanks.
+    return isLeafRow && !meta.spread ? ["", " tad-grid-null"] : ["", ""];
   }
   if (meta.kind === "boolean" && typeof val === "boolean") {
     return [String(val), val ? " tad-grid-true" : " tad-grid-false"];
@@ -649,6 +654,7 @@ export const DomDataGrid: React.FunctionComponent<DataGridProps> = (
         formatter: getColumnFormatter(schema, cid),
         cellClass: cellClass && picked ? cellClass + " " + picked : cellClass || picked,
         coloring: columnColoring?.(cid) ?? null,
+        spread: stacked?.valueOf[cid] !== undefined,
       };
     });
   }, [

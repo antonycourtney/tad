@@ -390,11 +390,6 @@
   background: var(--tad-grid-null-bg);
 }
 
-.tad-grid-null-text {
-  color: var(--tad-grid-null-text);
-  font-style: italic;
-}
-
 .tad-grid-sep {
   color: var(--tad-grid-text-dim);
 }
