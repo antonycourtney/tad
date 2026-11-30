@@ -36,6 +36,11 @@ while [ $# -gt 0 ]; do
 done
 repo=$(pwd)
 name="tad-test-$label"
+# What's kept of the run (published as the job's artifact, even when the
+# install fails): the install's output, and the tests' pictures and results.
+results="packages/tad-app/e2e-results-containers/$label"
+rm -rf "$results"
+mkdir -p "$results"
 # (Run locally inside a container that has Docker's socket, TAD_CONTAINER_TMP
 # names the volume both share as /tmp, and TAD_CONTAINER_WORK a folder both
 # see at the same path.)
@@ -52,7 +57,7 @@ docker run -d --name "$name" --network host --ipc host \
 trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
 
 docker exec -e DISPLAY -e XAUTHORITY "$name" bash "$repo/tools/ci/linux-container-install.sh" install \
-  "/pkgs/$(basename "$pkg")" ${old:+"/pkgs/$(basename "$old")"}
+  "/pkgs/$(basename "$pkg")" ${old:+"/pkgs/$(basename "$old")"} 2>&1 | tee "$results/install.log"
 
 # The checks, here, on Tad in the container:
 run_checks() {
