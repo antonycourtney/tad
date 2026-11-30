@@ -10,6 +10,9 @@
 # the run's Tests tab, and on failure e2e-results/ (screenshots, accessibility
 # snapshots) is attached as an artifact.
 #
+# Then, on fresh agents, the *_installed jobs install what was packaged and
+# test what was installed (doc/installed-build-tests.md).
+#
 name: $(Build.Reason)_$(Build.SourceBranch)_$(Rev:r)
 
 # Build every push to master, as a check that it still builds on each
@@ -61,6 +64,64 @@ jobs:
         inputs:
           pathToPublish: packages/tad-app/e2e-results
           artifactName: WindowsUITestResults
+
+  # Installs what the Windows job packaged, on a fresh agent, as a user
+  # would, and tests what was installed: the installer, Tad as installed,
+  # uninstalling, and the portable build (doc/installed-build-tests.md). The
+  # agent has the checkout, for the tests, but no build of its own: what runs
+  # is the package's. Each run publishes a picture of the installed app.
+  - job: Windows_installed
+    dependsOn: Windows
+    # (Also when the Windows job's own UI tests failed, after it packaged.)
+    condition: in(dependencies.Windows.result, 'Succeeded', 'SucceededWithIssues', 'Failed')
+    timeoutInMinutes: 30
+    pool:
+      vmImage: windows-latest
+    steps:
+      - task: NodeTool@0
+        inputs:
+          versionSpec: 22.x
+        displayName: "Use node.js 22"
+      - task: DownloadBuildArtifacts@1
+        inputs:
+          buildType: current
+          downloadType: single
+          artifactName: WindowsBuildOutputs
+          downloadPath: $(Agent.TempDirectory)
+        displayName: "Download the Windows job's packages"
+      # The tests need Playwright, and DuckDB for their test data; not Electron.
+      - script: npm ci
+        displayName: "Install npm workspace dependencies"
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
+      # Sets TAD_E2E_APP and TAD_E2E_PORTABLE:
+      - pwsh: '& ./tools/ci/windows-install.ps1 -ArtifactsDir "$(Agent.TempDirectory)/WindowsBuildOutputs"'
+        displayName: "Install Tad, silently, for this user"
+      - script: npx playwright test --grep @installed
+        workingDirectory: packages/tad-app
+        displayName: "Installed-build tests"
+        env: { CI: "true", TAD_E2E_LABEL: "windows-x64" }
+      - task: PublishTestResults@2
+        condition: succeededOrFailed()
+        inputs:
+          testResultsFormat: JUnit
+          testResultsFiles: packages/tad-app/e2e-results/junit.xml
+          testRunTitle: "Installed-build tests (Windows)"
+      - pwsh: "& ./tools/ci/windows-uninstall.ps1"
+        condition: succeededOrFailed()
+        displayName: "Uninstall Tad"
+      - pwsh: '& ./tools/ci/windows-portable.ps1 -Portable "$(TAD_E2E_PORTABLE)" -Csv "$(Build.SourcesDirectory)/packages/tad-app/examples/movie_metadata.csv"'
+        condition: succeededOrFailed()
+        displayName: "The portable build"
+      - task: PublishBuildArtifacts@1
+        condition: succeededOrFailed()
+        inputs:
+          pathToPublish: packages/tad-app/e2e-results/installed-pictures
+          artifactName: InstalledPictures_Windows
+      - task: PublishBuildArtifacts@1
+        condition: failed()
+        inputs:
+          pathToPublish: packages/tad-app/e2e-results
+          artifactName: WindowsInstalledTestResults
 
   - job: Linux
     timeoutInMinutes: 55

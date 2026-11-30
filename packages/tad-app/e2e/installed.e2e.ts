@@ -222,6 +222,22 @@ test.describe("an installed Tad", { tag: "@installed" }, () => {
     expect(tadWindows(app).length).toBe(1);
   });
 
+  test("on Windows, a .tad file opened through the shell, as a double-click does, opens in the running Tad", async ({ openInTad }) => {
+    test.skip(process.platform !== "win32", "Windows' file types (Linux's are checked in the desktop entry)");
+    const { app, userDataDir } = await open(openInTad, EXAMPLE_CSV);
+    // Start-Process opens a file with the app registered for its type, as Explorer does:
+    const tadFile = testFile(PIVOT_TAD_FILE).replace(/'/g, "''");
+    const shell = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `Start-Process -FilePath '${tadFile}'`], {
+      encoding: "utf8",
+      timeout: 60_000,
+      env: { ...process.env, TAD_TEST_HOOKS: "1", TAD_USER_DATA_DIR: userDataDir, TAD_NO_UPDATE_CHECK: "1" },
+    });
+    expect(shell.status, shell.stderr).toBe(0);
+    await expect.poll(() => tadWindows(app).length, { timeout: 30_000 }).toBe(2);
+    const second = tadWindows(app)[1];
+    await (await gridOf(second)).expectRowCount(1 + REGIONS.length);
+  });
+
   test("--version and --help print, and exit with 0", () => {
     const version = runApp(["--version"]);
     expect(version.status, version.stderr).toBe(0);
