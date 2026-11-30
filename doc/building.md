@@ -109,6 +109,19 @@ Each test opens its own app window on screen, with a temporary user data directo
 
 Tests drive the grid (`DomDataGrid`) through the `GridDriver` interface (`e2e/grid-driver.ts`); its driver (`e2e/dom-grid.ts`) reads cells straight from the page. The controls around it (the view settings sidebar, the header menu and the filter bar) are driven through `ViewControls` (`e2e/view-controls.ts`, `e2e/new-ui-controls.ts`).
 
+### Testing a packaged or installed app
+
+`e2e/installed.e2e.ts` has smoke tests for what a package can get wrong and `dist/` can't: its resources, DuckDB's native package, arguments as a user gives them, the Quick Start, what updates need. They're tagged `@installed`, and run only with `TAD_E2E_APP` set to the app's executable, which the fixture then launches in place of `dist/`. The app must be outside the checkout, whose `node_modules` could otherwise stand in for a file the package lacks. On a Mac:
+
+```
+cd packages/tad-app
+CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac zip --arm64 --publish=never
+ditto -x -k release/Tad-*-arm64-mac.zip /tmp/tad-installed
+TAD_E2E_APP=/tmp/tad-installed/Tad.app/Contents/MacOS/Tad npx playwright test --grep @installed
+```
+
+(A zip rather than `--dir`: electron-builder adds `app-update.yml`, which the tests look for, only to a zip or dmg.) On Windows or Linux, `TAD_E2E_APP` is the installed `Tad.exe` or `/opt/Tad/tad`. Each run saves a picture of the app showing a pivot to `e2e-results/installed-pictures/`.
+
 # Additional Info
 
 ## Useful paths:

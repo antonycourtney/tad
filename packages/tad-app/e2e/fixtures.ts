@@ -1,6 +1,9 @@
 /*
  * Playwright fixture that launches the Tad desktop app (packages/tad-app/dist,
  * so run `npm run build-prod` first) on a file.
+ *
+ * With TAD_E2E_APP set to a packaged or installed Tad's executable, it
+ * launches that instead (e2e/installed.e2e.ts, and doc/building.md).
  */
 import {
   _electron as electron,
@@ -20,12 +23,20 @@ const gridDriver = (page: Page): GridDriver => new DomGrid(page);
 
 const APP_DIR = path.resolve(__dirname, "..");
 
+/** A packaged or installed Tad's executable to launch, in place of dist/. */
+export const INSTALLED_APP: string | null = process.env.TAD_E2E_APP || null;
+
+/** The version in the checkout's package.json: the version being built. */
+export const APP_VERSION: string = JSON.parse(fs.readFileSync(path.join(APP_DIR, "package.json"), "utf8")).version;
+
 export interface TadWindow {
   app: ElectronApplication;
   page: Page;
   grid: GridDriver;
   /** The sidebar and filter controls. */
   controls: ViewControls;
+  /** Its user data directory (TAD_USER_DATA_DIR), which a second launch shares to reach it. */
+  userDataDir: string;
 }
 
 export interface OpenOptions {
@@ -37,6 +48,10 @@ export interface OpenOptions {
   env?: { [name: string]: string };
   /** More command line arguments, before the file's. */
   extraArgs?: string[];
+  /** An installed app's working directory (default: the temporary directory). */
+  cwd?: string;
+  /** An installed app: start as on its first run, which shows the Quick Start. */
+  firstRun?: boolean;
 }
 
 /**
@@ -70,19 +85,39 @@ export const test = base.extend<TadFixtures>({
       // A fresh user data directory per launch, so tests don't share state
       // with each other or with an installed copy of Tad:
       const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "tad-e2e-user-"));
-      const app = await electron.launch({
-        cwd: APP_DIR,
-        // Same arguments as `npm start -- -f <file>`:
-        args: [".", ...(options.extraArgs ?? []), "-f", file],
-        env: {
-          ...process.env,
-          TAD_TEST_HOOKS: "1",
-          TAD_USER_DATA_DIR: userDataDir,
-          // Numbers as the tests expect them, whatever this machine's region (#175):
-          TAD_NUMBER_LOCALE: "en-US",
-          ...options.env,
-        },
-      });
+      const env = {
+        ...process.env,
+        TAD_TEST_HOOKS: "1",
+        TAD_USER_DATA_DIR: userDataDir,
+        // Numbers as the tests expect them, whatever this machine's region (#175):
+        TAD_NUMBER_LOCALE: "en-US",
+        // (A packaged app would check GitHub for a new version.)
+        ...(INSTALLED_APP ? { TAD_NO_UPDATE_CHECK: "1" } : {}),
+        ...options.env,
+      };
+      if (INSTALLED_APP && !options.firstRun) {
+        // Not its first run, so no Quick Start (app/setup.ts):
+        const marker = `install-marker-${APP_VERSION.replace(/\./g, "_")}.txt`;
+        fs.writeFileSync(path.join(userDataDir, marker), "");
+      }
+      const app = INSTALLED_APP
+        ? await electron.launch({
+            executablePath: INSTALLED_APP,
+            cwd: options.cwd ?? os.tmpdir(),
+            // As a user gives them: `tad <file>`.
+            args: [...(options.extraArgs ?? []), file],
+            env,
+            // With Electron's sandbox, as a user runs it (Playwright turns it
+            // off on Linux otherwise). A container can't give it one:
+            // TAD_E2E_NO_SANDBOX=1 there.
+            chromiumSandbox: !process.env.TAD_E2E_NO_SANDBOX,
+          })
+        : await electron.launch({
+            cwd: APP_DIR,
+            // Same arguments as `npm start -- -f <file>`:
+            args: [".", ...(options.extraArgs ?? []), "-f", file],
+            env,
+          });
       const entry: (typeof launched)[number] = { app, userDataDir };
       launched.push(entry);
       const page = await tadWindow(app);
@@ -101,7 +136,7 @@ export const test = base.extend<TadFixtures>({
       if (options.waitForData ?? true) {
         await grid.waitForData();
       }
-      return { app, page, grid, controls: viewControls(page) };
+      return { app, page, grid, controls: viewControls(page), userDataDir };
     });
     for (const [i, { app, page, userDataDir }] of launched.entries()) {
       if (page && testInfo.status !== testInfo.expectedStatus) {
