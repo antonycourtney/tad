@@ -106,12 +106,6 @@ jobs:
           testResultsFormat: JUnit
           testResultsFiles: packages/tad-app/e2e-results/junit.xml
           testRunTitle: "Installed-build tests (Windows)"
-      - pwsh: "& ./tools/ci/windows-uninstall.ps1"
-        condition: succeededOrFailed()
-        displayName: "Uninstall Tad"
-      - pwsh: '& ./tools/ci/windows-portable.ps1 -Portable "$(TAD_E2E_PORTABLE)" -Csv "$(Build.SourcesDirectory)/packages/tad-app/examples/movie_metadata.csv"'
-        condition: succeededOrFailed()
-        displayName: "The portable build"
       - task: PublishBuildArtifacts@1
         condition: succeededOrFailed()
         inputs:
@@ -122,6 +116,24 @@ jobs:
         inputs:
           pathToPublish: packages/tad-app/e2e-results
           artifactName: WindowsInstalledTestResults
+      - pwsh: "& ./tools/ci/windows-uninstall.ps1"
+        condition: succeededOrFailed()
+        displayName: "Uninstall Tad"
+      - pwsh: '& ./tools/ci/windows-portable.ps1 -Portable "$(TAD_E2E_PORTABLE)" -Csv "$(Build.SourcesDirectory)/packages/tad-app/examples/movie_metadata.csv"'
+        condition: succeededOrFailed()
+        displayName: "The portable build"
+      # The silent install for every user of a machine, as IT rolls Tad out
+      # (README): in Program Files, as administrator. Then a CSV opens in it.
+      - pwsh: '& ./tools/ci/windows-install.ps1 -ArtifactsDir "$(Agent.TempDirectory)/WindowsBuildOutputs" -AllUsers'
+        condition: succeededOrFailed()
+        displayName: "Install Tad for all users, silently"
+      - script: npx playwright test -g "packaged app|example CSV opens"
+        condition: succeededOrFailed()
+        workingDirectory: packages/tad-app
+        displayName: "Tad, installed for all users, opens a CSV"
+      - pwsh: "& ./tools/ci/windows-uninstall.ps1 -AllUsers"
+        condition: succeededOrFailed()
+        displayName: "Uninstall Tad, for all users"
 
   - job: Linux
     timeoutInMinutes: 55
