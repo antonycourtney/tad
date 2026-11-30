@@ -14,7 +14,7 @@ Object {
 exports[`full histogram query for all column 1`] = `
 "SELECT \\"column\\", \\"bin\\", count(\\"binCount\\") as \\"binCount\\"
 FROM (
-  SELECT 'Base' as \\"column\\", CAST(floor(((CAST(\\"Base\\" AS DOUBLE) - CAST(50000 AS DOUBLE)) / CAST(42857.142857142855 AS DOUBLE))) AS INTEGER) as \\"bin\\", 1 as \\"binCount\\"
+  SELECT 'Base' as \\"column\\", CAST(floor(((CAST(\\"Base\\" AS DOUBLE) - CAST(50000 AS DOUBLE)) / CAST(50000 AS DOUBLE))) AS INTEGER) as \\"bin\\", 1 as \\"binCount\\"
   FROM barttest
 )
 GROUP BY \\"column\\", \\"bin\\"
