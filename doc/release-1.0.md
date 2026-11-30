@@ -82,7 +82,7 @@ Left out of 1.0 on purpose:
 ## The website: before the release
 
 1. **Deploying it.** GitHub Pages is set to serve `/docs` on master, which no longer exists, so changes to `doc/site` don't reach tadviewer.com. Deploy `doc/site` with a workflow, or point Pages at a branch that holds it. **For you** (repository settings).
-2. **Measuring the release.** The page's Google Analytics tag is Universal Analytics, which stopped recording in 2023. Either replace it with a counter that doesn't track people, counting visits and download clicks by platform, or remove it. **For you** to decide.
+2. **Measuring the release.** The page's Google Analytics tag is Universal Analytics, which stopped recording in 2023. Either replace it with a counter that doesn't track people, counting visits and download clicks by platform, or remove it. **For you** to decide. **Decided (2026-11-29):** removed, and not replaced for now: it recorded nothing, and loaded a Google script on a page that says Tad doesn't track you.
 3. **The caveat above the download buttons.** "Tad is a perpetual work-in-progress hobby project, so you are likely to encounter bugs… If you're comfortable with that caveat, pick your platform" is the last thing a visitor reads before deciding. It no longer describes the app. Replace it with one line: where to report a problem.
 4. **The downloads, for 1.0.**
    - New file names: `tadviewer_1.0.0_amd64.deb`, and the portable Windows build.
@@ -141,7 +141,7 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
 3. Release notes and README.
 4. The website: deploying, the downloads section, the caveat, the headline and copy.
 5. 1.0.0-rc.1 as a pre-release; the checks on real machines (app §3) during its week.
-6. Fixes from the week, then 1.0.0, then the website's links and the mailing list.
+6. Fixes from the week, then 1.0.0, then the website's links and the mailing list. **The website branch is merged only once the v1.0.0 release and its files are on GitHub:** Netlify publishes the site on every push to master, and its download links point at the 1.0.0 files.
 7. Homebrew and Scoop, after 1.0.0 is out: both update themselves, usually within a few hours, and skip pre-releases such as rc.1. Until then `brew install --cask tad` and `scoop install tad` get 0.14.0. Once the cask has 1.0.0, a pull request to Homebrew/homebrew-cask adds `depends_on macos: ">= :ventura"` (**for you**, or I draft it). Nothing is needed before the release.
 
 ## Progress
@@ -210,7 +210,7 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
 - **Homebrew and Scoop update themselves.** The `tad` cask has `autobump: true`, and its URLs (`Tad-<version>-arm64.dmg`, `Tad-<version>.dmg`) match 1.0's file names, so Homebrew's bot bumps it once 1.0 is the latest release on GitHub. Scoop's Extras manifest does the same, from `Tad-Setup-<version>.exe` and the hash in `latest.yml`. Neither takes a pre-release.
 - **1.0 needs macOS 13 (Ventura) or later**: Electron 45's `LSMinimumSystemVersion` is 13.0. The release notes now say so under "Before you upgrade".
   - The cask has no `depends_on macos:`, so after the bump Homebrew would install 1.0 on Macs that can't open it. A pull request to Homebrew/homebrew-cask adding `depends_on macos: ">= :ventura"` fixes that. **For you**, after the release (or I can draft it).
-  - 0.14.0's updater (electron-updater 4.6) doesn't check a minimum OS, so it will offer 1.0 on older macOS versions that 0.14.0 ran on, and macOS won't open it there. **Decided:** keep the requirement. The release notes and the website name macOS 13 Ventura (2022) and say how to check: Apple menu › About This Mac.
+  - 0.14.0's updater (electron-updater 4.6) doesn't check a minimum OS. It runs only when someone chooses Check for Updates, and then offers 1.0 on macOS 10.15 to 12, where it won't open. **Decided:** keep the requirement. The website's Mac downloads point people on 10.15 to 12 to Tad 0.14, and "Before you upgrade" says to answer No there, and how to go back to 0.14.
 - **JSON and Excel** open (checked in the app: a `.json`, a `.jsonl` and an `.xlsx` file), but the website, the release notes and the Quick Start no longer mention them: Tad is for flat tables, and most spreadsheets aren't.
 
 ### The Rec column is now Row count (2026-11-29)
@@ -224,3 +224,9 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
 - The grid showed a NULL in a leaf row as the word NULL, in the DuckDB UI's style, which made sparse data hard to read. It's now a blank cell, as in 0.14, on a faint shade that tells it apart from an empty string. In a column pivot's leaf rows, a cell under another key is a plain blank: it isn't a NULL in the data.
 - "NULL" is still shown where it names a value: a pivot group's label, a filter's list of values, a color legend.
 - The Quick Start's screenshots are taken again.
+
+### From the outside review of the website (2026-11-29)
+
+- Menus scroll when they're taller than the room left in the window. A column's menu, in a short window, ran off the foot of the window, out of reach.
+- "Before you upgrade" says how to go back to 0.14 on macOS 10.15 to 12.
+- The README no longer lists JSON and Excel, as the website, the release notes and the Quick Start don't.

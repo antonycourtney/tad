@@ -3,10 +3,10 @@
 This repository contains the source code for [Tad](https://www.tadviewer.com), an application for viewing and analyzing tabular
 data sets.
 
-The Tad desktop application lets you quickly view and explore tabular data: CSV and TSV, Parquet, JSON and Excel files, the tables of SQLite and DuckDB database files, dataset folders and globs of Parquet or CSV files, and data piped in from another command.
+The Tad desktop application lets you quickly view and explore tabular data: CSV, TSV and Parquet files, the tables of SQLite and DuckDB database files, dataset folders and globs of Parquet or CSV files, and data piped in from another command.
 Internally, the application is powered by an in-memory instance of [DuckDB](https://duckdb.org/), a fast, embeddable database engine optimized for analytic queries.
 
-The core of Tad is a React UI component that implements a hierarchical pivot table. It lets you combine pivots (down the side and across the top), filters, aggregations, sorting, calculated columns, colours by value, and the choice, order and format of the columns. Tad delegates to a SQL database for storage and analytics, and generates SQL queries to perform all
+The core of Tad is a React UI component that implements a hierarchical pivot table. It lets you combine pivots (down the side and across the top), filters, aggregations, sorting, calculated columns, colors by value, and the choice, order and format of the columns. Tad delegates to a SQL database for storage and analytics, and generates SQL queries to perform all
 analytic operations specified in the UI.
 
 Tad can be launched from the command line like this:
