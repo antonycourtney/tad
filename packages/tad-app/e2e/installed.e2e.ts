@@ -172,6 +172,13 @@ test.describe("an installed Tad", { tag: "@installed" }, () => {
     expect(rel.startsWith("..") || path.isAbsolute(rel), `${info.appPath} is outside ${REPO_ROOT}`).toBe(true);
   });
 
+  test("the package has DuckDB's native package, for this platform", () => {
+    // (Checked here, as without it Tad can't start, and the other tests can only say that.)
+    const pkg = `node-bindings-${process.platform}-${process.arch}`;
+    const dir = path.join(resourcesDir(INSTALLED_APP!), "app.asar.unpacked", "node_modules", "@duckdb", pkg);
+    expect(fs.existsSync(path.join(dir, "duckdb.node")), `the package has @duckdb/${pkg}, in ${dir}`).toBe(true);
+  });
+
   test("the example CSV opens, with all its rows", async ({ openInTad }) => {
     expect(fs.existsSync(EXAMPLE_CSV), `the package has the example CSV, ${EXAMPLE_CSV}`).toBe(true);
     const { grid } = await open(openInTad, EXAMPLE_CSV);
