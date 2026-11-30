@@ -4,7 +4,7 @@ The text for the GitHub release, and for the website's Release Notes (`doc/site/
 
 ---
 
-Tad 1.0 is the biggest release since Tad began in 2017. It has a new interface around a new grid. Pivots now go across the top as well as down the side. Calculated columns, colours by value and many more file formats are new, all on DuckDB 2.
+Tad 1.0 is the biggest release since Tad began in 2017. It has a new interface around a new grid. Pivots now go across the top as well as down the side. Calculated columns and colors by value are new, Tad opens more kinds of data, and it runs on DuckDB 2.
 
 ## What's new
 
@@ -12,24 +12,24 @@ Tad 1.0 is the biggest release since Tad began in 2017. It has a new interface a
 - **A new grid**, built for Tad. It scrolls smoothly through millions of rows and sizes columns to their contents. It shows a cut-off cell's whole text in a tooltip. Selected rows are tinted across the table. **Edit › Copy with Headers** copies the selection with its column names.
 - **Pivot columns as well as rows.** Drag a column to Columns, and numbers to Values. Each value is shown under each key, with subtotals and a total. A value can be shown as the change, or the % change, from the column before.
 - **Calculated columns.** The formula bar takes a DuckDB expression, with suggestions, a check as you type and fixes for common mistakes. New column › in a header's menu has templates: date parts (year, quarter, month, weekday…), arithmetic with another column, ranges, text parts, and **Times this row appears**, for finding repeated rows. In a pivot, a ratio such as `Profit / Sales` can be aggregated **Of the totals**, `sum(Profit) / sum(Sales)`.
-- **Colours by value.** Seven palettes, set for a column or for every column of a type. A column can be coloured by another column's values, and sorted by its colours.
-- **The filter bar** below the table has a chip for each condition. A text column's values are listed with their counts. A number column's range is picked on a histogram. **Any column** finds text in every text column.
-- **More files** (#86, #251, #277, #67, #248, #261, #200, #274, #85):
-  - JSON and Excel files.
+- **Colors by value.** Seven palettes, set for a column or for every column of a type. A column can be colored by another column's values, and sorted by its colors.
+- **The filter bar** below the table has a chip for each condition. A text column's values are listed with their counts. A number column's range is picked on a histogram. **Any column** searches every text column at once.
+- **More ways to open data** (#277, #67, #248, #261, #200, #274, #85):
   - Every table of a DuckDB or SQLite file.
   - Dataset folders (Spark and Hive), globs, and several files at once as one table.
   - Data piped in: `some-command | tad`.
   - Files that aren't UTF-8 (read as Latin-1, #265).
-- **Large files.** A 50-million-row CSV (5.9 GB) opens in 2.8 seconds, and a Parquet file at once, on an M-series Mac with 64 GB. Files bigger than DuckDB's memory spill to disk (#156, #187).
+- **Large files.** A 50-million-row CSV (5.9 GB) opens in 2.8 seconds on an M-series Mac with 64 GB. Files bigger than DuckDB's memory spill to disk (#156, #187).
 - **Export the view as shown** (a pivot's rows, in order) or the filtered rows, as CSV or Parquet (#144).
 - **Median and percentiles** (P75, P95, P99) as aggregations (#297). A **percent** number format.
 - **View › Reload** (⌘R / Ctrl+R) reads a file again and keeps the view (#212).
-- **A check for updates** when Tad starts, once a day. A newer version shows a notice at the bottom of the window. Turn it off with **Check for Updates at Launch** (in the Help menu, or the Tad menu on macOS), or `TAD_NO_UPDATE_CHECK=1`.
+- **A check for updates**, once a day, with a notice at the bottom of the window when there's a new version. Turn it off with **Check for Updates at Launch** in the Help menu (the Tad menu on macOS), or `TAD_NO_UPDATE_CHECK=1`.
 - **A new Quick Start** (Help › Quick Start Guide).
-- **Packages:** Mac builds for Intel and Apple silicon, a portable Windows build (#76), and a redrawn Mac icon (#282).
+- **Packages:** a portable Windows build (#76), and a redrawn Mac icon (#282).
 
 ## Before you upgrade
 
+- **Tad 1.0 needs macOS 13 (Ventura) or later.**
 - **The Linux package is now `tadviewer`** (`tadviewer_1.0.0_amd64.deb`, `tadviewer-1.0.0.x86_64.rpm`). Installing it replaces 0.14's `tad` package. The command is still `tad` (#250).
 - **Views saved by 1.0 can't be opened by 0.14** or earlier, which use an older file format. 1.0 opens views saved by every earlier version, and warns about a file from a newer one.
 - **The Rec column is hidden** when a table opens. Show it from the column list (#9).

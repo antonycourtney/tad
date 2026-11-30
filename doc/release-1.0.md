@@ -204,3 +204,10 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
 - **Not done:** the Quick Start keeps its own look, without the site's header. The copy tool (`tools/copyQuickStart.js`) is where a header would go, so this waits until other work on that file is merged.
 - **For you:** the analytics tag (Universal Analytics, which records nothing since 2023: remove it, or replace it with a counter that doesn't track people). Netlify's settings, if master shouldn't publish the site straight away until 1.0 (Netlify's "Stop auto publishing" holds the live version). The GitHub Pages setting, which could be turned off.
 
+### Homebrew, Scoop and macOS 13 (2026-11-29)
+
+- **Homebrew and Scoop update themselves.** The `tad` cask has `autobump: true`, and its URLs (`Tad-<version>-arm64.dmg`, `Tad-<version>.dmg`) match 1.0's file names, so Homebrew's bot bumps it once 1.0 is the latest release on GitHub. Scoop's Extras manifest does the same, from `Tad-Setup-<version>.exe` and the hash in `latest.yml`. Neither takes a pre-release.
+- **1.0 needs macOS 13 (Ventura) or later**: Electron 45's `LSMinimumSystemVersion` is 13.0. The release notes now say so under "Before you upgrade".
+  - The cask has no `depends_on macos:`, so after the bump Homebrew would install 1.0 on Macs that can't open it. A pull request to Homebrew/homebrew-cask adding `depends_on macos: ">= :ventura"` fixes that. **For you**, after the release (or I can draft it).
+  - 0.14.0's updater (electron-updater 4.6) doesn't check a minimum OS, so it will offer 1.0 on older macOS versions that 0.14.0 ran on, and macOS won't open it there. **Decision for you:** accept that, with the release notes saying so, or build 1.0 on an Electron that runs on older macOS.
+- **JSON and Excel** open (checked in the app: a `.json`, a `.jsonl` and an `.xlsx` file), but the website, the release notes and the Quick Start no longer mention them: Tad is for flat tables, and most spreadsheets aren't.
