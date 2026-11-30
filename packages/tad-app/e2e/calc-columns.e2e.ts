@@ -57,8 +57,10 @@ test("an error, with its fix; Enter adds the column", async ({ openInTad }) => {
   await expr(page).press("Enter");
   await expect(bar(page)).toHaveCount(0);
   const price = await grid.cellText(await grid.columnIndex("unit_price"), 0);
-  const each = await grid.cellText(await grid.columnIndex("price_each"), 0);
-  expect(num(each)).toBeCloseTo(num(price), 1);
+  // (The new column's values come a moment after the column: wait for them.)
+  const eachCol = await grid.columnIndex("price_each");
+  await expect.poll(async () => (await grid.cellText(eachCol, 0)) || null).not.toBeNull();
+  expect(num(await grid.cellText(eachCol, 0))).toBeCloseTo(num(price), 1);
 });
 
 test("suggestions follow the caret, and insert", async ({ openInTad }) => {
