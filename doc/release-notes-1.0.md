@@ -8,11 +8,12 @@ Tad 1.0 is the biggest release since Tad began in 2017. It has a new interface a
 
 ## What's new
 
-- **A new interface.** A sidebar lists every column, with boxes to show, pivot and sort each one. Shelves for Rows, Columns, Values and Sort take columns by dragging. A card under a column's row holds its settings, also for several columns at once. Each column's header has a menu (▾, or right-click). It follows the system's dark mode.
+- **A new interface.** The View settings sidebar lists every column, with boxes to show it, pivot by it and sort by it. Above the list, **Pivot and Sort** shows the row pivots, the column pivots and the sort order: drag columns there, and drag them again to change their order. Expand a column in the list (›) for its settings, such as its format, aggregation and colors. To change a setting for several columns at once, select them first. In the table, each column's header has a menu (▾, or right-click).
 - **A new grid**, built for Tad. It scrolls smoothly through millions of rows and sizes columns to their contents. It shows a cut-off cell's whole text in a tooltip. Selected rows are tinted across the table. **Edit › Copy with Headers** copies the selection with its column names.
-- **Pivot columns as well as rows.** Drag a column to Columns, and numbers to Values. Each value is shown under each key, with subtotals and a total. A value can be shown as the change, or the % change, from the column before.
+- **Pivot columns as well as rows.** Pivot columns by Year, say, and each year gets a column of its own across the top, as in a spreadsheet's pivot table, with a total. The columns under **Values**, such as Sales, are summed up for each year. A value can be shown as the change, or the % change, from the year before.
 - **Calculated columns.** The formula bar takes a DuckDB expression, with suggestions, a check as you type and fixes for common mistakes. New column › in a header's menu has templates: date parts (year, quarter, month, weekday…), arithmetic with another column, ranges, text parts, and **Times this row appears**, for finding repeated rows. In a pivot, a ratio such as `Profit / Sales` can be aggregated **Of the totals**, `sum(Profit) / sum(Sales)`.
 - **Colors by value.** Seven palettes, set for a column or for every column of a type. A column can be colored by another column's values, and sorted by its colors.
+- **Light and dark.** Tad matches your system's light or dark appearance (#159).
 - **The filter bar** below the table has a chip for each condition. A text column's values are listed with their counts. A number column's range is picked on a histogram. **Any column** searches every text column at once.
 - **More ways to open data** (#277, #67, #248, #261, #200, #274, #85):
   - Every table of a DuckDB or SQLite file.
@@ -35,7 +36,7 @@ Tad 1.0 is the biggest release since Tad began in 2017. It has a new interface a
 - **The Rec column is now Row count**, and is hidden when a table opens. Show it from the column list. Saved views that use Rec get Row count, and a table's own column named Rec, Rows or Row count is just one of its columns (#9).
 - **Filters and NULL:** "is not one of" and "doesn't contain" now keep rows where the column has no value, with a box to drop them. Before, they dropped those rows without saying so.
 - **Comparing text alphabetically** (<, ≤, >, ≥) is no longer offered. Saved views that use it filter as before, and show the condition as a chip that can be removed but not edited.
-- **Numbers follow your region's separators** (4.351,32 in Brazil, for example), and **dark mode follows the system** (#175, #159).
+- **Numbers follow your region's separators** (4.351,32 in Brazil, for example) (#175).
 - **Shift-click on a column header selects columns.** Sorting by more than one column is on the Sort shelf.
 - **For code that uses aggtree:** its internal columns are now named `_tad_…` (`_tad_depth`, `_tad_pivot`), so a table's own `_depth` or `_pivot` keeps its values (#292). `isInternalColumn` tells them apart.
 
