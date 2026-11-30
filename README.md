@@ -27,6 +27,14 @@ The easiest way to install the Tad desktop app is to use a pre-packaged binary r
 
 Tad is also in Homebrew (`brew install --cask tad`) and in Scoop's Extras bucket (`scoop install extras/tad`).
 
+# Problems and ideas
+
+[Open an issue on GitHub](https://github.com/antonycourtney/tad/issues), or email [tad-feedback@tadviewer.com](mailto:tad-feedback@tadviewer.com) if you'd rather. Email is best for anything private, such as a file you can't share publicly. To report a security problem, see [SECURITY.md](SECURITY.md).
+
+# License
+
+Tad is MIT licensed: free for personal and commercial use, with no separate EULA. See [LICENSE](LICENSE).
+
 # History and What's Here
 
 Tad was initially released in 2017 as a standalone desktop application for viewing and exploring CSV files.
