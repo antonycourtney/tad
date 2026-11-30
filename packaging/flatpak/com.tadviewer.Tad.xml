@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The file types Tad opens that shared-mime-info may not define, as the
+     .deb and .rpm define them (package.json's fileAssociations). -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-tad">
+    <comment>Tad saved view</comment>
+    <glob pattern="*.tad"/>
+  </mime-type>
+  <mime-type type="application/vnd.apache.parquet">
+    <comment>Parquet file</comment>
+    <glob pattern="*.parquet"/>
+  </mime-type>
+  <mime-type type="application/x-duckdb">
+    <comment>DuckDB database</comment>
+    <glob pattern="*.duckdb"/>
+  </mime-type>
+</mime-info>

@@ -5,10 +5,10 @@
 # below and in com.tadviewer.Tad.metainfo.xml; see README.md.
 app-id: com.tadviewer.Tad
 runtime: org.freedesktop.Platform
-runtime-version: "24.08"
+runtime-version: "26.08"
 sdk: org.freedesktop.Sdk
 base: org.electronjs.Electron2.BaseApp
-base-version: "24.08"
+base-version: "26.08"
 command: tad
 separate-locales: false
 finish-args:
@@ -30,21 +30,31 @@ modules:
       - install -Dm755 tad.sh /app/bin/tad
       - install -Dm644 com.tadviewer.Tad.desktop /app/share/applications/com.tadviewer.Tad.desktop
       - install -Dm644 com.tadviewer.Tad.metainfo.xml /app/share/metainfo/com.tadviewer.Tad.metainfo.xml
+      - install -Dm644 com.tadviewer.Tad.xml /app/share/mime/packages/com.tadviewer.Tad.xml
       - for s in 16 24 32 48 64 128 256 512; do install -Dm644 icons/${s}x${s}.png /app/share/icons/hicolor/${s}x${s}/apps/com.tadviewer.Tad.png; done
     sources:
+      # The release's Linux builds (electron-builder's tar.bz2), one for each
+      # architecture:
       - type: archive
-        # The release's Linux build (electron-builder's tar.bz2):
         url: https://github.com/antonycourtney/tad/releases/download/vVERSION/tad-VERSION.tar.bz2
-        sha256: SHA256
+        sha256: SHA256_X64
         dest: tad
         only-arches:
           - x86_64
+      - type: archive
+        url: https://github.com/antonycourtney/tad/releases/download/vVERSION/tad-VERSION-arm64.tar.bz2
+        sha256: SHA256_ARM64
+        dest: tad
+        only-arches:
+          - aarch64
       - type: file
         path: tad.sh
       - type: file
         path: com.tadviewer.Tad.desktop
       - type: file
         path: com.tadviewer.Tad.metainfo.xml
+      - type: file
+        path: com.tadviewer.Tad.xml
       # (In Flathub's repository, a copy of packages/tad-app/buildRes/icons.)
       - type: dir
         path: ../../packages/tad-app/buildRes/icons

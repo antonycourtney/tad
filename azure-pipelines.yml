@@ -365,6 +365,52 @@ jobs:
           pathToPublish: packages/tad-app/e2e-results-containers
           artifactName: Containers_$(testLabel)
 
+  # The Flatpak (packaging/flatpak), built with flatpak-builder from the
+  # Linux job's .tar.bz2, as Flathub will build it from the release's; with
+  # Flathub's linter; installed; and the installed-build tests on Tad as
+  # `flatpak run` runs it, in its sandbox (tools/ci/flatpak.sh). The bundle
+  # (.flatpak) is published, to try.
+  - job: Flatpak
+    dependsOn: Linux
+    condition: in(dependencies.Linux.result, 'Succeeded', 'SucceededWithIssues', 'Failed')
+    timeoutInMinutes: 50
+    pool:
+      vmImage: ubuntu-latest
+    steps:
+      - task: NodeTool@0
+        inputs:
+          versionSpec: 22.x
+        displayName: "Use node.js 22"
+      - task: DownloadBuildArtifacts@1
+        inputs:
+          buildType: current
+          downloadType: single
+          artifactName: LinuxBuildOutputs
+          downloadPath: $(Agent.TempDirectory)
+        displayName: "Download the Linux job's packages"
+      - script: npm ci
+        displayName: "Install npm workspace dependencies"
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
+      - script: sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder bzip2 xvfb desktop-file-utils
+        displayName: "Flatpak, flatpak-builder and a display"
+      - script: |
+          set -euo pipefail
+          tarball=$(find "$(Agent.TempDirectory)/LinuxBuildOutputs" -name 'tad-*.tar.bz2' ! -name '*-arm64*' | head -1)
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" tools/ci/flatpak.sh "$tarball" flatpak-x64
+        displayName: "Build the Flatpak, install it, and the installed-build tests"
+        env: { CI: "true" }
+      - task: PublishTestResults@2
+        condition: succeededOrFailed()
+        inputs:
+          testResultsFormat: JUnit
+          testResultsFiles: packages/tad-app/e2e-results-flatpak/*/junit.xml
+          testRunTitle: "Installed-build tests (Flatpak)"
+      - task: PublishBuildArtifacts@1
+        condition: succeededOrFailed()
+        inputs:
+          pathToPublish: packages/tad-app/e2e-results-flatpak
+          artifactName: FlatpakBuildOutputs
+
   - job: macOS_latest
     timeoutInMinutes: 55
     pool:

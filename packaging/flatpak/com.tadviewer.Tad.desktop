@@ -7,5 +7,5 @@ Terminal=false
 Type=Application
 Categories=Development;Office;
 Keywords=csv;parquet;tsv;sqlite;duckdb;pivot;table;data;
-MimeType=text/csv;text/tab-separated-values;application/vnd.apache.parquet;application/x-sqlite3;
+MimeType=text/csv;text/tab-separated-values;application/vnd.sqlite3;application/vnd.apache.parquet;application/x-tad;application/x-duckdb;
 StartupWMClass=Tad
