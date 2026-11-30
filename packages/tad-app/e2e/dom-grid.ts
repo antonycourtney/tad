@@ -19,6 +19,13 @@ import {
 
 export const ROW_HEIGHT = 28;
 
+/**
+ * How long a file's first rows may take. An Intel build tested on Apple
+ * silicon runs under Rosetta (TAD_E2E_ARCH=x64, doc/building.md), where
+ * DuckDB reads the example CSV in more than 30 seconds.
+ */
+const DATA_TIMEOUT = process.env.TAD_E2E_ARCH && process.env.TAD_E2E_ARCH !== process.arch ? 120_000 : 30_000;
+
 export class DomGrid implements GridDriver {
   constructor(readonly page: Page) {}
 
@@ -29,7 +36,7 @@ export class DomGrid implements GridDriver {
   async waitForData(): Promise<void> {
     await expect
       .poll(async () => (await this.rowCells(0).allTextContents()).join(""), {
-        timeout: 30_000,
+        timeout: DATA_TIMEOUT,
       })
       .not.toBe("");
   }
