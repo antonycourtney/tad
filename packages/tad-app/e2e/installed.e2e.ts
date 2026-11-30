@@ -21,9 +21,14 @@ import { N_ROWS, PARQUET_FILE, PIVOT_TAD_FILE, REGIONS, testFile } from "./test-
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..", "..");
 
-/** The app's resources folder: Tad.app/Contents/Resources on macOS, resources beside Tad.exe or tad elsewhere. */
+/**
+ * The app's resources folder: Tad.app/Contents/Resources on macOS, resources
+ * beside Tad.exe or tad elsewhere; or TAD_E2E_RESOURCES, where TAD_E2E_APP
+ * is a script that starts Tad elsewhere (in a container, or a Flatpak).
+ */
 const resourcesDir = (exe: string): string =>
-  process.platform === "darwin" ? path.resolve(exe, "..", "..", "Resources") : path.join(path.dirname(exe), "resources");
+  process.env.TAD_E2E_RESOURCES ||
+  (process.platform === "darwin" ? path.resolve(exe, "..", "..", "Resources") : path.join(path.dirname(exe), "resources"));
 
 const EXAMPLE_CSV = INSTALLED_APP ? path.join(resourcesDir(INSTALLED_APP), "examples", "movie_metadata.csv") : "";
 const EXAMPLE_ROWS = 5043;

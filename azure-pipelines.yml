@@ -142,6 +142,9 @@ jobs:
       - pwsh: "& ./tools/ci/windows-uninstall.ps1 -AllUsers"
         condition: succeededOrFailed()
         displayName: "Uninstall Tad, for all users"
+      - pwsh: '& ./tools/ci/windows-upgrade.ps1 -ArtifactsDir "$(Agent.TempDirectory)/WindowsBuildOutputs"'
+        condition: succeededOrFailed()
+        displayName: "The upgrade from 0.14's installer"
 
   - job: Linux
     timeoutInMinutes: 55
@@ -261,6 +264,106 @@ jobs:
         inputs:
           pathToPublish: packages/tad-app/e2e-results
           artifactName: LinuxInstalledTestResults
+
+  # The Linux job's Intel packages on other distributions, each installed in
+  # a clean container with the distribution's own tool (apt, dnf, zypper)
+  # and without recommended packages, so what the package declares has to
+  # be enough; then the installed-build tests on Tad there, and removing it
+  # (tools/ci/linux-container.sh). Where 0.14's package installs, the
+  # upgrade from it. Ubuntu 22.04 also runs the .tar.bz2.
+  - job: Linux_containers
+    dependsOn: Linux
+    condition: in(dependencies.Linux.result, 'Succeeded', 'SucceededWithIssues', 'Failed')
+    timeoutInMinutes: 40
+    strategy:
+      matrix:
+        debian:
+          containerImage: debian:stable
+          packageName: tadviewer_*_amd64.deb
+          testLabel: debian-x64
+          oldPackage: tad_0.14.0_amd64.deb
+          withTarball: "no"
+        ubuntu_22_04:
+          containerImage: ubuntu:22.04
+          packageName: tadviewer_*_amd64.deb
+          testLabel: ubuntu2204-x64
+          oldPackage: none
+          withTarball: "yes"
+        fedora:
+          containerImage: fedora:latest
+          packageName: tadviewer-*.x86_64.rpm
+          testLabel: fedora-x64
+          oldPackage: tad-0.14.0.x86_64.rpm
+          withTarball: "no"
+        # (0.14's .rpm doesn't install on openSUSE: it requires libuuid,
+        # which openSUSE names libuuid1.)
+        opensuse_tumbleweed:
+          containerImage: opensuse/tumbleweed
+          packageName: tadviewer-*.x86_64.rpm
+          testLabel: tumbleweed-x64
+          oldPackage: none
+          withTarball: "no"
+        opensuse_leap:
+          containerImage: opensuse/leap:15.6
+          packageName: tadviewer-*.x86_64.rpm
+          testLabel: leap-x64
+          oldPackage: none
+          withTarball: "no"
+    pool:
+      vmImage: ubuntu-latest
+    steps:
+      - task: NodeTool@0
+        inputs:
+          versionSpec: 22.x
+        displayName: "Use node.js 22"
+      - task: DownloadBuildArtifacts@1
+        inputs:
+          buildType: current
+          downloadType: single
+          artifactName: LinuxBuildOutputs
+          downloadPath: $(Agent.TempDirectory)
+        displayName: "Download the Linux job's packages"
+      - script: npm ci
+        displayName: "Install npm workspace dependencies"
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
+      - script: which xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
+        displayName: "A display for the app (Xvfb)"
+      - script: |
+          set -euo pipefail
+          dir="$(Agent.TempDirectory)/LinuxBuildOutputs"
+          pkg=$(find "$dir" -name "$PACKAGE" | head -1)
+          [ -n "$pkg" ] || { echo "No $PACKAGE under $dir"; exit 1; }
+          args=("$IMAGE" "$pkg" "$LABEL")
+          if [ "$OLD" != none ]; then
+            curl -fsSL -o "$HOME/$OLD" "https://github.com/antonycourtney/tad/releases/download/v0.14.0/$OLD"
+            args+=("$HOME/$OLD")
+          fi
+          if [ "$TARBALL" = yes ]; then
+            args+=(--tarball "$(find "$dir" -name 'tad-*.tar.bz2' ! -name '*-arm64*' | head -1)")
+          fi
+          # (-ac: the container's Tad reaches the display without the cookie.)
+          xvfb-run -a --server-args="-screen 0 1920x1080x24 -ac" tools/ci/linux-container.sh "${args[@]}"
+        displayName: "Install Tad in a clean container, and the installed-build tests"
+        env:
+          {
+            CI: "true",
+            IMAGE: $(containerImage),
+            PACKAGE: $(packageName),
+            LABEL: $(testLabel),
+            OLD: $(oldPackage),
+            TARBALL: $(withTarball),
+          }
+      - task: PublishTestResults@2
+        condition: succeededOrFailed()
+        inputs:
+          testResultsFormat: JUnit
+          testResultsFiles: packages/tad-app/e2e-results-containers/*/junit.xml
+          testRunTitle: "Installed-build tests ($(testLabel))"
+      - task: PublishBuildArtifacts@1
+        condition: succeededOrFailed()
+        inputs:
+          pathToPublish: packages/tad-app/e2e-results-containers
+          artifactName: Containers_$(testLabel)
 
   - job: macOS_latest
     timeoutInMinutes: 55
