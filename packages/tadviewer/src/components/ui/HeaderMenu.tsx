@@ -190,6 +190,9 @@ const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) 
         align="end"
         sideOffset={4}
         collisionPadding={8}
+        // (In the window even when its ▾ isn't: a column pivot's header can
+        // be wider than the window.)
+        sticky="always"
         aria-label={`${name} column`}
         onCloseAutoFocus={(e) => focusElsewhere.current && e.preventDefault()}
       >
@@ -428,6 +431,9 @@ const SelectionMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef 
         align="end"
         sideOffset={4}
         collisionPadding={8}
+        // (In the window even when its ▾ isn't: a column pivot's header can
+        // be wider than the window.)
+        sticky="always"
         aria-label={`The ${nCols(cs.length)} selected`}
       >
         <DropdownMenu.Label className="tui-mtitle">

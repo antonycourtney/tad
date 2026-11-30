@@ -5,7 +5,8 @@
 import { Page } from "@playwright/test";
 import { DomGrid } from "./dom-grid";
 import { expect, test } from "./fixtures";
-import { N_ROWS, PARQUET_FILE, SORTED_TAD_FILE, testFile } from "./test-data";
+import * as fs from "fs";
+import { N_ROWS, PARQUET_FILE, SORTED_TAD_FILE, tadFile, testFile } from "./test-data";
 
 const header = (page: Page, column: string) =>
   page.locator(`.tad-grid-header-cell[data-col-id="${column}"]`);
@@ -126,4 +127,30 @@ test("in a short window, the menu scrolls to its last items", async ({ openInTad
   await page.keyboard.press("Escape");
   const dom = grid as DomGrid;
   await expect(dom.cell(await grid.columnIndex("quantity"), 0)).toHaveClass(/tad-grid-colored/);
+});
+
+test("a wide column pivot's menu opens inside the window", async ({ openInTad }) => {
+  // Revenue under each of 20 quantities, wider than the window:
+  const file = test.info().outputPath("wide-pivot.tad");
+  const json = JSON.parse(
+    tadFile(testFile(PARQUET_FILE), {
+      vpivots: ["region"],
+      colPivot: ["quantity"],
+      values: ["revenue"],
+      displayColumns: [],
+    })
+  );
+  json.tadFileFormatVersion = 5;
+  fs.writeFileSync(file, JSON.stringify(json));
+  const width = 760;
+  const { page } = await openInTad(file, { windowSize: { width, height: 500 } });
+  const block = page.locator(".tad-grid-header-block").first();
+  await expect(block).toBeVisible();
+  // (Its ▾, at the block's right end, is out of view.)
+  await block.click({ button: "right", position: { x: 60, y: 10 } });
+  const menu = page.getByRole("menu").first();
+  await expect(menu).toBeVisible();
+  const b = (await menu.boundingBox())!;
+  expect(b.x).toBeGreaterThanOrEqual(0);
+  expect(b.x + b.width).toBeLessThanOrEqual(width);
 });
