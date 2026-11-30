@@ -25,8 +25,8 @@ jobs:
     runs-on: windows-11-arm
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -47,12 +47,12 @@ jobs:
         # (In quotes: PowerShell, GitHub's shell on Windows, reads @name as splatting.)
         run: npx playwright test --grep '@installed'
         env: { CI: "true", TAD_E2E_LABEL: "windows-arm64" }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: InstalledPictures_Windows_arm64
           path: packages/tad-app/e2e-results/installed-pictures
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: WindowsArmInstalledTestResults
@@ -73,8 +73,8 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -91,12 +91,12 @@ jobs:
         working-directory: packages/tad-app
         run: xvfb-run -a --server-args="-screen 0 1920x1080x24" npx playwright test --grep @installed
         env: { CI: "true", TAD_E2E_LABEL: "ubuntu-arm64", TAD_E2E_COMMAND: "tad" }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: InstalledPictures_Linux_arm64
           path: packages/tad-app/e2e-results/installed-pictures
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: LinuxArmInstalledTestResults
@@ -120,8 +120,8 @@ jobs:
           - { image: "opensuse/tumbleweed", package: "tadviewer-*.aarch64.rpm", label: "tumbleweed-arm64", tarball: "no" }
           - { image: "opensuse/leap:15.6", package: "tadviewer-*.aarch64.rpm", label: "leap-arm64", tarball: "no" }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -143,7 +143,7 @@ jobs:
           fi
           # (-ac: the container's Tad reaches the display without the cookie.)
           xvfb-run -a --server-args="-screen 0 1920x1080x24 -ac" tools/ci/linux-container.sh "${args[@]}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: Containers_${{ matrix.label }}
@@ -155,8 +155,8 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -171,7 +171,7 @@ jobs:
         run: |
           tarball=$(find "${{ runner.temp }}/LinuxBuildOutputs" -name 'tad-*-arm64.tar.bz2' | head -1)
           xvfb-run -a --server-args="-screen 0 1920x1080x24" tools/ci/flatpak.sh "$tarball" flatpak-arm64
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: Flatpak_arm64
