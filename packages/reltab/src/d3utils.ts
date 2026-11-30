@@ -61,6 +61,22 @@ export function nice(
   }
 }
 
+/**
+ * nice()'s range, and the step it rounded to: 1, 2 or 5 times a power of
+ * ten. Bins that wide have round numbers for edges.
+ */
+export function niceBins(
+  start: number,
+  stop: number,
+  count: number
+): [number, number, number] {
+  const [niceStart, niceStop] = nice(start, stop, count);
+  const inc = tickIncrement(niceStart, niceStop, count);
+  // (tickIncrement gives a step under 1 as minus its inverse.)
+  const step = inc > 0 ? inc : -1 / inc;
+  return [niceStart, niceStop, step];
+}
+
 // Adapted from https://github.com/d3/d3-array/blob/main/src/threshold/sturges.js
 export function thresholdSturges(valuesCount: number) {
   return Math.max(1, Math.ceil(Math.log(valuesCount) / Math.LN2) + 1);

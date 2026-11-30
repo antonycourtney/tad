@@ -148,6 +148,22 @@ test("brushing a column histogram sets the column's range chip", async ({ openIn
   await expect.poll(expectRange).not.toEqual(first);
 });
 
+test("bars picked on a number's histogram give round bounds", async ({ openInTad }) => {
+  // unit_price is a DOUBLE from 5 to about 1,005: its bars are 50 wide. They
+  // were 1,050 / 18 = 58.33… wide, so a bar's bounds could read 233.33333333333334.
+  const { grid, page } = await openInTad(testFile(PARQUET_FILE));
+  await addChip(page, "unit_price");
+  const bars = popover(page).locator(".tui-hbar");
+  await expect(bars.first()).toBeVisible();
+  await bars.nth(3).click();
+  await bars.nth(6).click();
+  const min = popover(page).getByLabel("Min", { exact: true });
+  const max = popover(page).getByLabel("Max", { exact: true });
+  await expect(min).toHaveValue("150");
+  await expect(max).toHaveValue("350");
+  await grid.expectRowCount(await countOrders("unit_price BETWEEN 150 AND 350"));
+});
+
 test("Any column finds text in every text column (#198)", async ({ openInTad }) => {
   const { grid, page } = await openInTad(testFile(PARQUET_FILE));
   await bar(page).locator(".tui-addbtn").click();

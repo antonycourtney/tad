@@ -9,7 +9,7 @@ import { QueryExp } from "./QueryExp";
 import { ColumnStatsMap, NumericSummaryStats } from "./ColumnStats";
 import { Schema } from "./Schema";
 import { TableRep } from "./TableRep";
-import { nice, thresholdSturges } from "./d3utils";
+import { niceBins, thresholdSturges } from "./d3utils";
 import { constVal, cast, minus, col, divide, floor } from "./defs";
 import { DuckDBDialect } from "./dialectRegistry";
 
@@ -58,11 +58,14 @@ export function columnHistogramQuery(
   if (minVal == null || maxVal == null || minVal === maxVal) {
     return null;
   }
-  const binCount = binsForColumn(colStats);
+  const [niceMinVal, niceMaxVal, step] = niceBins(minVal, maxVal, binsForColumn(colStats));
 
-  const [niceMinVal, niceMaxVal] = nice(minVal, maxVal, binCount);
-
-  const binWidth = (niceMaxVal - niceMinVal) / binCount;
+  // Bins as wide as the round step, so that each one's edges are round
+  // numbers (a filter picked from the bars reads 9 to 16, not
+  // 9.91304347826087 to …). There are about as many as binsForColumn asks for.
+  const binWidth =
+    step > 0 && Number.isFinite(step) ? step : (niceMaxVal - niceMinVal) / binsForColumn(colStats);
+  const binCount = Math.max(1, Math.round((niceMaxVal - niceMinVal) / binWidth));
 
   // add a column with bin number:
   const binQuery = baseQuery
@@ -123,7 +126,9 @@ export function getNumericColumnHistogramData(
   queryRes: TableRep
 ): NumericColumnHistogramData {
   const { niceMinVal, niceMaxVal, binCount, binWidth } = histoQuery;
-  const numBins = Math.max(Math.ceil((niceMaxVal - niceMinVal) / binWidth), 1);
+  // (round, not ceil: the range is a whole number of bins, give or take a
+  // floating-point error.)
+  const numBins = Math.max(Math.round((niceMaxVal - niceMinVal) / binWidth), 1);
   const binData = new Array(numBins).fill(0);
   const { rowData } = queryRes;
   // we could do better by partitioning by column id, but unlikely to be a lot of data for now

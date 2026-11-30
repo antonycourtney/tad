@@ -604,13 +604,12 @@ const RangeEditor: React.FC<RangeEditorProps> = ({ chip, title, context, onChang
   const bounded = chip.op === "between" || chip.op === "outside";
   const hist = numbers?.histogram ?? null;
   const isInt = schema.columnType(chip.column).kind === "integer";
-  // Bar i counts values from bins[i].lower up to (not including) bins[i].upper:
+  // Bar i counts values from bins[i].lower up to (not including) bins[i].upper.
+  // The edges are round numbers; this drops floating-point noise (0.1 * 3 is
+  // 0.30000000000000004), which would show in Min and Max.
+  const edge = (i: number) => (hist ? Number((hist.start + i * hist.binWidth).toPrecision(12)) : 0);
   const bins = hist
-    ? hist.counts.map((count, i) => ({
-        count,
-        lower: hist.start + i * hist.binWidth,
-        upper: hist.start + (i + 1) * hist.binWidth,
-      }))
+    ? hist.counts.map((count, i) => ({ count, lower: edge(i), upper: edge(i + 1) }))
     : [];
   const binMax = Math.max(1, ...bins.map((b) => b.count));
   // The range a bar stands for, as (inclusive) filter bounds. Integer
