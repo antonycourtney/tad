@@ -99,6 +99,21 @@ test.describe("the check at launch", () => {
     } catch (e) {}
   });
 
+  test("the portable Windows build offers the download, as it can't install", async ({ openInTad }) => {
+    const feed = await serveFeed({ tag_name: "v99.0.0" });
+    try {
+      // (As its launcher sets it:)
+      const env = feedEnv(feed.url, userDataDir, { PORTABLE_EXECUTABLE_DIR: os.tmpdir() });
+      const { page } = await openInTad(testFile(SORTED_TAD_FILE), { env });
+      const toast = page.locator(".tui-toast");
+      await expect(toast).toContainText("Tad 99.0.0 is available", { timeout: 30_000 });
+      await expect(toast.getByRole("button", { name: "Download…" })).toBeVisible();
+      await expect(toast.getByRole("button", { name: "Install…" })).toHaveCount(0);
+    } finally {
+      await feed.close();
+    }
+  });
+
   test("a newer version shows a notice, once a day", async ({ openInTad }) => {
     const feed = await serveFeed({ tag_name: "v99.0.0" });
     try {

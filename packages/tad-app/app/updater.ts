@@ -29,14 +29,18 @@ import {
 /** How long after launch the check waits, so that it doesn't slow opening a file. */
 const LAUNCH_DELAY_MS = 10_000;
 
-/** Whether this build installs updates itself (macOS, Windows) or links to them (Linux). */
-const canInstall = process.platform !== "linux";
+/**
+ * Whether this build installs updates itself (macOS, Windows) or links to
+ * them: the Linux packages, and the portable Windows build, which
+ * electron-updater can't update (its launcher sets PORTABLE_EXECUTABLE_DIR).
+ */
+const canInstall = process.platform !== "linux" && !process.env.PORTABLE_EXECUTABLE_DIR;
 
 /** What the window's notice shows (electronRenderMain.tsx, "updateAvailable"). */
 export interface UpdateNotice {
   version: string;
   notesUrl: string;
-  /** "Install…", or "Download…" for the Linux packages. */
+  /** "Install…", or "Download…" where Tad can't install it (canInstall). */
   actionLabel: string;
 }
 
@@ -219,7 +223,7 @@ autoUpdater.on("update-downloaded", async (info: UpdateInfo) => {
   }
 });
 
-/** Install the newer version (the notice's button): electron-updater, or the release's page on Linux. */
+/** Install the newer version (the notice's button): electron-updater, or the release's page (canInstall). */
 const installUpdate = (version: string): void => {
   if (!canInstall) {
     shell.openExternal(releasePage(version));
@@ -258,7 +262,7 @@ export const registerUpdateHandlers = (): void => {
 
 // --- The menu item ---
 
-/** The Linux packages: compare with GitHub's latest release, and offer its page. */
+/** Where Tad can't install updates (canInstall): compare with GitHub's latest release, and offer its page. */
 async function checkGitHubRelease(): Promise<void> {
   const current = app.getVersion();
   try {
@@ -286,7 +290,7 @@ async function checkGitHubRelease(): Promise<void> {
 
 /** Check for Updates… */
 export function checkForUpdates(item: MenuItem, _focusedWindow: BrowserWindow) {
-  if (process.platform === "linux") {
+  if (!canInstall) {
     item.enabled = false;
     checkGitHubRelease().finally(() => {
       item.enabled = true;
