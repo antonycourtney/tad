@@ -2,374 +2,348 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
-    <!-- The above 3 meta tags *must* come first in the head; any other head content must come *after* these tags -->
-<!-- Adding og:url resulted in an unspecified error report from Facebook's
-     scraper, and caused it to lose the og:image, so commenting out... -->    
-<!--    <meta property="og:url" content="http://www.tadviewer.com/index.html" /> -->
-    <meta property="og:title" content="Tad" />
-    <meta property="og:description" content="Tad is a fast, free, cross-platform desktop application for viewing and analyzing tabular data files." />
-    <meta property="og:image" content="http://www.tadviewer.com/images/tad-site-screenshot.png" />
-    <title>Tad - A Desktop Viewer App for Tabular Data</title>
-<!--
-    Mailchimp CSS - not used
-    <link href="//cdn-images.mailchimp.com/embedcode/classic-10_7.css" rel="stylesheet" type="text/css">
-    <style type="text/css">
-      #mc_embed_signup{
-        background:#fff;
-        clear:left;
-        font:14px Helvetica,Arial,sans-serif;
-      }
--->
-    </style>
-    <!-- Bootstrap -->
-    <link href="css/bootstrap.min.css" rel="stylesheet">
-    <link href="css/main.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css?family=Lato:300,400,700,900" rel="stylesheet">
-  	<!-- HTML5 shim and Respond.js for IE8 support of HTML5 elements and media queries -->
-    <!-- WARNING: Respond.js doesn't work if you view the page via file:// -->
-    <!--[if lt IE 9]>
-      <script src="https://oss.maxcdn.com/html5shiv/3.7.2/html5shiv.min.js"></script>
-      <script src="https://oss.maxcdn.com/respond/1.4.2/respond.min.js"></script>
-    <![endif]-->
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Tad: a free CSV and Parquet viewer with a pivot table</title>
+    <meta name="description" content="Tad is a free, open-source desktop app for viewing and pivoting CSV, Parquet, SQLite and DuckDB files, even with millions of rows. For macOS, Windows and Linux.">
+    <meta property="og:title" content="Tad: a free CSV and Parquet viewer with a pivot table">
+    <meta property="og:description" content="A free, open-source desktop app for viewing and pivoting CSV, Parquet, SQLite and DuckDB files, even with millions of rows.">
+    <meta property="og:image" content="https://www.tadviewer.com/images/tad-og.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" href="images/tad-icon-64.png">
+    <link rel="apple-touch-icon" href="images/tad-icon-256.png">
+    <link rel="preload" href="fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="css/site.css">
   </head>
   <body>
-    <header>
-    	<div class="container">
-    		<nav class="navbar navbar-default">
-			  <div class="container-fluid">
-				<!-- Brand and toggle get grouped for better mobile display -->
-				<div class="navbar-header">
-				  <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#bs-example-navbar-collapse-1" aria-expanded="false">
-					<span class="sr-only">Toggle navigation</span>
-					<span class="icon-bar"></span>
-					<span class="icon-bar"></span>
-					<span class="icon-bar"></span>
-				  </button>
-				  <a class="navbar-brand" href="#">Tad</a>
-				</div>
-
-				<!-- Collect the nav links, forms, and other content for toggling -->
-				<div class="collapse navbar-collapse" id="bs-example-navbar-collapse-1">
-				  <ul class="nav navbar-nav navbar-right">
-					<li><a href="quickstart.html">Quick Start</a></li>
-					<li><a href="#news">News</a></li>
-					<li><a href="#contact">Contact</a></li>
-					<!-- On phones, in place of the GitHub corner, which would cover the menu button (#165): -->
-					<li class="visible-xs"><a href="https://github.com/antonycourtney/tad">GitHub</a></li>
-				  </ul>
-				</div><!-- /.navbar-collapse -->
-			  </div><!-- /.container-fluid -->
-			</nav>
-   			<h1 class="ornament">A better way to view &amp; analyze data</h1>
-   			<div class="screenshot-holder text-center">
-   				<img src="images/tad-site-screenshot.png" width="1100" alt="Tad showing movies pivoted by country and director, sorted by gross, with View settings open">
-   			</div>
-   			<p>Tad is a free (MIT Licensed) desktop application for viewing and analyzing tabular data.</p>
-   			<a href="#news" class="btn btn-default">Get Started</a>
-    	</div>
-    </header>
-    <a href="https://github.com/antonycourtney/tad" class="github-corner"><svg width="80" height="80" viewBox="0 0 250 250" style="fill:##151513; color:#fff; position: absolute; top: 0; border: 0; right: 0;"><path d="M0,0 L115,115 L130,115 L142,142 L250,250 L250,0 Z"></path><path d="M128.3,109.0 C113.8,99.7 119.0,89.6 119.0,89.6 C122.0,82.7 120.5,78.6 120.5,78.6 C119.2,72.0 123.4,76.3 123.4,76.3 C127.3,80.9 125.5,87.3 125.5,87.3 C122.9,97.6 130.6,101.9 134.4,103.2" fill="currentColor" style="transform-origin: 130px 106px;" class="octo-arm"></path><path d="M115.0,115.0 C114.9,115.1 118.7,116.5 119.8,115.4 L133.7,101.6 C136.9,99.2 139.9,98.4 142.2,98.6 C133.8,88.0 127.5,74.4 143.8,58.0 C148.5,53.4 154.0,51.2 159.7,51.0 C160.3,49.4 163.2,43.6 171.4,40.1 C171.4,40.1 176.1,42.5 178.8,56.2 C183.1,58.6 187.2,61.8 190.9,65.4 C194.5,69.0 197.7,73.2 200.1,77.6 C213.8,80.2 216.3,84.9 216.3,84.9 C212.7,93.1 206.9,96.0 205.4,96.6 C205.1,102.4 203.0,107.8 198.3,112.5 C181.9,128.9 168.3,122.5 157.7,114.1 C157.9,116.9 156.7,120.9 152.7,124.9 L141.0,136.5 C139.8,137.7 141.6,141.9 141.8,141.8 Z" fill="currentColor" class="octo-body"></path></svg></a><style>.github-corner:hover .octo-arm{animation:octocat-wave 560ms ease-in-out}@keyframes octocat-wave{0%,100%{transform:rotate(0)}20%,60%{transform:rotate(-25deg)}40%,80%{transform:rotate(10deg)}}@media (max-width:500px){.github-corner:hover .octo-arm{animation:none}.github-corner .octo-arm{animation:octocat-wave 560ms ease-in-out}}</style>
-  <main>
-  	<div class="features-section">
-		<div class="container">
-			<div class="row">
-				<div class="col-sm-4">
-					<div class="specs-holder">
-						<img src="images/csv-icon@2x.png" alt="csv">
-						<p>A fast viewer for <strong>CSV</strong> and <strong>Parquet</strong> files and
-              <strong>SQLite</strong> and 
-              <strong>DuckDb</strong> databases that supports large files. 
-            </p>
-					</div>
-				</div>
-				<div class="col-sm-4">
-					<div class="specs-holder">
-						<img src="images/pivot-icon@2x.png" alt="pivot">
-						<p>It's a <strong>Pivot Table</strong> for analyzing and exploring data.
-            Internally, Tad uses DuckDb for fast, accurate processing.
-            </p>
-					</div>
-				</div>
-				<div class="col-sm-4">
-					<div class="specs-holder">
-						<img src="images/puzzle-icon@2x.png" alt="puzzle">
-						<p>Designed to <strong>fit in to the workflow</strong> of data engineers and data scientists.</p>
-					</div>
-				</div>
-			</div>
-		</div>
-	</div>
-  <div id="news" class="section news-section">
-    <div class="container">
-    <h3>News</h3>
-    <p class="lead">Tad 0.14.0 - June 21, 2024</p>
-    <P>
-    A packaged installer for Tad is available for macOS (x86 and Apple Silicon), Linux and Windows.
-    <P>
-    Tad is a perpetual work-in-progress hobby project, so you are likely to encounter bugs, UI annoyances, and corner cases. Please report them via <strong>Help › Report a Problem or Suggest a Feature…</strong>.
-    <P>
-    If you're comfortable with that caveat, pick your platform and install:
-    <P class="download">
-      <a id="download-latest-release" class="btn btn-default"
-        href="https://github.com/antonycourtney/tad/releases/download/v0.14.0/Tad-0.14.0.dmg">
-        <span class="glyphicon glyphicon-download-alt" aria-hidden="true"></span>
-        Mac (x86)
-      </a>
-      <a id="download-latest-release" class="btn btn-default"
-        href="https://github.com/antonycourtney/tad/releases/download/v0.14.0/Tad-0.14.0-arm64.dmg">
-        <span class="glyphicon glyphicon-download-alt" aria-hidden="true"></span>
-        Mac (Apple Silicon M1/M2)
-      </a>
-      <a id="download-latest-release" class="btn btn-default"
-        href="https://github.com/antonycourtney/tad/releases/download/v0.14.0/tad_0.14.0_amd64.deb"
-        >
-        <span class="glyphicon glyphicon-download-alt" aria-hidden="true"></span>
-        Linux (x86)
-      </a>
-      <a id="download-latest-release" class="btn btn-default"
-        href="https://github.com/antonycourtney/tad/releases/download/v0.14.0/Tad-Setup-0.14.0.exe">
-        <span class="glyphicon glyphicon-download-alt" aria-hidden="true"></span>
-        Windows (x86)
-      </a>
-    </P>
-    <P>
-    The above releases, along with a few additional formats (such as .rpm for RPM-based Linux Systems) are available at the <a href="https://github.com/antonycourtney/tad/releases/latest">Tad Releases Page</a> on github.
-    <P>
-    New to Tad? The <a href="quickstart.html">Quick Start</a> shows how to use it.
-    </div>
-  </div>
-  <div id="contact" class="section contact-section">
-    <div class="container">
-    <h3>Contact</h3>
-    <P>
-    To send feedback or report bugs, please email <a href="mailto:tad-feedback@tadviewer.com">tad-feedback@tadviewer.com</a>.
-    <P>
-    To learn about new releases of Tad, please sign up for the Tad Users mailing list.
-    <P>
-    This is a low bandwidth list purely for Tad-related announcements; no spam. Your email will never be used for third party advertising and will not be sold, shared or disclosed to anyone.</p>
-    <P>
-      <!-- Begin MailChimp Signup Form -->
-
-      <div id="mc_embed_signup">
-      <form class="subscribe form-inline" action="https://antonycourtney.us11.list-manage.com/subscribe/post?u=4a062893d094fd95772ee9877&amp;id=4b00ee874b" method="post" id="mc-embedded-subscribe-form" name="mc-embedded-subscribe-form" target="_blank">
-          <div id="mc_embed_signup_scroll">
-            <div class="mc-field-group">
-            	<label for="mce-EMAIL">Email Address </label>
-            	<input type="email" class="form-control required email" value="" name="EMAIL" id="mce-EMAIL" required>
-              <input type="submit" class="btn btn-sm" value="Subscribe" name="subscribe" id="mc-embedded-subscribe">
-            </div>
-            	<div id="mce-responses">
-            		<div class="response" id="mce-error-response" style="display:none"></div>
-            		<div class="response" id="mce-success-response" style="display:none"></div>
-            	</div>
-                <!-- real people should not fill this in and expect good things - do not remove this or risk form bot signups-->
-                <div style="position: absolute; left: -5000px;" aria-hidden="true"><input type="text" name="b_4a062893d094fd95772ee9877_4b00ee874b" tabindex="-1" value=""></div>
-          </div>
-      </form>
+    <a class="skip" href="#main">Skip to the content</a>
+    <header class="site-header">
+      <div class="wrap nav">
+        <a class="brand" href="./"><img src="images/tad-icon-64.png" alt="">Tad</a>
+        <nav aria-label="Site">
+          <a href="#features" class="hide-sm">Features</a>
+          <a href="#whats-new" class="hide-sm">What's new</a>
+          <a href="quickstart.html">Quick Start</a>
+          <a href="release-notes.html" class="hide-xs">Release notes</a>
+          <a href="https://github.com/antonycourtney/tad" class="gh" aria-label="Tad on GitHub" title="Tad on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+          <a href="#download" class="btn btn-primary btn-small">Download</a>
+        </nav>
       </div>
-      <!-- A plain post to MailChimp's own page, in a new tab: MailChimp's
-           validation script (mc-validate.js) is blocked by Firefox's tracking
-           protection, and its inline setup ran before jQuery loaded (#88). -->
-      <!--End mc_embed_signup-->
-    </div>
-  </div>
-  <div id="relnotes" class="section relnotes-section">
-    <div class="container">
-    <h3>Release Notes</h3>
-    <div class="release-section">
-      <h4>Tad 0.14.0 - June 21, 2024</h4>
-      <P>
-      <h5>New Features / Bug Fixes</h5>
-      <ul>
-        <li>Updated to DuckDb 1.0
-        <li>Export filtered tables as Parquet (as well as CSV)
-        <li>Fix bug with formatting numbers in scientific notation
-        <li>Other minor bug fixes and dependent package upgrades
-      </ul>
-    </div>
+    </header>
 
+    <main id="main">
+      <section class="hero">
+        <div class="wrap">
+          <a class="pill" href="#whats-new"><b>New</b> Tad 1.0 is here: see what's new →</a>
+          <h1>The fast, free tabular data viewer</h1>
+          <p class="lede">Open CSV, Parquet, SQLite and DuckDB files with millions of rows, and pivot, filter and sort them on your own computer.</p>
+          <div class="cta">
+            <!-- The visitor's system's download (the script at the end); without it, the list of downloads: -->
+            <a id="download-main" class="btn btn-primary" href="#download">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+              <span>Download Tad</span>
+            </a>
+            <a class="btn btn-secondary" href="quickstart.html">Quick Start</a>
+          </div>
+          <p class="cta-note">Version 1.0 for macOS, Windows and Linux · <a href="#download">All downloads</a></p>
+          <ul class="facts">
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Open source (MIT)</li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>In use since 2017</li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Over 260,000 downloads</li>
+          </ul>
+        </div>
+        <div class="showcase">
+          <figure class="app-window">
+            <div class="titlebar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="title" aria-hidden="true">orders.parquet</span>
+              <button id="hero-video-toggle" class="playpause" type="button" aria-label="Pause the video" hidden>
+                <svg class="pause" viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="1.5" width="3.2" height="11" rx="1"/><rect x="8.3" y="1.5" width="3.2" height="11" rx="1"/></svg>
+                <svg class="play" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 2v10a.6.6 0 0 0 .9.5l8-5a.6.6 0 0 0 0-1l-8-5a.6.6 0 0 0-.9.5z"/></svg>
+              </button>
+            </div>
+            <!-- Made by packages/tad-app/e2e/site-media.e2e.ts and tools/encodeSiteVideo.js. A browser that
+                 doesn't know <source media> plays the light one. -->
+            <video id="hero-video" muted loop playsinline controls preload="none" poster="images/tad-pivot-light.webp" width="1920" height="1080"
+              aria-label="Tad pivoting 2,000,000 orders: the rows by Region and Category with their Pivot boxes, Year dragged to Columns, a region opened, the sales colored by value, and a category opened down to its orders, each labeled with its date">
+              <source src="images/tad-pivot-light.mp4" type="video/mp4" media="(prefers-color-scheme: light)">
+              <source src="images/tad-pivot-dark.mp4" type="video/mp4">
+            </video>
+            <script>
+              // The video: its poster for the system's mode (and the video again when the
+              // mode changes). It loads nothing until it plays. On a wide screen
+              // it plays by itself once it's in view, and the button pauses it. On a
+              // phone (where it's small, and its captions too small to read), with motion
+              // reduced, or when the browser asks to save data, it waits for its play
+              // control.
+              (function () {
+                var v = document.getElementById("hero-video");
+                var button = document.getElementById("hero-video-toggle");
+                if (!window.matchMedia) return;
+                var dark = window.matchMedia("(prefers-color-scheme: dark)");
+                var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+                var poster = function () {
+                  v.poster = "images/tad-pivot-" + (dark.matches ? "dark" : "light") + ".webp";
+                };
+                var show = function () {
+                  button.classList.toggle("paused", v.paused);
+                  button.setAttribute("aria-label", v.paused ? "Play the video" : "Pause the video");
+                };
+                poster();
+                if (dark.addEventListener) {
+                  dark.addEventListener("change", function () {
+                    var playing = !v.paused;
+                    poster();
+                    v.load();
+                    if (playing) v.play().catch(show);
+                  });
+                }
+                var saveData = navigator.connection && navigator.connection.saveData;
+                var narrow = window.matchMedia("(max-width: 640px)").matches;
+                var auto = !reduce.matches && !saveData && !narrow;
+                v.addEventListener("play", show);
+                v.addEventListener("pause", show);
+                button.addEventListener("click", function () {
+                  if (v.paused) v.play().catch(show);
+                  else v.pause();
+                });
+                if (auto) {
+                  v.removeAttribute("controls");
+                  button.hidden = false;
+                  if (window.IntersectionObserver) {
+                    var seen = new IntersectionObserver(function (entries) {
+                      if (entries.some(function (e) { return e.isIntersecting; })) {
+                        seen.disconnect();
+                        v.play().catch(show);
+                      }
+                    });
+                    seen.observe(v);
+                  } else {
+                    v.play().catch(show);
+                  }
+                }
+                show();
+              })();
+            </script>
+          </figure>
+          <p class="caption">Recorded in real time: building a pivot of 2,000,000 orders, then opening a group down to its rows.</p>
+        </div>
+      </section>
 
+      <section id="features" class="section">
+        <div class="wrap grid3">
+          <div class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
+            <h3>Fast with big files</h3>
+            <p>Tad is built on <a href="https://duckdb.org/">DuckDB</a>, so a file with tens of millions of rows opens in seconds, and stays responsive as you work with it.</p>
+          </div>
+          <div class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 3v18"/><path d="M13 13h4"/><path d="M13 17h4"/></svg></div>
+            <h3>See the rows behind every total</h3>
+            <p>Group rows by one column or several, with subtotals at every level. Open any group and keep going, down to the rows themselves, so you can see where a number comes from.</p>
+          </div>
+          <div class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg></div>
+            <h3>Fits how you work</h3>
+            <p>Open a file from a terminal with <code>tad sales.parquet</code>, or pipe data in with <code>some-command | tad</code>. Save a view to pick up where you left off.</p>
+          </div>
+        </div>
+      </section>
 
-    <div class="release-section">
-      <h4>Tad 0.13.0 - Oct. 17, 2023</h4>
-      <P>
-      <h5>New Features / Bug Fixes</h5>
-      <ul>
-        <li>Updated to latest DuckDb (0.9.1)
-        <li>Better error handling when DuckDb extensions can't be downloaded to enable use behind corp firewalls
-        <li>Interactive column histograms for numeric columns
-        <li>Improved date / time rendering (by @hamilton)
-        <li>Direct copy/paste to Excel and Google Sheets
-        <li>String filters are now case insensitive
-      </ul>
-    </div>
+      <section id="whats-new" class="section section-soft">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>What's new in Tad 1.0</h2>
+            <p>The biggest release since Tad began, with a redesigned interface around a new grid.</p>
+          </div>
+          <div class="cards">
+            <article class="card">
+              <img src="images/whats-new-pivot.webp" width="1148" height="662" loading="lazy" alt="Sales by region and category down the side and by year across the top, with a subtotal for each region and the cells shaded in blues by value">
+              <div class="card-body">
+                <h3>Pivot across the top, too</h3>
+                <p>Pivot columns by Year, say, and each year gets a column of its own, as in a spreadsheet's pivot table, with a total. Show a value as the change, or the % change, from the year before.</p>
+              </div>
+            </article>
+            <article class="card">
+              <img src="images/whats-new-filter.webp" width="1102" height="636" loading="lazy" alt="The filter bar with a Region chip and a Ship Cost chip, and the Ship Cost range picked on a histogram">
+              <div class="card-body">
+                <h3>A filter bar</h3>
+                <p>Each condition is a chip you can click to change. Pick values from a list with their counts, pick a range on a histogram, or search all text columns at once.</p>
+              </div>
+            </article>
+            <article class="card">
+              <img src="images/whats-new-formula.webp" width="1102" height="636" loading="lazy" alt="The formula bar defining Margin as round(100 * Profit / Sales, 1), checked as a DOUBLE from -25 to 50, with the new column previewed in the grid">
+              <div class="card-body">
+                <h3>Calculated columns</h3>
+                <p>Write a formula in DuckDB's SQL, with suggestions and checking as you type, or start from a template for date parts, arithmetic, ranges or text.</p>
+              </div>
+            </article>
+            <article class="card">
+              <img src="images/whats-new-dark.webp" width="1280" height="740" loading="lazy" alt="Tad in dark mode, with a column's menu open at its aggregations and color palettes">
+              <div class="card-body">
+                <h3>Color by value, and dark mode</h3>
+                <p>Shade cells by their values, from any column's menu. Tad switches between light and dark mode to match your system.</p>
+              </div>
+            </article>
+          </div>
+          <ul class="also">
+            <li>Open a folder of files, or a glob, as one table</li>
+            <li>Aggregate with the median and percentiles</li>
+            <li>Export a pivot as you see it, as CSV or Parquet</li>
+            <li>Reload a file that changed, and keep your view</li>
+          </ul>
+          <p class="more"><a href="release-notes.html#v1.0.0">All the changes in 1.0 →</a></p>
+        </div>
+      </section>
 
-    <div class="release-section">
-      <h4>Tad 0.12.0 - Mar. 6, 2023</h4>
-      <P>
-      <h5>New Features / Bug Fixes</h5>
-      <ul>
-        <li>Updated to latest DuckDb (0.7.1)
-        <li>Binary releases now include native build for Apple Silicon (M1/M2)
-        <li>Reloading an updated CSV/Parquet file will re-import the file (based on checking file modification time)
-      </ul>
-    </div>
+      <section class="section">
+        <div class="wrap">
+          <div class="privacy">
+            <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+            <div>
+              <h2>Your data stays on your computer</h2>
+              <p>Tad reads your files where they are and never uploads them. It has no account and no usage tracking. It goes online only to download a DuckDB extension the first time a file needs one, and (optionally) once a day to check GitHub for updates.</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
-    <div class="release-section">
-      <h4>Tad 0.11.0 - Dec. 19, 2022</h4>
-      <P>
-      <h5>New Features / Bug Fixes</h5>
-      <ul>
-        <li>Update to use latest DuckDb (0.6.1), Electron (22.0.0), React (18) and Blueprint
-        <li>Enable automatic tooltips for long text columns
-        <li>Treat filters as form so we can press enter to submit by @gempir in https://github.com/antonycourtney/tad/pull/172
-        <li>Added content zoom modifiers. by @scmanjarrez in https://github.com/antonycourtney/tad/pull/182
-        <li>Internal / Experimental: Embeddable TadViewerPane React component
-        <li>Internal: migrate from node-duckdb to [duckdb-async](https://github.com/motherduckdb/duckdb-async)
-      </ul>
-    </div>
+      <section id="download" class="section section-soft">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Download Tad 1.0</h2>
+          </div>
+          <!-- At a release: the version here, in the note under the header's button, and in the file names below. -->
+          <div class="platforms">
+            <div class="platform">
+              <h3>macOS</h3>
+              <a id="download-mac-arm64" class="btn btn-primary" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/Tad-1.0.0-arm64.dmg">Apple silicon <small>.dmg</small></a>
+              <a id="download-mac-x64" class="btn btn-secondary" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/Tad-1.0.0.dmg">Intel <small>.dmg</small></a>
+              <p class="pm">For macOS 13 Ventura (2022) or later. To check yours: Apple menu › About This Mac.</p>
+              <p class="pm">On macOS 10.15 to 12? Use <a href="https://github.com/antonycourtney/tad/releases/tag/v0.14.0">Tad 0.14</a>.</p>
+              <p class="pm">Or with Homebrew: <code>brew install --cask tad</code></p>
+            </div>
+            <div class="platform">
+              <h3>Windows</h3>
+              <a id="download-windows" class="btn btn-primary" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/Tad-Setup-1.0.0.exe">Installer <small>.exe</small></a>
+              <a id="download-windows-portable" class="btn btn-secondary" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/Tad-1.0.0-portable.exe">Portable, no install <small>.exe</small></a>
+              <p class="pm">For Windows 10 or later.</p>
+              <p class="pm">On an ARM PC (Snapdragon, say): the <a id="download-windows-arm64" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/Tad-Setup-1.0.0-arm64.exe">installer for ARM</a>.</p>
+              <p class="pm">Or with Scoop: <code>scoop install extras/tad</code></p>
+            </div>
+            <div class="platform">
+              <h3>Linux</h3>
+              <a id="download-linux-deb" class="btn btn-primary" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/tadviewer_1.0.0_amd64.deb">Debian, Ubuntu <small>.deb</small></a>
+              <a id="download-linux-rpm" class="btn btn-secondary" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/tadviewer-1.0.0.x86_64.rpm">Fedora, RHEL <small>.rpm</small></a>
+              <p class="pm">For 64-bit Intel and AMD.</p>
+              <p class="pm">On ARM (aarch64): the <a id="download-linux-deb-arm64" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/tadviewer_1.0.0_arm64.deb">.deb</a> and the <a id="download-linux-rpm-arm64" href="https://github.com/antonycourtney/tad/releases/download/v1.0.0/tadviewer-1.0.0.aarch64.rpm">.rpm</a>.</p>
+              <p class="pm">Also as a <code>.tar.bz2</code> on the <a href="https://github.com/antonycourtney/tad/releases/latest">Releases page</a>.</p>
+            </div>
+          </div>
+          <p class="after">Upgrading from 0.14? Read <a href="release-notes.html#before-you-upgrade">Before you upgrade</a>. Earlier versions are on the <a href="https://github.com/antonycourtney/tad/releases">Releases page</a>.</p>
+          <p class="after">License: Tad is <a href="https://github.com/antonycourtney/tad/blob/master/LICENSE">MIT licensed</a>, free for personal and commercial use, with no separate EULA.</p>
+        </div>
+      </section>
 
+      <section id="contact" class="section">
+        <div class="wrap two">
+          <div>
+            <h2>Hear about new versions</h2>
+            <p>Join the Tad Users mailing list for announcements of new releases, and nothing else. Your address is never sold or shared.</p>
+            <!-- EmailOctopus draws its signup form here. Its script, with the Google reCAPTCHA that
+                 EmailOctopus requires, loads only when this section nears the screen, so the rest of
+                 the page doesn't wait for it. site.css restyles the form to match the site. -->
+            <div class="subscribe-slot" id="subscribe-slot"></div>
+            <script>
+              (function () {
+                var id = "f0d40bdc-ed53-11f1-8ade-5180031e6506";
+                var slot = document.getElementById("subscribe-slot");
+                function load() {
+                  var s = document.createElement("script");
+                  s.async = true;
+                  s.src = "https://eomail5.com/form/" + id + ".js";
+                  s.setAttribute("data-form", id);
+                  slot.appendChild(s);
+                }
+                if ("IntersectionObserver" in window) {
+                  var io = new IntersectionObserver(function (entries) {
+                    if (entries.some(function (e) { return e.isIntersecting; })) { io.disconnect(); load(); }
+                  }, { rootMargin: "800px 0px" });
+                  io.observe(slot);
+                } else {
+                  load();
+                }
+              })();
+            </script>
+            <noscript><p class="fine">The signup form needs JavaScript.</p></noscript>
+          </div>
+          <div>
+            <h2>Problems and ideas</h2>
+            <p><a href="https://github.com/antonycourtney/tad/issues">Open an issue on GitHub</a>, or email <a href="mailto:tad-feedback@tadviewer.com">tad-feedback@tadviewer.com</a> if you'd rather. Email is best for anything private, such as a file you can't share publicly.</p>
+            <p>In Tad, <strong>Help › Report a Problem or Suggest a Feature…</strong> takes you to GitHub.</p>
+          </div>
+        </div>
+      </section>
+    </main>
 
-    <div class="release-section">
-      <h4>Tad 0.10.1 - June 16, 2022</h4>
-      <P>
-      <h5>New Features / Bug Fixes</h5>
-      <ul>
-        <li>No longer requires Admin rights to install on Windows (#96)
-        <li>Built and tested on macOS 11 (Big Sur) and macOS 12 (Monterey) (#169)
-        <li>Numbers are now right-aligned for easier visual scanning of magnitude (#166)
-        <li>Separate menu options for "Open File..." and "Open Directory..." for better open dialog behavior on Windows and Linux
-      </ul>
-    </div>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>Made by <a href="https://www.antonycourtney.com/">Antony Courtney</a> · <a href="https://github.com/antonycourtney/tad/blob/master/LICENSE">MIT license</a></p>
+        <nav aria-label="More">
+          <a href="quickstart.html">Quick Start</a>
+          <a href="release-notes.html">Release notes</a>
+          <a href="https://github.com/antonycourtney/tad">GitHub</a>
+        </nav>
+      </div>
+    </footer>
 
-    <div class="release-section">
-      <h4>Tad 0.10.0 - Apr. 19, 2022</h4>
-      <P>
-      <h5>New Features</h5>
-      <ul>
-        <li>Tad now uses <a href="https://duckdb.org/">DuckDb</a> instead of SQLite, enabling much better load times and interactive performance, especially for large data files.
-        <li>Added direct support for Parquet and compressed CSV files.
-        <li>Added a new <i>Data Sources</i> sidebar showing available tables, data files and folders, and allowing fast switching between them.
-        <li>Tad can open DuckDb and SQLite Database files: <pre>$ tad myDatabase.duckdb</pre> or <pre>$ tad myDatabase.sqlite</pre></li>
-        <li>Ability to open filesystem directories directly for quick browsing and exploration of collections of tabular data files.
-      </ul>
-      <h5>Internal Changes</h5>
-      This release is a major restructuring and rewrite of the Tad internals:
-      <ul>
-        <li>Implementation now structured as a <a href="https://lerna.js.org/">Lerna</a> monorepo, split into 12 sub-modules.
-        <li>Implementation ported to TypeScript and UI code updated to React Hooks
-        <li>Main pivot table React component (tadviewer) built as an independent module, enabling embedding in other applications</li>
-        <li>Experimental proof-of-concept packaging of Tad as a web app and a reference web server, illustrating how Tad could be deployed on the web.</li>
-        <li>Experimental proof-of-concept support for other database backends (Snowflake, BigQuery, AWS Athena)
-        </ul>
-    </div>
-    <div>
-      <h4>Tad 0.9.0 - Nov. 25, 2018</h4>
-      <P>
-      <h5>New Features</h5>
-      <ul>
-        <li>Export Filtered CSV - Export result of applying filters on original data set 
-      </ul>
-      <h5>Bug Fixes</h5>
-      <ul>
-        <li>Fix issue that prevented opening empty / null nodes in pivot tree
-        <li>Correctly escape embedded HTML directives in CSV headers or data cells
-        <li>Upgrade numerous internal dependencies (Electron, React, Blueprint, ...)
-      </ul>
-    </div>
-
-    <div class="release-section">
-      <h4>Tad 0.8.5 - June 28, 2017</h4>
-      <P>
-      <h5>New Features</h5>
-      <ul>
-        <li>European CSV support - support for <code>;</code> instead of <code>,</code> as field separator.
-        <li>IN and NOT IN operators, with interactive search and auto-complete UI.
-        <li>A <code>--no-headers</code> option for opening CSV files with no header row.
-        <li>Scientific Notation as format option for real number column type.
-      </ul>
-      <h5>Bug Fixes</h5>
-      <ul>
-        <li>Add missing negated operators (not equal, does not contain, etc.) to filter editor.
-        <li>Fix issue with Copy operation picking up incorrect cell ranges.
-        <li>Fix issue in file format when saving / loading per-column format info.
-      </ul>
-    </div>
-
-    <div class="release-section">
-      <h4>Tad 0.8.4 - May 29, 2017</h4>
-      <P>
-      <h5>New Features</h5>
-      <ul>
-        <li>Rudimentary filters - simple list of predicates combined with AND or OR
-        <li>Simple rectangular range selection and copy to clipboard
-        <li>Footer showing row count information: Total Rows, Filtered Rows, Current View
-        <li>Cross-Platform: First release for macOS, Linux and Windows
-        <li>Sample CSV file included with distribution, linked in Quick Start Guide.
-      </ul>
-      <h5>Bug Fixes</h5>
-      <ul>
-        <li>Pivoting on columns containing backslashes now works.
-        <li>Improve error reporting of SQLITE errors when creating table during import.
-        <li>Allow filenames that are all digits.
-        <li>Correct handling of duplicate column identifiers that differ in upper/lower case.
-        <li>Replace auto-create of symbolic link in <code>/usr/local/bin</code>with self-serve instructions in quick start guide.
-      </ul>
-    </div>
-    <div class="release-section">
-      <h4>Tad 0.8.3 - April 17, 2017</h4>
-      <P>
-      <h5>New Features</h5>
-      <ul>
-        <li>Tad can now be used to explore saved sqlite3 database files. For example, to explore table <code>expenses</code> in sqlite db file <code>/data/accounts.sqlite</code>:
-<br>
-<pre>
-$ tad sqlite:///data/accounts.sqlite/expenses
-</pre>
-      (Note that there are 3 slashes following <code>sqlite:</code>)
-      </ul>
-    </div>
-    <div class="release-section">
-      <h4>Tad 0.8.2 - April 12, 2017</h4>
-      <P>
-      <h5>Bug Fixes</h5>
-      <ul>
-        <li>Fix critical bug in pivoting by non-text columns
-      </ul>
-    </div>
-    <div class="release-section">
-      <h4>Tad 0.8.1 - April 9, 2017</h4>
-      <P>
-      <h5>New Features</h5>
-      <ul>
-        <li>Add support for Tab Separated Value (.tsv) files
-      </ul>
-      <h5>Bug Fixes</h5>
-      <ul>
-        <li>Fix numerous issues with scrollbars and resizing of main window
-        <li>Better support for long column names / many columns
-      </ul>
-    </div>
-    <div class="release-section">
-      <h4>Tad 0.8.0 - April 5, 2017</h4>
-      <P>(Initial Public Release)</P>
-    <div>
-  </div>
-
-  </main>
-    <!-- jQuery first, then Bootstrap JS. -->
-    <script src="js/jquery.min.js"></script>
-    <script src="js/bootstrap.min.js"></script>
     <script>
-  (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
-  (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
-  m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
-  })(window,document,'script','https://www.google-analytics.com/analytics.js','ga');
-
-  ga('create', 'UA-96857028-1', 'auto');
-  ga('send', 'pageview');
-</script>
+      // The header's button: the download for the visitor's system, from the
+      // list under #download. A Mac gets Apple silicon's, as most are now, unless
+      // the browser says it's an Intel Mac (Chrome does); Windows and Linux get
+      // Intel's, unless the browser says it's ARM. Phones and tablets, and
+      // systems this doesn't know, keep the link to the list.
+      (function () {
+        var main = document.getElementById("download-main");
+        if (!main) return;
+        var ua = navigator.userAgent || "";
+        var uad = navigator.userAgentData;
+        var platform = (uad && uad.platform) || navigator.platform || "";
+        var touchMac = /Mac/i.test(platform) && navigator.maxTouchPoints > 1;
+        var use = function (id, label) {
+          var a = document.getElementById(id);
+          if (!a) return;
+          main.href = a.href;
+          main.querySelector("span").textContent = label;
+        };
+        // The machine's architecture, where the browser tells it (Chrome and
+        // Edge do): "x86" or "arm".
+        var arch = function (then) {
+          if (uad && uad.getHighEntropyValues) {
+            uad.getHighEntropyValues(["architecture"]).then(function (v) {
+              then(v.architecture);
+            }, function () {});
+          }
+        };
+        if (/iPhone|iPad|iPod|Android/i.test(ua) || touchMac) {
+          return;
+        } else if (/Mac/i.test(platform)) {
+          use("download-mac-arm64", "Download for Mac (Apple silicon)");
+          arch(function (a) {
+            if (a === "x86") use("download-mac-x64", "Download for Mac (Intel)");
+          });
+        } else if (/Win/i.test(platform)) {
+          use("download-windows", "Download for Windows");
+          arch(function (a) {
+            if (a === "arm") use("download-windows-arm64", "Download for Windows (ARM)");
+          });
+        } else if (/Linux/i.test(platform)) {
+          use("download-linux-deb", "Download for Linux (.deb)");
+          arch(function (a) {
+            if (a === "arm") use("download-linux-deb-arm64", "Download for Linux (.deb, ARM)");
+          });
+        }
+      })();
+    </script>
   </body>
 </html>

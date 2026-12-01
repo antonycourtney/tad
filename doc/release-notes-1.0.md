@@ -1,6 +1,6 @@
 # Tad 1.0 release notes (draft)
 
-The text for the GitHub release, and for the website's Release Notes (`doc/site/index.html`) once 1.0 has a date. Issue numbers link to GitHub there. #278 (the last row under the scroll bar) and #170 (Ubuntu 22.04) can be added once they're checked on real machines.
+The text for the GitHub release, and for the website's release notes (`doc/site/release-notes.html`) once 1.0 has a date. Issue numbers link to GitHub there. #278 (the last row under the scroll bar) and #170 (Ubuntu 22.04) can be added once they're checked on real machines.
 
 ---
 

@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Tad release notes</title>
+    <meta name="description" content="What's new in each version of Tad, the free desktop viewer for CSV, Parquet and database files, from 1.0 back to 0.8 in 2017.">
+    <meta property="og:title" content="Tad release notes">
+    <meta property="og:image" content="https://www.tadviewer.com/images/tad-og.jpg">
+    <link rel="icon" type="image/png" href="images/tad-icon-64.png">
+    <link rel="apple-touch-icon" href="images/tad-icon-256.png">
+    <link rel="preload" href="fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="css/site.css">
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <header class="site-header">
+      <div class="wrap nav">
+        <a class="brand" href="./"><img src="images/tad-icon-64.png" alt="">Tad</a>
+        <nav aria-label="Site">
+          <a href="./#features" class="hide-sm">Features</a>
+          <a href="./#whats-new" class="hide-sm">What's new</a>
+          <a href="quickstart.html">Quick Start</a>
+          <a href="release-notes.html" class="hide-xs" aria-current="page">Release notes</a>
+          <a href="https://github.com/antonycourtney/tad" class="gh" aria-label="Tad on GitHub" title="Tad on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+          <a href="./#download" class="btn btn-primary btn-small">Download</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="wrap narrow notes">
+      <h1>Release notes</h1>
+      <p class="lede">What changed in each version of Tad. The downloads for every version are on the <a href="https://github.com/antonycourtney/tad/releases">Releases page</a> on GitHub.</p>
+      <ul class="toc" aria-label="Versions">
+        <li><a href="#v1.0.0">1.0.0</a></li>
+        <li><a href="#v0.14.0">0.14.0</a></li>
+        <li><a href="#v0.13.0">0.13.0</a></li>
+        <li><a href="#v0.12.0">0.12.0</a></li>
+        <li><a href="#v0.11.0">0.11.0</a></li>
+        <li><a href="#v0.10.1">0.10.1</a></li>
+        <li><a href="#v0.10.0">0.10.0</a></li>
+        <li><a href="#v0.9.0">0.9.0</a></li>
+        <li><a href="#v0.8.5">0.8.5</a></li>
+        <li><a href="#v0.8.4">0.8.4</a></li>
+        <li><a href="#v0.8.3">0.8.3</a></li>
+        <li><a href="#v0.8.2">0.8.2</a></li>
+        <li><a href="#v0.8.1">0.8.1</a></li>
+        <li><a href="#v0.8.0">0.8.0</a></li>
+      </ul>
+
+        <!-- From doc/release-notes-1.0.md. At the release: the date. -->
+        <section class="release" id="v1.0.0">
+          <h2>Tad 1.0.0</h2>
+          <p class="date">December 1, 2026</p>
+<p>Tad 1.0 is the biggest release since Tad began in 2017. It has a redesigned interface around a new grid. Pivots now go across the top as well as down the side, calculated columns and colors by value are new, and Tad runs on DuckDB 2.</p>
+<h3 id="whats-new-1">What's new</h3>
+<ul><li><strong>Pivot columns as well as rows.</strong> Pivot columns by Year, say, and each year gets a column of its own across the top, as in a spreadsheet's pivot table, with a total. The columns under <strong>Values</strong>, such as Sales, are summed up for each year. A value can be shown as the change, or the % change, from the year before.
+</li>
+<li><strong>Calculated columns.</strong> The formula bar takes a DuckDB expression, with suggestions, a check as you type and fixes for common mistakes. New column › in a header's menu has templates: date parts (year, quarter, month, weekday…), arithmetic with another column, ranges, text parts, and <strong>Times this row appears</strong>, for finding repeated rows. In a pivot, a ratio such as <code>Profit / Sales</code> can be aggregated <strong>Of the totals</strong>, <code>sum(Profit) / sum(Sales)</code>.
+</li>
+<li><strong>Colors by value.</strong> Seven palettes, set for a column or for every column of a type. A column can be colored by another column's values, and sorted by its colors.
+</li>
+<li><strong>Light and dark mode.</strong> Tad switches between them to match your system (<a href="https://github.com/antonycourtney/tad/issues/159">#159</a>).
+</li>
+<li><strong>A redesigned interface, around a new grid built for Tad.</strong> The row pivots, the column pivots and the sort order are together in <strong>Pivot and Sort</strong>, above the column list. A column's settings, such as its format, aggregation and colors, are in the list: expand it (›). To change a setting for several columns at once, select them first. In the table, each column's header has a menu (▾, or right-click). <strong>Edit › Copy with Headers</strong> copies the selection with its column names.
+</li>
+<li><strong>A new filter bar</strong> below the table, with a chip for each condition. A text column's values are listed with their counts, and <strong>Any column</strong> searches every text column at once.
+</li>
+<li><strong>Median and percentiles</strong> (P75, P95, P99) as aggregations (<a href="https://github.com/antonycourtney/tad/issues/297">#297</a>), and a <strong>percent</strong> number format.
+</li>
+<li><strong>Several files as one table:</strong> a dataset folder (Spark or Hive), a glob, or several files chosen at once (<a href="https://github.com/antonycourtney/tad/issues/261">#261</a>, <a href="https://github.com/antonycourtney/tad/issues/200">#200</a>, <a href="https://github.com/antonycourtney/tad/issues/274">#274</a>). Data can also be piped in: <code>some-command | tad</code> (<a href="https://github.com/antonycourtney/tad/issues/85">#85</a>).
+</li>
+<li><strong>Export the view as shown:</strong> a pivot's rows, in order, as CSV or Parquet (<a href="https://github.com/antonycourtney/tad/issues/144">#144</a>).
+</li>
+<li><strong>View › Reload</strong> (⌘R / Ctrl+R) reads a file again and keeps the view (<a href="https://github.com/antonycourtney/tad/issues/212">#212</a>).
+</li>
+<li><strong>A check for updates at launch</strong>, once a day, with a notice at the bottom of the window when there's a new version. Turn it off with <strong>Check for Updates at Launch</strong> in the Help menu (the Tad menu on macOS), or <code>TAD_NO_UPDATE_CHECK=1</code>.
+</li>
+<li><strong>A rewritten Quick Start</strong> (Help › Quick Start Guide).
+</li>
+<li><strong>Packages:</strong> ARM builds for Windows and Linux: an installer, a <code>.deb</code>, an <code>.rpm</code> and a <code>.tar.bz2</code> (<a href="https://github.com/antonycourtney/tad/issues/303">#303</a>). A portable Windows build (<a href="https://github.com/antonycourtney/tad/issues/76">#76</a>), and a redrawn Mac icon (<a href="https://github.com/antonycourtney/tad/issues/282">#282</a>).
+</li></ul>
+<h3 id="before-you-upgrade">Before you upgrade</h3>
+<ul><li><strong>Tad 1.0 needs macOS 13 Ventura (from 2022) or later.</strong> To see which version you have, choose <strong>Apple menu › About This Mac</strong>. On macOS 10.15 to 12, keep using Tad 0.14. Its <strong>Check for Updates</strong> offers 1.0 there, which won't open: answer No. If 1.0 is already installed, download Tad 0.14.0 from <a href="https://github.com/antonycourtney/tad/releases/tag/v0.14.0">its release page</a> and drag it to Applications, replacing 1.0.
+</li>
+<li><strong>The Linux package is now <code>tadviewer</code></strong> (<code>tadviewer_1.0.0_amd64.deb</code>, <code>tadviewer-1.0.0.x86_64.rpm</code>, and for ARM <code>tadviewer_1.0.0_arm64.deb</code>, <code>tadviewer-1.0.0.aarch64.rpm</code>). Installing it replaces 0.14's <code>tad</code> package. The command is still <code>tad</code> (<a href="https://github.com/antonycourtney/tad/issues/250">#250</a>).
+</li>
+<li><strong>Views saved by 1.0 can't be opened by 0.14</strong> or earlier, which use an older file format. 1.0 opens views saved by every earlier version, and warns about a file from a newer one.
+</li>
+<li><strong>The Rec column is now Row count</strong>, and is hidden when a table opens. Show it from the column list. Saved views that use Rec get Row count, and a table's own column named Rec, Rows or Row count is just one of its columns (<a href="https://github.com/antonycourtney/tad/issues/9">#9</a>).
+</li>
+<li><strong>Filters and NULL:</strong> "is not one of" and "doesn't contain" now keep rows where the column has no value, with a box to drop them. Before, they dropped those rows without saying so.
+</li>
+<li><strong>Comparing text alphabetically</strong> (&lt;, ≤, &gt;, ≥) is no longer offered. Saved views that use it filter as before, and show the condition as a chip that can be removed but not edited.
+</li>
+<li><strong>Numbers follow your region's separators</strong> (4.351,32 in Brazil, for example) (<a href="https://github.com/antonycourtney/tad/issues/175">#175</a>).
+</li>
+<li><strong>Shift-click on a column header selects columns.</strong> Sorting by more than one column is on the Sort shelf.
+</li>
+<li><strong>For code that uses aggtree:</strong> its internal columns are now named <code>_tad_…</code> (<code>_tad_depth</code>, <code>_tad_pivot</code>), so a table's own <code>_depth</code> or <code>_pivot</code> keeps its values (<a href="https://github.com/antonycourtney/tad/issues/292">#292</a>). <code>isInternalColumn</code> tells them apart.
+</li></ul>
+<h3 id="fixed-1">Fixed</h3>
+<ul><li><strong>Opening files:</strong> SQLite files open again, with their tables listed (<a href="https://github.com/antonycourtney/tad/issues/277">#277</a>, <a href="https://github.com/antonycourtney/tad/issues/67">#67</a>); a DuckDB file lists the tables of every schema (<a href="https://github.com/antonycourtney/tad/issues/248">#248</a>); files that aren't UTF-8 open, read as Latin-1 (<a href="https://github.com/antonycourtney/tad/issues/265">#265</a>); files bigger than DuckDB's memory spill to disk (<a href="https://github.com/antonycourtney/tad/issues/156">#156</a>, <a href="https://github.com/antonycourtney/tad/issues/187">#187</a>); column names that are SQL keywords or need quoting (<a href="https://github.com/antonycourtney/tad/issues/260">#260</a>); no download of DuckDB's httpfs at startup, so Tad opens behind a corporate proxy (<a href="https://github.com/antonycourtney/tad/issues/210">#210</a>); rows with extra fields (<a href="https://github.com/antonycourtney/tad/issues/119">#119</a>, <a href="https://github.com/antonycourtney/tad/issues/117">#117</a>); a folder named <code>key=value</code> no longer retypes a single file's columns (<a href="https://github.com/antonycourtney/tad/issues/286">#286</a>); newer DuckDB database files, brotli and lz4 Parquet, decimals, structs and lists (<a href="https://github.com/antonycourtney/tad/issues/219">#219</a>, <a href="https://github.com/antonycourtney/tad/issues/302">#302</a>, <a href="https://github.com/antonycourtney/tad/issues/249">#249</a>, <a href="https://github.com/antonycourtney/tad/issues/242">#242</a>, <a href="https://github.com/antonycourtney/tad/issues/273">#273</a>, <a href="https://github.com/antonycourtney/tad/issues/111">#111</a>, <a href="https://github.com/antonycourtney/tad/issues/139">#139</a>, <a href="https://github.com/antonycourtney/tad/issues/174">#174</a>, <a href="https://github.com/antonycourtney/tad/issues/189">#189</a>, <a href="https://github.com/antonycourtney/tad/issues/246">#246</a>).
+</li>
+<li><strong>Errors:</strong> a file that doesn't open offers Retry or Close Window, and says why (<a href="https://github.com/antonycourtney/tad/issues/305">#305</a>, <a href="https://github.com/antonycourtney/tad/issues/265">#265</a>). Fixed an EPIPE error (<a href="https://github.com/antonycourtney/tad/issues/279">#279</a>), and a crash or hang when quitting during a query.
+</li>
+<li><strong>Values:</strong> timestamps keep their micro- and nanoseconds (<a href="https://github.com/antonycourtney/tad/issues/221">#221</a>). Pivot labels use the column's format (<a href="https://github.com/antonycourtney/tad/issues/268">#268</a>). Filtering on decimals works (<a href="https://github.com/antonycourtney/tad/issues/130">#130</a>).
+</li>
+<li><strong>The grid and controls:</strong> a search in the column list (<a href="https://github.com/antonycourtney/tad/issues/23">#23</a>), columns that keep their place when shown again (<a href="https://github.com/antonycourtney/tad/issues/44">#44</a>), widths from the formatted values and the headers (<a href="https://github.com/antonycourtney/tad/issues/45">#45</a>, <a href="https://github.com/antonycourtney/tad/issues/194">#194</a>), group counts in the pivot column (<a href="https://github.com/antonycourtney/tad/issues/98">#98</a>), ⌘A and ⌘C (<a href="https://github.com/antonycourtney/tad/issues/127">#127</a>), long column names (<a href="https://github.com/antonycourtney/tad/issues/128">#128</a>), and histograms (<a href="https://github.com/antonycourtney/tad/issues/271">#271</a>). A change now interrupts a query that's out of date, instead of waiting behind it (<a href="https://github.com/antonycourtney/tad/issues/116">#116</a>, <a href="https://github.com/antonycourtney/tad/issues/132">#132</a>).
+</li>
+<li><strong>Starting Tad:</strong> options meant for Electron, such as <code>--no-sandbox</code>, no longer stop Tad with its usage message. A second <code>tad data.csv</code> while Tad runs opens the file in the folder it was typed in. A file named on the command line that can't be opened says so; before, nothing happened. On Linux, file managers offer Tad for CSV, TSV, Parquet, SQLite, DuckDB and <code>.tad</code> files, and the files they hand it open.
+</li>
+<li><strong>The app:</strong> one copy of Tad on macOS (<a href="https://github.com/antonycourtney/tad/issues/129">#129</a>), the Quick Start opening twice (<a href="https://github.com/antonycourtney/tad/issues/227">#227</a>), Hide and Services in the Tad menu (<a href="https://github.com/antonycourtney/tad/issues/122">#122</a>), About and Check for Updates on Windows and Linux (<a href="https://github.com/antonycourtney/tad/issues/72">#72</a>, <a href="https://github.com/antonycourtney/tad/issues/258">#258</a>), Help › Report a Problem opening GitHub issues (<a href="https://github.com/antonycourtney/tad/issues/63">#63</a>), and the portable Windows build offering a new version's download, as it can't install one. Dates and timestamps export to CSV as dates, not numbers (<a href="https://github.com/antonycourtney/tad/issues/217">#217</a>).
+</li></ul>
+        </section>
+
+        <section class="release" id="v0.14.0">
+          <h2>Tad 0.14.0</h2>
+          <p class="date">June 21, 2024</p>
+          <ul>
+            <li>Updated to DuckDB 1.0</li>
+            <li>Export filtered tables as Parquet (as well as CSV)</li>
+            <li>Fix bug with formatting numbers in scientific notation</li>
+            <li>Other minor bug fixes and dependent package upgrades</li>
+          </ul>
+        </section>
+
+        <section class="release" id="v0.13.0">
+          <h2>Tad 0.13.0</h2>
+          <p class="date">October 17, 2023</p>
+          <ul>
+            <li>Updated to latest DuckDB (0.9.1)</li>
+            <li>Better error handling when DuckDB extensions can't be downloaded to enable use behind corp firewalls</li>
+            <li>Interactive column histograms for numeric columns</li>
+            <li>Improved date / time rendering (by @hamilton)</li>
+            <li>Direct copy/paste to Excel and Google Sheets</li>
+            <li>String filters are now case insensitive</li>
+          </ul>
+        </section>
+
+        <section class="release" id="v0.12.0">
+          <h2>Tad 0.12.0</h2>
+          <p class="date">March 6, 2023</p>
+          <ul>
+            <li>Updated to latest DuckDB (0.7.1)</li>
+            <li>Binary releases now include native build for Apple Silicon (M1/M2)</li>
+            <li>Reloading an updated CSV/Parquet file will re-import the file (based on checking file modification time)</li>
+          </ul>
+        </section>
+
+        <section class="release" id="v0.11.0">
+          <h2>Tad 0.11.0</h2>
+          <p class="date">December 19, 2022</p>
+          <ul>
+            <li>Update to use latest DuckDB (0.6.1), Electron (22.0.0), React (18) and Blueprint</li>
+            <li>Enable automatic tooltips for long text columns</li>
+            <li>Treat filters as form so we can press enter to submit, by @gempir (<a href="https://github.com/antonycourtney/tad/pull/172">#172</a>)</li>
+            <li>Added content zoom modifiers, by @scmanjarrez (<a href="https://github.com/antonycourtney/tad/pull/182">#182</a>)</li>
+            <li>Internal / Experimental: Embeddable TadViewerPane React component</li>
+            <li>Internal: migrate from node-duckdb to <a href="https://github.com/motherduckdb/duckdb-async">duckdb-async</a></li>
+          </ul>
+        </section>
+
+        <section class="release" id="v0.10.1">
+          <h2>Tad 0.10.1</h2>
+          <p class="date">June 16, 2022</p>
+          <ul>
+            <li>No longer requires Admin rights to install on Windows (<a href="https://github.com/antonycourtney/tad/issues/96">#96</a>)</li>
+            <li>Built and tested on macOS 11 (Big Sur) and macOS 12 (Monterey) (<a href="https://github.com/antonycourtney/tad/issues/169">#169</a>)</li>
+            <li>Numbers are now right-aligned for easier visual scanning of magnitude (<a href="https://github.com/antonycourtney/tad/issues/166">#166</a>)</li>
+            <li>Separate menu options for "Open File..." and "Open Directory..." for better open dialog behavior on Windows and Linux</li>
+          </ul>
+        </section>
+
+        <section class="release" id="v0.10.0">
+          <h2>Tad 0.10.0</h2>
+          <p class="date">April 19, 2022</p>
+          <h3>New Features</h3>
+          <ul>
+            <li>Tad now uses <a href="https://duckdb.org/">DuckDB</a> instead of SQLite, enabling much better load times and interactive performance, especially for large data files.</li>
+            <li>Added direct support for Parquet and compressed CSV files.</li>
+            <li>Added a new <i>Data Sources</i> sidebar showing available tables, data files and folders, and allowing fast switching between them.</li>
+            <li>Tad can open DuckDB and SQLite Database files: <code>tad myDatabase.duckdb</code> or <code>tad myDatabase.sqlite</code></li>
+            <li>Ability to open filesystem directories directly for quick browsing and exploration of collections of tabular data files.</li>
+          </ul>
+          <h3>Internal Changes</h3>
+          <p>This release is a major restructuring and rewrite of the Tad internals:</p>
+          <ul>
+            <li>Implementation now structured as a <a href="https://lerna.js.org/">Lerna</a> monorepo, split into 12 sub-modules.</li>
+            <li>Implementation ported to TypeScript and UI code updated to React Hooks</li>
+            <li>Main pivot table React component (tadviewer) built as an independent module, enabling embedding in other applications</li>
+            <li>Experimental proof-of-concept packaging of Tad as a web app and a reference web server, illustrating how Tad could be deployed on the web.</li>
+            <li>Experimental proof-of-concept support for other database backends (Snowflake, BigQuery, AWS Athena)</li>
+          </ul>
+        </section>
+
+        <section class="release" id="v0.9.0">
+          <h2>Tad 0.9.0</h2>
+          <p class="date">November 25, 2018</p>
+          <h3>New Features</h3>
+          <ul>
+            <li>Export Filtered CSV - Export result of applying filters on original data set</li>
+          </ul>
+          <h3>Bug Fixes</h3>
+          <ul>
+            <li>Fix issue that prevented opening empty / null nodes in pivot tree</li>
+            <li>Correctly escape embedded HTML directives in CSV headers or data cells</li>
+            <li>Upgrade numerous internal dependencies (Electron, React, Blueprint, ...)</li>
+          </ul>
+        </section>
+
+        <section class="release" id="v0.8.5">
+          <h2>Tad 0.8.5</h2>
+          <p class="date">June 28, 2017</p>
+          <h3>New Features</h3>
+          <ul>
+            <li>European CSV support - support for <code>;</code> instead of <code>,</code> as field separator.</li>
+            <li>IN and NOT IN operators, with interactive search and auto-complete UI.</li>
+            <li>A <code>--no-headers</code> option for opening CSV files with no header row.</li>
+            <li>Scientific Notation as format option for real number column type.</li>
+          </ul>
+          <h3>Bug Fixes</h3>
+          <ul>
+            <li>Add missing negated operators (not equal, does not contain, etc.) to filter editor.</li>
+            <li>Fix issue with Copy operation picking up incorrect cell ranges.</li>
+            <li>Fix issue in file format when saving / loading per-column format info.</li>
+          </ul>
+        </section>
+
+        <section class="release" id="v0.8.4">
+          <h2>Tad 0.8.4</h2>
+          <p class="date">May 29, 2017</p>
+          <h3>New Features</h3>
+          <ul>
+            <li>Rudimentary filters - simple list of predicates combined with AND or OR</li>
+            <li>Simple rectangular range selection and copy to clipboard</li>
+            <li>Footer showing row count information: Total Rows, Filtered Rows, Current View</li>
+            <li>Cross-Platform: First release for macOS, Linux and Windows</li>
+            <li>Sample CSV file included with distribution, linked in Quick Start Guide.</li>
+          </ul>
+          <h3>Bug Fixes</h3>
+          <ul>
+            <li>Pivoting on columns containing backslashes now works.</li>
+            <li>Improve error reporting of SQLITE errors when creating table during import.</li>
+            <li>Allow filenames that are all digits.</li>
+            <li>Correct handling of duplicate column identifiers that differ in upper/lower case.</li>
+            <li>Replace auto-create of symbolic link in <code>/usr/local/bin</code> with self-serve instructions in quick start guide.</li>
+          </ul>
+        </section>
+
+        <section class="release" id="v0.8.3">
+          <h2>Tad 0.8.3</h2>
+          <p class="date">April 17, 2017</p>
+          <ul>
+            <li>Tad can now be used to explore saved sqlite3 database files. For example, to explore table <code>expenses</code> in sqlite db file <code>/data/accounts.sqlite</code>:
+              <pre><code>$ tad sqlite:///data/accounts.sqlite/expenses</code></pre>
+              (Note that there are 3 slashes following <code>sqlite:</code>)</li>
+          </ul>
+        </section>
+
+        <section class="release" id="v0.8.2">
+          <h2>Tad 0.8.2</h2>
+          <p class="date">April 12, 2017</p>
+          <ul>
+            <li>Fix critical bug in pivoting by non-text columns</li>
+          </ul>
+        </section>
+
+        <section class="release" id="v0.8.1">
+          <h2>Tad 0.8.1</h2>
+          <p class="date">April 9, 2017</p>
+          <h3>New Features</h3>
+          <ul>
+            <li>Add support for Tab Separated Value (.tsv) files</li>
+          </ul>
+          <h3>Bug Fixes</h3>
+          <ul>
+            <li>Fix numerous issues with scrollbars and resizing of main window</li>
+            <li>Better support for long column names / many columns</li>
+          </ul>
+        </section>
+
+        <section class="release" id="v0.8.0">
+          <h2>Tad 0.8.0</h2>
+          <p class="date">April 5, 2017</p>
+          <p>The first public release.</p>
+        </section>
+
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>Made by <a href="https://www.antonycourtney.com/">Antony Courtney</a> · MIT license</p>
+        <nav aria-label="More">
+          <a href="quickstart.html">Quick Start</a>
+          <a href="release-notes.html">Release notes</a>
+          <a href="https://github.com/antonycourtney/tad">GitHub</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>
