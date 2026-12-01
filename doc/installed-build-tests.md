@@ -228,10 +228,23 @@ On 2026-11-30 Antony asked for step 5, for ARM builds for Windows and Linux (#30
   - On GitHub's ARM machines: Ubuntu 24.04, the four containers, Windows and the Flatpak.
   - `Windows`, `Windows_installed`, `Linux`, `Linux_installed`, `Flatpak` and both macOS jobs.
 - **5. On Fedora, after the upgrade from 0.14's `.rpm`, removing Tad leaves `/opt/Tad` behind.** The upgrade itself now works: dnf exits 0, and the tests pass. But 0.14's `.rpm` doesn't own its directories, so when the upgrade removes it, the ones `tadviewer` doesn't have (the old `duckdb` and `reltab-bigquery` modules, 10 in all) stay behind, empty. Removing `tadviewer` later then can't remove `/opt/Tad`. Without the upgrade, removal leaves nothing (the ARM Fedora job).
-  - The fix is on the local branch `rpm-old-dirs` (c2fa4e9, not pushed), for Antony to merge or not. It adds a `%triggerpostun` on `tad < 1.0`, which runs once 0.14's files are gone and removes the empty directories under `/opt/Tad`. `tadviewer`'s own `.rpm`s have none.
+  - The fix was put on the branch `rpm-old-dirs` for Antony to merge or not; it was merged as 2a15f85 (below). It adds a `%triggerpostun` on `tad < 1.0`, which runs once 0.14's files are gone and removes the empty directories under `/opt/Tad`. `tadviewer`'s own `.rpm`s have none.
   - Built locally and run in emulated Intel Fedora: over 0.14 and then removed, nothing is left, and the same holds for a fresh install.
-  - Until it's merged, the Fedora container job stays red on master.
 - openSUSE has no upgrade to check. 0.14's `.rpm` requires packages by Fedora's names (`gtk3`, `libXScrnSaver`, `nss`, `libuuid`), so zypper can't install it.
 - **Time** (build 518):
   - each `Linux_containers` job takes 2–4 minutes for the whole flow;
   - the Linux build job 34 minutes, Windows 23, `Flatpak` 7.
+
+### Step 5: the fifth fix merged; every job passes (2026-11-30)
+
+Antony OK'd `rpm-old-dirs`, and master fast-forwarded to it (2a15f85). In build 520 and GitHub run 46565294345, every job passes.
+
+- **`Linux_containers`, on the Intel packages:**
+  - Fedora installs over 0.14's `.rpm` with no error, and Debian over 0.14's `.deb`.
+  - Each distribution passes 14 checks, with 2 skipped. Ubuntu 22.04 passes them twice, for the `.deb` and the `.tar.bz2`.
+  - Removal leaves nothing in all five.
+- **On GitHub's ARM machines:** Windows, Ubuntu 24.04, the four containers and the Flatpak.
+- **The rest:** `Windows`, `Windows_installed`, `Linux`, `Linux_installed`, `Flatpak` and both macOS jobs.
+- **Time** (build 520):
+  - each `Linux_containers` job takes 2–3 minutes;
+  - the Linux build job 34 minutes, Windows 24, `Flatpak` 8.
