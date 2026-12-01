@@ -53,13 +53,9 @@
         <section class="release" id="v1.0.0">
           <h2>Tad 1.0.0</h2>
           <p class="date">Release date to come</p>
-<p>Tad 1.0 is the biggest release since Tad began in 2017. It has a new interface around a new grid. Pivots now go across the top as well as down the side. Calculated columns and colors by value are new, Tad opens more kinds of data, and it runs on DuckDB 2.</p>
+<p>Tad 1.0 is the biggest release since Tad began in 2017. It has a redesigned interface around a new grid. Pivots now go across the top as well as down the side, calculated columns and colors by value are new, and Tad runs on DuckDB 2.</p>
 <h3 id="whats-new-1">What's new</h3>
-<ul><li><strong>A new interface.</strong> The View settings sidebar lists every column, with boxes to show it, pivot by it and sort by it. Above the list, <strong>Pivot and Sort</strong> shows the row pivots, the column pivots and the sort order: drag columns there, and drag them again to change their order. Expand a column in the list (›) for its settings, such as its format, aggregation and colors. To change a setting for several columns at once, select them first. In the table, each column's header has a menu (▾, or right-click).
-</li>
-<li><strong>A new grid</strong>, built for Tad. It scrolls smoothly through millions of rows and sizes columns to their contents. It shows a cut-off cell's whole text in a tooltip. Selected rows are tinted across the table. <strong>Edit › Copy with Headers</strong> copies the selection with its column names.
-</li>
-<li><strong>Pivot columns as well as rows.</strong> Pivot columns by Year, say, and each year gets a column of its own across the top, as in a spreadsheet's pivot table, with a total. The columns under <strong>Values</strong>, such as Sales, are summed up for each year. A value can be shown as the change, or the % change, from the year before.
+<ul><li><strong>Pivot columns as well as rows.</strong> Pivot columns by Year, say, and each year gets a column of its own across the top, as in a spreadsheet's pivot table, with a total. The columns under <strong>Values</strong>, such as Sales, are summed up for each year. A value can be shown as the change, or the % change, from the year before.
 </li>
 <li><strong>Calculated columns.</strong> The formula bar takes a DuckDB expression, with suggestions, a check as you type and fixes for common mistakes. New column › in a header's menu has templates: date parts (year, quarter, month, weekday…), arithmetic with another column, ranges, text parts, and <strong>Times this row appears</strong>, for finding repeated rows. In a pivot, a ratio such as <code>Profit / Sales</code> can be aggregated <strong>Of the totals</strong>, <code>sum(Profit) / sum(Sales)</code>.
 </li>
@@ -67,36 +63,28 @@
 </li>
 <li><strong>Light and dark mode.</strong> Tad switches between them to match your system (<a href="https://github.com/antonycourtney/tad/issues/159">#159</a>).
 </li>
-<li><strong>The filter bar</strong> below the table has a chip for each condition. A text column's values are listed with their counts. A number column's range is picked on a histogram. <strong>Any column</strong> searches every text column at once.
+<li><strong>A redesigned interface, around a new grid built for Tad.</strong> The row pivots, the column pivots and the sort order are together in <strong>Pivot and Sort</strong>, above the column list. A column's settings, such as its format, aggregation and colors, are in the list: expand it (›). To change a setting for several columns at once, select them first. In the table, each column's header has a menu (▾, or right-click). <strong>Edit › Copy with Headers</strong> copies the selection with its column names.
 </li>
-<li><strong>More ways to open data</strong> (<a href="https://github.com/antonycourtney/tad/issues/277">#277</a>, <a href="https://github.com/antonycourtney/tad/issues/67">#67</a>, <a href="https://github.com/antonycourtney/tad/issues/248">#248</a>, <a href="https://github.com/antonycourtney/tad/issues/261">#261</a>, <a href="https://github.com/antonycourtney/tad/issues/200">#200</a>, <a href="https://github.com/antonycourtney/tad/issues/274">#274</a>, <a href="https://github.com/antonycourtney/tad/issues/85">#85</a>):
-<ul><li>Every table of a DuckDB or SQLite file.
+<li><strong>A new filter bar</strong> below the table, with a chip for each condition. A text column's values are listed with their counts, and <strong>Any column</strong> searches every text column at once.
 </li>
-<li>Dataset folders (Spark and Hive), globs, and several files at once as one table.
+<li><strong>Median and percentiles</strong> (P75, P95, P99) as aggregations (<a href="https://github.com/antonycourtney/tad/issues/297">#297</a>), and a <strong>percent</strong> number format.
 </li>
-<li>Data piped in: <code>some-command | tad</code>.
+<li><strong>Several files as one table:</strong> a dataset folder (Spark or Hive), a glob, or several files chosen at once (<a href="https://github.com/antonycourtney/tad/issues/261">#261</a>, <a href="https://github.com/antonycourtney/tad/issues/200">#200</a>, <a href="https://github.com/antonycourtney/tad/issues/274">#274</a>). Data can also be piped in: <code>some-command | tad</code> (<a href="https://github.com/antonycourtney/tad/issues/85">#85</a>).
 </li>
-<li>Files that aren't UTF-8 (read as Latin-1, <a href="https://github.com/antonycourtney/tad/issues/265">#265</a>).
-</li></ul>
-</li>
-<li><strong>Large files.</strong> A 50-million-row CSV (5.9 GB) opens in 2.8 seconds on an M-series Mac with 64 GB. Files bigger than DuckDB's memory spill to disk (<a href="https://github.com/antonycourtney/tad/issues/156">#156</a>, <a href="https://github.com/antonycourtney/tad/issues/187">#187</a>).
-</li>
-<li><strong>Export the view as shown</strong> (a pivot's rows, in order) or the filtered rows, as CSV or Parquet (<a href="https://github.com/antonycourtney/tad/issues/144">#144</a>).
-</li>
-<li><strong>Median and percentiles</strong> (P75, P95, P99) as aggregations (<a href="https://github.com/antonycourtney/tad/issues/297">#297</a>). A <strong>percent</strong> number format.
+<li><strong>Export the view as shown:</strong> a pivot's rows, in order, as CSV or Parquet (<a href="https://github.com/antonycourtney/tad/issues/144">#144</a>).
 </li>
 <li><strong>View › Reload</strong> (⌘R / Ctrl+R) reads a file again and keeps the view (<a href="https://github.com/antonycourtney/tad/issues/212">#212</a>).
 </li>
-<li><strong>A check for updates</strong>, once a day, with a notice at the bottom of the window when there's a new version. Turn it off with <strong>Check for Updates at Launch</strong> in the Help menu (the Tad menu on macOS), or <code>TAD_NO_UPDATE_CHECK=1</code>.
+<li><strong>A check for updates at launch</strong>, once a day, with a notice at the bottom of the window when there's a new version. Turn it off with <strong>Check for Updates at Launch</strong> in the Help menu (the Tad menu on macOS), or <code>TAD_NO_UPDATE_CHECK=1</code>.
 </li>
-<li><strong>A new Quick Start</strong> (Help › Quick Start Guide).
+<li><strong>A rewritten Quick Start</strong> (Help › Quick Start Guide).
 </li>
-<li><strong>Packages:</strong> a portable Windows build (<a href="https://github.com/antonycourtney/tad/issues/76">#76</a>), and a redrawn Mac icon (<a href="https://github.com/antonycourtney/tad/issues/282">#282</a>).
+<li><strong>Packages:</strong> ARM builds for Windows and Linux: an installer, a <code>.deb</code>, an <code>.rpm</code> and a <code>.tar.bz2</code> (<a href="https://github.com/antonycourtney/tad/issues/303">#303</a>). A portable Windows build (<a href="https://github.com/antonycourtney/tad/issues/76">#76</a>), and a redrawn Mac icon (<a href="https://github.com/antonycourtney/tad/issues/282">#282</a>).
 </li></ul>
 <h3 id="before-you-upgrade">Before you upgrade</h3>
 <ul><li><strong>Tad 1.0 needs macOS 13 Ventura (from 2022) or later.</strong> To see which version you have, choose <strong>Apple menu › About This Mac</strong>. On macOS 10.15 to 12, keep using Tad 0.14. Its <strong>Check for Updates</strong> offers 1.0 there, which won't open: answer No. If 1.0 is already installed, download Tad 0.14.0 from <a href="https://github.com/antonycourtney/tad/releases/tag/v0.14.0">its release page</a> and drag it to Applications, replacing 1.0.
 </li>
-<li><strong>The Linux package is now <code>tadviewer</code></strong> (<code>tadviewer_1.0.0_amd64.deb</code>, <code>tadviewer-1.0.0.x86_64.rpm</code>). Installing it replaces 0.14's <code>tad</code> package. The command is still <code>tad</code> (<a href="https://github.com/antonycourtney/tad/issues/250">#250</a>).
+<li><strong>The Linux package is now <code>tadviewer</code></strong> (<code>tadviewer_1.0.0_amd64.deb</code>, <code>tadviewer-1.0.0.x86_64.rpm</code>, and for ARM <code>tadviewer_1.0.0_arm64.deb</code>, <code>tadviewer-1.0.0.aarch64.rpm</code>). Installing it replaces 0.14's <code>tad</code> package. The command is still <code>tad</code> (<a href="https://github.com/antonycourtney/tad/issues/250">#250</a>).
 </li>
 <li><strong>Views saved by 1.0 can't be opened by 0.14</strong> or earlier, which use an older file format. 1.0 opens views saved by every earlier version, and warns about a file from a newer one.
 </li>
@@ -113,7 +101,7 @@
 <li><strong>For code that uses aggtree:</strong> its internal columns are now named <code>_tad_…</code> (<code>_tad_depth</code>, <code>_tad_pivot</code>), so a table's own <code>_depth</code> or <code>_pivot</code> keeps its values (<a href="https://github.com/antonycourtney/tad/issues/292">#292</a>). <code>isInternalColumn</code> tells them apart.
 </li></ul>
 <h3 id="fixed-1">Fixed</h3>
-<ul><li><strong>Opening files:</strong> column names that are SQL keywords or need quoting (<a href="https://github.com/antonycourtney/tad/issues/260">#260</a>); no download of DuckDB's httpfs at startup, so Tad opens behind a corporate proxy (<a href="https://github.com/antonycourtney/tad/issues/210">#210</a>); rows with extra fields (<a href="https://github.com/antonycourtney/tad/issues/119">#119</a>, <a href="https://github.com/antonycourtney/tad/issues/117">#117</a>); a folder named <code>key=value</code> no longer retypes a single file's columns (<a href="https://github.com/antonycourtney/tad/issues/286">#286</a>); newer DuckDB database files, brotli and lz4 Parquet, decimals, structs and lists (<a href="https://github.com/antonycourtney/tad/issues/219">#219</a>, <a href="https://github.com/antonycourtney/tad/issues/302">#302</a>, <a href="https://github.com/antonycourtney/tad/issues/249">#249</a>, <a href="https://github.com/antonycourtney/tad/issues/242">#242</a>, <a href="https://github.com/antonycourtney/tad/issues/273">#273</a>, <a href="https://github.com/antonycourtney/tad/issues/111">#111</a>, <a href="https://github.com/antonycourtney/tad/issues/139">#139</a>, <a href="https://github.com/antonycourtney/tad/issues/174">#174</a>, <a href="https://github.com/antonycourtney/tad/issues/189">#189</a>, <a href="https://github.com/antonycourtney/tad/issues/246">#246</a>).
+<ul><li><strong>Opening files:</strong> SQLite files open again, with their tables listed (<a href="https://github.com/antonycourtney/tad/issues/277">#277</a>, <a href="https://github.com/antonycourtney/tad/issues/67">#67</a>); a DuckDB file lists the tables of every schema (<a href="https://github.com/antonycourtney/tad/issues/248">#248</a>); files that aren't UTF-8 open, read as Latin-1 (<a href="https://github.com/antonycourtney/tad/issues/265">#265</a>); files bigger than DuckDB's memory spill to disk (<a href="https://github.com/antonycourtney/tad/issues/156">#156</a>, <a href="https://github.com/antonycourtney/tad/issues/187">#187</a>); column names that are SQL keywords or need quoting (<a href="https://github.com/antonycourtney/tad/issues/260">#260</a>); no download of DuckDB's httpfs at startup, so Tad opens behind a corporate proxy (<a href="https://github.com/antonycourtney/tad/issues/210">#210</a>); rows with extra fields (<a href="https://github.com/antonycourtney/tad/issues/119">#119</a>, <a href="https://github.com/antonycourtney/tad/issues/117">#117</a>); a folder named <code>key=value</code> no longer retypes a single file's columns (<a href="https://github.com/antonycourtney/tad/issues/286">#286</a>); newer DuckDB database files, brotli and lz4 Parquet, decimals, structs and lists (<a href="https://github.com/antonycourtney/tad/issues/219">#219</a>, <a href="https://github.com/antonycourtney/tad/issues/302">#302</a>, <a href="https://github.com/antonycourtney/tad/issues/249">#249</a>, <a href="https://github.com/antonycourtney/tad/issues/242">#242</a>, <a href="https://github.com/antonycourtney/tad/issues/273">#273</a>, <a href="https://github.com/antonycourtney/tad/issues/111">#111</a>, <a href="https://github.com/antonycourtney/tad/issues/139">#139</a>, <a href="https://github.com/antonycourtney/tad/issues/174">#174</a>, <a href="https://github.com/antonycourtney/tad/issues/189">#189</a>, <a href="https://github.com/antonycourtney/tad/issues/246">#246</a>).
 </li>
 <li><strong>Errors:</strong> a file that doesn't open offers Retry or Close Window, and says why (<a href="https://github.com/antonycourtney/tad/issues/305">#305</a>, <a href="https://github.com/antonycourtney/tad/issues/265">#265</a>). Fixed an EPIPE error (<a href="https://github.com/antonycourtney/tad/issues/279">#279</a>), and a crash or hang when quitting during a query.
 </li>
