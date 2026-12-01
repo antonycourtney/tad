@@ -31,8 +31,12 @@ jobs:
         inputs:
           versionSpec: 22.x
         displayName: "Use node.js 22"
+      # sqlite3's install downloads a prebuilt binary. If that download fails, it
+      # compiles instead, which this image's Visual Studio (2026) doesn't allow
+      # (build 522). A retry gets past a failed download.
       - script: npm ci
         displayName: "Install npm workspace dependencies"
+        retryCountOnTaskFailure: 2
       - script: node tools/buildAll.js
         displayName: "Build all packages"
       - script: npm test
@@ -94,8 +98,10 @@ jobs:
           downloadPath: $(Agent.TempDirectory)
         displayName: "Download the Windows job's packages"
       # The tests need Playwright, and DuckDB for their test data; not Electron.
+      # A retry gets past a failed download of sqlite3's prebuilt binary (as above).
       - script: npm ci
         displayName: "Install npm workspace dependencies"
+        retryCountOnTaskFailure: 2
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" }
       # latest.yml lists both installers, as they are, and Tad's updater
       # picks each machine's own (the ARM one is tested on GitHub Actions,
