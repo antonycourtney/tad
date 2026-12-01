@@ -250,15 +250,32 @@
           <div>
             <h2>Hear about new versions</h2>
             <p>Join the Tad Users mailing list for announcements of new releases, and nothing else. Your address is never sold or shared.</p>
-            <!-- A plain post to MailChimp's own page, in a new tab: MailChimp's validation script
-                 (mc-validate.js) is blocked by Firefox's tracking protection (#88). -->
-            <form class="subscribe" action="https://antonycourtney.us11.list-manage.com/subscribe/post?u=4a062893d094fd95772ee9877&amp;id=4b00ee874b" method="post" target="_blank">
-              <label class="skip" for="mce-EMAIL">Email address</label>
-              <input type="email" name="EMAIL" id="mce-EMAIL" placeholder="you@example.com" autocomplete="email" required>
-              <!-- Real people leave this empty: it keeps bots off the list. -->
-              <div class="bot-field" aria-hidden="true"><input type="text" name="b_4a062893d094fd95772ee9877_4b00ee874b" tabindex="-1" value=""></div>
-              <button type="submit" class="btn btn-primary">Subscribe</button>
-            </form>
+            <!-- EmailOctopus draws its signup form here. Its script, with the Google reCAPTCHA that
+                 EmailOctopus requires, loads only when this section nears the screen, so the rest of
+                 the page doesn't wait for it. site.css restyles the form to match the site. -->
+            <div class="subscribe-slot" id="subscribe-slot"></div>
+            <script>
+              (function () {
+                var id = "f0d40bdc-ed53-11f1-8ade-5180031e6506";
+                var slot = document.getElementById("subscribe-slot");
+                function load() {
+                  var s = document.createElement("script");
+                  s.async = true;
+                  s.src = "https://eomail5.com/form/" + id + ".js";
+                  s.setAttribute("data-form", id);
+                  slot.appendChild(s);
+                }
+                if ("IntersectionObserver" in window) {
+                  var io = new IntersectionObserver(function (entries) {
+                    if (entries.some(function (e) { return e.isIntersecting; })) { io.disconnect(); load(); }
+                  }, { rootMargin: "800px 0px" });
+                  io.observe(slot);
+                } else {
+                  load();
+                }
+              })();
+            </script>
+            <noscript><p class="fine">The signup form needs JavaScript.</p></noscript>
           </div>
           <div>
             <h2>Problems and ideas</h2>
