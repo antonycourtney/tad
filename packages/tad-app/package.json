@@ -254,7 +254,9 @@
         "--directories",
         "/opt/Tad",
         "--rpm-trigger-before-uninstall",
-        "tad < 1.0: buildRes/rpm-before-0.14-removal.sh"
+        "tad < 1.0: buildRes/rpm-before-0.14-removal.sh",
+        "--rpm-trigger-after-target-uninstall",
+        "tad < 1.0: buildRes/rpm-after-0.14-removal.sh"
       ],
       "artifactName": "tadviewer-${version}.${arch}.${ext}"
     },
