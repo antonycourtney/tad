@@ -246,47 +246,10 @@ p { margin: 0 0 14px; }
 .after { margin-top: 28px; color: var(--text-2); }
 .after + .after { margin-top: 8px; }
 
-/* --- Mailing list, feedback --- */
+/* --- Feedback --- */
 
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
-.two p { color: var(--text-2); }
-.fine { font-size: 13.5px; color: var(--muted); margin-top: 12px; }
-
-/* EmailOctopus's signup form, drawn by its script into .subscribe-slot. Its own styles are
-   scoped to [data-form="…"]; these rules, more specific, make it an email box and a button
-   on one row, as the rest of the site's controls look. */
-.subscribe-slot { margin-top: 18px; min-height: 75px; }
-#contact [data-form].inline-container { max-width: 520px !important; }
-#contact [data-form] .form-container { margin: 0; max-width: none; }
-#contact [data-form] .emailoctopus-form-wrapper { margin-top: 0; }
-#contact [data-form] .main-form { justify-content: flex-start; align-items: stretch; gap: 10px; }
-#contact [data-form] [eo-form-fields-container] { flex: 1 1 220px; }
-#contact [data-form] .main-form .emailoctopus-form-row { flex: 1 1 auto; min-width: 0; margin: 0 !important; }
-#contact [data-form] .form-control {
-  width: 100%; height: auto; min-height: 44px; padding: 0 14px; border-radius: 9px;
-  border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
-  font: inherit; box-shadow: none;
-}
-#contact [data-form] .form-control::placeholder { color: var(--muted); }
-#contact [data-form] .form-control:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; box-shadow: none; }
-#contact [data-form] .main-form .btn {
-  flex: 0 0 auto; width: auto !important; margin: 0 !important;
-  min-height: 44px; padding: 0 20px; border-radius: 9px; border: 1px solid transparent;
-  font: inherit; font-size: 15.5px; font-weight: 600; line-height: 1;
-}
-#contact [data-form] .btn-primary { background: var(--accent); color: var(--on-accent); }
-#contact [data-form] .btn-primary:hover { background: var(--accent-strong); color: var(--on-accent); }
-#contact [data-form] .emailoctopus-success-message,
-#contact [data-form] .emailoctopus-error-message { text-align: left; color: var(--text-2) !important; }
-#contact [data-form] .emailoctopus-error-message:not(:empty) { margin-bottom: 10px; }
-#contact [data-form] .text-center { text-align: left; }
-#contact [data-form] .mastfoot { margin-top: 8px !important; }
-#contact [data-form] .mastfoot p {
-  width: auto !important; height: auto !important; padding: 0; overflow: visible;
-  background: none !important; text-indent: 0 !important;
-  font: inherit; font-size: 12.5px; line-height: 20px; color: var(--muted);
-}
-#contact [data-form] .mastfoot a { position: static; text-indent: 0 !important; color: var(--muted); font-size: inherit; font-weight: 500; text-decoration: underline; }
+.contact { max-width: 760px; }
+.contact p { color: var(--text-2); }
 
 /* --- Footer --- */
 
@@ -319,9 +282,8 @@ p { margin: 0 0 14px; }
 /* --- Narrow screens --- */
 
 @media (max-width: 900px) {
-  .grid3, .cards, .platforms, .two { grid-template-columns: 1fr; }
+  .grid3, .cards, .platforms { grid-template-columns: 1fr; }
   .grid3 { gap: 32px; }
-  .two { gap: 32px; }
   .also { grid-template-columns: 1fr; }
   .section { padding: 64px 0; }
 }

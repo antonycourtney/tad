@@ -246,41 +246,12 @@
       </section>
 
       <section id="contact" class="section">
-        <div class="wrap two">
-          <div>
-            <h2>Hear about new versions</h2>
-            <p>Join the Tad Users mailing list for announcements of new releases, and nothing else. Your address is never sold or shared.</p>
-            <!-- EmailOctopus draws its signup form here. Its script, with the Google reCAPTCHA that
-                 EmailOctopus requires, loads only when this section nears the screen, so the rest of
-                 the page doesn't wait for it. site.css restyles the form to match the site. -->
-            <div class="subscribe-slot" id="subscribe-slot"></div>
-            <script>
-              (function () {
-                var id = "f0d40bdc-ed53-11f1-8ade-5180031e6506";
-                var slot = document.getElementById("subscribe-slot");
-                function load() {
-                  var s = document.createElement("script");
-                  s.async = true;
-                  s.src = "https://eomail5.com/form/" + id + ".js";
-                  s.setAttribute("data-form", id);
-                  slot.appendChild(s);
-                }
-                if ("IntersectionObserver" in window) {
-                  var io = new IntersectionObserver(function (entries) {
-                    if (entries.some(function (e) { return e.isIntersecting; })) { io.disconnect(); load(); }
-                  }, { rootMargin: "800px 0px" });
-                  io.observe(slot);
-                } else {
-                  load();
-                }
-              })();
-            </script>
-            <noscript><p class="fine">The signup form needs JavaScript.</p></noscript>
-          </div>
-          <div>
+        <div class="wrap">
+          <div class="contact">
             <h2>Problems and ideas</h2>
             <p><a href="https://github.com/antonycourtney/tad/issues">Open an issue on GitHub</a>, or email <a href="mailto:tad-feedback@tadviewer.com">tad-feedback@tadviewer.com</a> if you'd rather. Email is best for anything private, such as a file you can't share publicly.</p>
             <p>In Tad, <strong>Help › Report a Problem or Suggest a Feature…</strong> takes you to GitHub.</p>
+            <p>Tad checks for new versions itself. To follow releases another way, choose <strong>Watch&nbsp;› Custom&nbsp;› Releases</strong> on <a href="https://github.com/antonycourtney/tad/releases">Tad's Releases page</a> on GitHub.</p>
           </div>
         </div>
       </section>

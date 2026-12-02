@@ -253,3 +253,8 @@ The page is a Bootstrap 3 template from 2017: a blue gradient, Lato, large round
   - the desktop entry listing its file types several times.
 
   The fixes were merged on your OK (9e1142d). Build 518 then found a fifth fault on Intel Fedora: after the upgrade from 0.14's `.rpm`, removing Tad left empty directories in `/opt/Tad`, because 0.14's package doesn't own its directories. Its fix was merged on your OK too (2a15f85). In build 520, every job passes, on Azure and on GitHub.
+
+### The mailing list, retired after 1.0 (2026-12-02)
+
+- The Tad Users mailing list was retired after 1.0. The update check at launch replaces it.
+- The website's signup form is gone. In its place, the section on problems and ideas says how to follow releases on GitHub.
