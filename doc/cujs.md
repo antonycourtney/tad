@@ -207,6 +207,7 @@ Rebuilds `packages/tad-app/csv/movie-grossByCountryDirector.tad`.
   - Sorted by amount, highest first.
   - Above the table, a chart of the amount by month: the total, then each of the biggest categories.
   - Opening a category shows which merchant drives it. Opening a merchant shows the one or two transactions that drive that.
+  - Double-clicking a month in a category's chart shows the transactions behind it.
 - **Operations:**
   1. Pivot rows by category, then merchant. Hide the other columns. Sort by amount, descending.
   2. Label leaf rows with description.
@@ -215,11 +216,13 @@ Rebuilds `packages/tad-app/csv/movie-grossByCountryDirector.tad`.
   5. New column: amount's share of its group. *(Proposed.)*
   6. Show the chart above the table. *(Proposed.)*
   7. Open the biggest category, then its biggest merchant.
+  8. Show the transactions behind the biggest category's biggest month. *(Proposed: a double-click on that month.)*
 - **Tests:**
   - Display settings that aren't colours: bars, shares and charts, and where their controls live.
   - Whether one setting serves every level of the tree, leaf rows included.
   - Negative amounts (refunds) in bars, shares and charts.
   - A column pivot used as a trend, where one chart reads better than 12 columns.
+  - Going from a chart to the rows behind it, and filtering from a chart.
 
 ## Walkthroughs
 
@@ -621,7 +624,7 @@ It costs 9 more actions, and it answers a second question in the same 8 columns.
 
 ## Bars, trends and a chart (round 4)
 
-Four display settings for journey 9. In the mock-up, the "Display" boards show them on the orders sample (two of them show bars, on Same and on Own scale): revenue by region › country, with bars, a share column, and revenue by month as one chart. Read region › country as category › merchant, revenue as amount, and customer as the description.
+Four display settings for journey 9. In the mock-up, the "Display" boards show them on the orders sample (two of them show bars, on Same and on Own scale): revenue by region › country, with bars, a share column, and revenue by month as one chart. Two more show the chart pane drilled into North, then into North › Sweden, with one order found in the table. Read region › country as category › merchant, revenue as amount, and customer as the description.
 
 How they work in the Direct design:
 - **Bars are one more swatch in the Colors row,** after "No colors", in the card and in the header menu. The list shows a bar glyph on the column's row, where a palette would show its swatch.
@@ -644,12 +647,43 @@ How they work in the Direct design:
 - **Two New column templates:**
   - On a date column, "Trend by month", first in the list. One pick makes the month column (or reuses one), pivots the columns by it, puts the sorted number column in Values (unless Values has one already), and shows it as one chart. The formula bar doesn't open.
   - On a number column, "Share of its group". It adds amount_share after amount: a row's share of its group, a group's share of the one above, and the top level's share of the total. It follows the pivot, so it isn't an SQL expression over rows, and it has no ƒx.
-- **The chart pane:** an Options switch, "Chart above the table". It's drawn from the pivot.
-  - With a column pivot, it shows small multiples of the first value across it: the total, then each top-level group (up to 5).
-  - Without one, it shows a bar for each top-level group.
-  - Its only controls are Same scale / Own scale and Hide chart. The table's filters, sort, pivot and values apply to it.
-  - Clicking a group's chart opens that group in the table.
+- **The chart pane:** an Options switch, "Chart above the table". It's drawn from the pivot, and the table's filters, sort, pivot and values apply to it.
+  - It has a place of its own in the pivot, shown as a trail in its header: "All regions › North". The review (2026-12-05) chose this, the prototype's way, over following the table, which can't say which of several open groups to draw.
+  - With a column pivot, it shows small multiples of the first value across it: the place's total, on a scale of its own, then each group under the place. With more than 5 groups, the first 4, then "Other · 6 countries".
+  - Without a column pivot, it shows a bar for each group under the place (up to 8, then Other).
+  - Below the last pivot level, it shows a dot for each row: across, the date the column pivot comes from (or the first date column); up, the value. Negative values are hollow dots. Without a date column, it shows a bar for each row.
+  - Clicking a group's name (it has a › after it) draws the groups under it, and opens that group in the table, so the two stay in step. Clicking a name in the trail goes back up. That doesn't close anything in the table.
+  - Clicking a dot finds its row: the table opens the groups above it and marks the row.
+  - If a filter or a new pivot leaves the place with no rows, the pane goes back to the top.
+  - Its only settings are Same scale / Own scale (for the small multiples) and Hide chart.
 - **A column explorer is Column histograms,** which Options has already.
+
+### Acting on the charts
+
+These rules follow the prototype. They add no settings, and they work the same in the chart pane and in a One chart column. A mark is a bar in a small chart, a month's bar in a One chart cell, a bar in the pane's bar chart, or a dot.
+
+**The rows behind a mark**
+- Double-clicking a mark opens every group on the way down to its rows. The table scrolls to the first of them and flashes them.
+- A month's bar is one month of a group, so double-clicking it also filters to that month (as below). Only that month's rows show.
+- Double-clicking "Other · N" does the same for every group in it.
+- In the table, a group row's right-click menu gets "Open all levels below" (and "Close all levels below" when any are open). Option-click on a group's triangle does the same, as in macOS outline views.
+
+**Filtering from a chart**
+- Clicking a month's bar, in the pane or in a One chart cell, adds a filter on the column the chart is drawn across: order_month = 2026-03. It goes in the filter bar like any other filter, and flashes as it appears.
+- Clicking the same bar again, or × on its chip, removes the filter. So does Esc, when no menu or popover is open.
+- Dragging across the bars of any small chart in the pane picks a range: order_month from 2026-02 to 2026-04.
+- **A chart keeps its own axis.** With a filter on order_month, a chart drawn across order_month still shows every month: the filtered ones as before, the rest faded, so another month is still there to click. Everything else follows the filter: the Total column, bars, shares, and charts drawn across anything else. The filter popover's histograms already work this way: each shows the rows that the other filters allow.
+- Clicking a bar in the pane's bar chart (a group, not a month) doesn't filter. The table scrolls to that group and flashes it.
+- Clicking a group's name never filters. It drills down (above).
+
+**Hover**
+- Hovering a mark, a table row or a group marks the same rows everywhere. Nothing changes: no filter, no scrolling.
+  - In the pane, the hovered rows' part of each bar is drawn darker over it. Hovering Sweden in the table shows Sweden's part of North's bars.
+  - In the table, the hovered group or row is tinted. When the mark is a month, that month is marked in every One chart cell.
+  - With Column histograms on, each histogram shows the hovered rows' part.
+- Moving along a One chart cell shows each month's value in a tooltip: "Sweden · 2026-03: 1,606".
+- A mark's tooltip gives more than its value: the number of rows, the share of the month (in the pane), the average month, and the change from the month before.
+- Most of this needs no query. A row's monthly values are already in its One chart cell. Where they aren't (there's no One chart column, or the hovered group isn't drawn), the query waits for a pause, as the filter bar's do (300 ms).
 
 ### Journey 9, walked
 
@@ -664,12 +698,14 @@ D is the Direct design as of round 3. "D + display" adds this round's controls.
 | Share of its group | not possible | 3: amount's header ▾, New column, Share of its group |
 | The chart above the table | not possible | 1: the Options switch |
 | Open the biggest category, then its biggest merchant | 2 | 2 |
-| **Total** | **18**, ~4 moves, for less of the view | **20**, 4 moves |
+| The transactions behind the biggest category's biggest month | 3 + k: a filter on that month, then open the category's other k merchants | 1: double-click that month in the category's One chart cell |
+| **Total** | **21 + k**, ~6 moves, for less of the view | **21**, 4 moves |
 | Data columns | 13: 12 months and the total | 3: the chart, the total and the share |
 
 - The trend is done before the columns are hidden, because its template is on date's header. Both header menus come first, then the list (with the card), the shelves, Options and the grid. That order gives 4 moves.
 - There are no mode changes and no hidden steps. The grid shows the result after each step.
-- Leaving out the share and the chart, D + display costs 16 actions against D's 18: the one-pick template saves 2.
+- Leaving out the share, the chart and the last step, D + display costs 16 actions against D's 18: the one-pick template saves 2.
+- **From a chart to its rows is one action.** In D, the last step is a filter condition (3 actions, in the filter bar), then opening each of the category's other merchants. A category of 6 merchants makes that 8, and finding the biggest month means comparing 12 colours. In D + display it's one double-click, in the grid where the step before ended. It also leaves a chip in the filter bar, which × removes.
 - **The first step a newcomer would search for is Bars.** Nothing says that bars are under Colors. The header menu's heading says "Bars or colors by value"; the card's row is still "Colors".
 - **The leaf rows answer the journey's question.** With bars on one scale, the merchant that drives a category has the longest bar, and its biggest transaction's bar is nearly as long as the merchant's, just under it. With Own scale (1 more action), it fills most of its rail. With D's colours, a leaf's colour compares it with every transaction in the file, so a merchant's biggest transaction may still be pale.
 - **12 month columns don't fit.** With the total and the row labels they come to about 1,550px, in a grid 1,060px wide (a 1,440px window with the sidebar open). One chart is 264px wide.
@@ -679,7 +715,7 @@ D is the Direct design as of round 3. "D + display" adds this round's controls.
 - **Journey 4, Superstore:** bars on Profit show the losses as hollow bars to the left of a zero line. Sales by year stays as columns, since its question compares years.
 - **Journey 6, CO₂:** "One chart" on the decade pivot turns 8 columns into 1 for 2 actions (the popover, then One chart). But the journey sorts by the 2020s, and a chart column can't be sorted. Switching back to Columns to sort is 2 more.
 - **Journey 8, Iowa:** view 3 (sales by year and month) can be one chart a year. The June and December peaks show as a shape in every row, instead of as colours across 12 columns.
-- **Journey 7, reading a view:** on one scale, bars need no rule: a longer bar is a bigger number, at any level. With Own, the rail says that each bar is a share, and the tooltip gives it ("47.6% of Sweden").
+- **Journey 7, reading a view:** on one scale, bars need no rule: a longer bar is a bigger number, at any level. With Own, the rail says that each bar is a share, and the tooltip gives it ("47.6% of Sweden"). A filter made from a chart is an ordinary chip in the filter bar, so the reader sees it. Whether the chart pane's place is saved with the view is open; if it isn't, a reader sees the top level.
 
 ### Findings
 
@@ -690,7 +726,10 @@ D is the Direct design as of round 3. "D + display" adds this round's controls.
 5. **The trend takes the Columns shelf.** "Trend by month" replaces any column pivot the view had, so a view can't have a trend and another column pivot. Making the trend a column of its own, apart from the shelf, would fix that, at the cost of a new kind of column.
 6. **A chart column can't be sorted.** Sorting by the latest month, or by growth, means switching back to Columns, and growth needs the existing gap (comparing pivoted columns).
 7. **Share of its group is a measure, not a column.** It follows the pivot, so it can't be filtered or used in a formula. It would be Tad's first column of this kind, and its row in the list needs to say what it is.
-8. **The chart pane only draws the table's first value and top level.** That keeps it free of settings of its own. Whether it should follow the table as groups open (showing an open group's merchants) is an open question.
+8. **The chart pane has a place of its own.** It draws the table's first value, at the place its trail shows. Following the table instead breaks down once several groups are open. The cost is two places to keep track of: clicking a name keeps them in step, but going back up the trail leaves the table open.
+9. **A chart keeps its own axis when it filters.** Without that rule, clicking March would leave every One chart cell with one bar, and no other month to click. It's new for the One chart column, though the filter popover's histograms already work this way. A pivot shown as Columns still loses the other months' columns, as any filter does.
+10. **A double-click on a month does two things:** it filters, and it opens groups. Both show, in the filter bar and in the table. × on the chip undoes the filter, but closing the groups takes "Close all levels below".
+11. **Hover is the one rule that depends on speed.** It needs nothing from the user, but it has to be fast to be worth having. Where the marks are already drawn it's free; elsewhere it waits for a pause.
 
 ## Gaps the journeys expose
 
