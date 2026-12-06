@@ -621,14 +621,17 @@ It costs 9 more actions, and it answers a second question in the same 8 columns.
 
 ## Bars, trends and a chart (round 4)
 
-Four display settings for journey 9. In the mock-up, the "Display" boards show them on the orders sample: revenue by region › country, with bars, a share column, and revenue by month as one chart. Read region › country as category › merchant, revenue as amount, and customer as the description.
+Four display settings for journey 9. In the mock-up, the "Display" boards show them on the orders sample (two of them show bars, on Same and on Own scale): revenue by region › country, with bars, a share column, and revenue by month as one chart. Read region › country as category › merchant, revenue as amount, and customer as the description.
 
 How they work in the Direct design:
 - **Bars are one more swatch in the Colors row,** after "No colors", in the card and in the header menu. The list shows a bar glyph on the column's row, where a palette would show its swatch.
-  - A group row's bar compares it with the other groups at its level, as colours' ranges do.
-  - A leaf row's bar is its share of its group, drawn on a thin rail that stands for the whole group. The transaction that drives a merchant fills most of its rail. This needs the column to sum; otherwise leaf rows compare with each other.
-  - With values below zero, a zero line appears and those bars are hollow. A share of a group whose total isn't above zero has no bar, only the number.
-  - Bars replace colours on that column. The By, Low → high and Center rows don't apply, so they go, and a note says how the bars are drawn.
+  - A Scale row follows Colors, and the header menu has the same choice under its swatches:
+    - **Same** (the default): one scale for every row, at every level, whatever is open. A row's bar fits inside its group's, so a merchant's biggest transaction sits just under the merchant, nearly as long. Leaf rows' bars are often very small.
+    - **Own:** each group's rows on the group's own scale. Every bar, at every level, is its share of its group, drawn on a thin rail that stands for the whole group. This needs the column to sum; otherwise each level has its own range.
+  - Either way a bar means one thing in every row, and a cell's tooltip gives its share ("47.6% of Sweden"). An earlier version mixed them: groups compared within their level, leaf rows showed shares.
+  - With values below zero, a zero line appears and those bars are hollow. With Own, a group whose total isn't above zero gives its rows no bar, only the number.
+  - Bars replace colours on that column. The By, Low → high and Center rows don't apply, so they go.
+  - The total row has no bar.
   - The column widens to fit the bar beside the number.
 - **A column pivot can be shown as one chart.** The Column headers popover gains "Show as: Columns | One chart".
   - With One chart, the value's block has one column with a small column chart in each row, then the Total column. Its header gives the first and last values ("2025-07 – 2026-06").
@@ -664,7 +667,7 @@ D is the Direct design as of round 3. "D + display" adds this round's controls.
 - There are no mode changes and no hidden steps. The grid shows the result after each step.
 - Leaving out the share and the chart, D + display costs 16 actions against D's 18: the one-pick template saves 2.
 - **The first step a newcomer would search for is Bars.** Nothing says that bars are under Colors. The header menu's heading says "Bars or colors by value"; the card's row is still "Colors".
-- **The leaf rows answer the journey's question.** With bars, the merchant that drives a category has the longest bar, and its biggest transaction fills most of its rail. With D's colours, a leaf's colour compares it with every transaction in the file, so a merchant's biggest transaction may still be pale.
+- **The leaf rows answer the journey's question.** With bars on one scale, the merchant that drives a category has the longest bar, and its biggest transaction's bar is nearly as long as the merchant's, just under it. With Own scale (1 more action), it fills most of its rail. With D's colours, a leaf's colour compares it with every transaction in the file, so a merchant's biggest transaction may still be pale.
 - **12 month columns don't fit.** With the total and the row labels they come to about 1,550px, in a grid 1,060px wide (a 1,440px window with the sidebar open). One chart is 264px wide.
 
 ### Other journeys
@@ -672,13 +675,13 @@ D is the Direct design as of round 3. "D + display" adds this round's controls.
 - **Journey 4, Superstore:** bars on Profit show the losses as hollow bars to the left of a zero line. Sales by year stays as columns, since its question compares years.
 - **Journey 6, CO₂:** "One chart" on the decade pivot turns 8 columns into 1 for 2 actions (the popover, then One chart). But the journey sorts by the 2020s, and a chart column can't be sorted. Switching back to Columns to sort is 2 more.
 - **Journey 8, Iowa:** view 3 (sales by year and month) can be one chart a year. The June and December peaks show as a shape in every row, instead of as colours across 12 columns.
-- **Journey 7, reading a view:** the bars add one rule a reader has to know: a group's bar compares within its level, but a leaf's is its share of its group. The rail and the tooltip ("47.6% of Sweden") are the only cues.
+- **Journey 7, reading a view:** on one scale, bars need no rule: a longer bar is a bigger number, at any level. With Own, the rail says that each bar is a share, and the tooltip gives it ("47.6% of Sweden").
 
 ### Findings
 
 1. **Bars in the Colors row cost no new control,** but may be hard to find. If testing shows that, the card's row could become "Colors and bars".
 2. **Bars and colours can't both be on one column.** That fits most views. Colouring a column's bars by another column's values would be the next step, if a journey needs it.
-3. **One column has two meanings for its bars:** groups compare with each other, and leaf rows show their share. The header's tooltip should say so, as it says a colour's range.
+3. **Bars have one meaning per setting.** The first version gave one column two: groups compared within their level, and leaf rows showed their share. The review (2026-12-05) chose one scale for every row as the default, with Same / Own as a choice. Same keeps leaf bars small; Own makes them easy to read but says "share", not "size".
 4. **Bars across a column pivot's copies need one scale.** Colours already have a range for each kind of column. With bars, the eye compares lengths from one month to the next, so the existing gap (one scale across a column's pivoted copies) matters more.
 5. **The trend takes the Columns shelf.** "Trend by month" replaces any column pivot the view had, so a view can't have a trend and another column pivot. Making the trend a column of its own, apart from the shelf, would fix that, at the cost of a new kind of column.
 6. **A chart column can't be sorted.** Sorting by the latest month, or by growth, means switching back to Columns, and growth needs the existing gap (comparing pivoted columns).
