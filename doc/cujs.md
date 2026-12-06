@@ -635,7 +635,11 @@ How they work in the Direct design:
   - The column widens to fit the bar beside the number.
 - **A column pivot can be shown as one chart.** The Column headers popover gains "Show as: Columns | One chart".
   - With One chart, the value's block has one column with a small column chart in each row, then the Total column. Its header gives the first and last values ("2025-07 – 2026-06").
-  - Each group row's chart is on its own scale, to show its shape. A leaf row shows its one bar, in its month, on its group's scale.
+  - A Scale row follows Show as, with the bars' two choices but the other default:
+    - **Own** (the default): each row's chart on its own scale, to show its shape. A leaf row has only one value, so its one bar, in its month, is on its group's scale.
+    - **Same:** every row on one scale, at every level, to compare sizes. Small groups and leaf rows come out nearly flat. The total row keeps a scale of its own.
+    - The review (2026-12-05) chose Own because a trend is about shape, while bars are about size.
+  - Clicking the chart column's header opens the popover beside the chart, so the chart stays in view.
   - The chart column can't be sorted. Values above or below, and the subtotals, don't apply, so they're hidden.
 - **Two New column templates:**
   - On a date column, "Trend by month", first in the list. One pick makes the month column (or reuses one), pivots the columns by it, puts the sorted number column in Values (unless Values has one already), and shows it as one chart. The formula bar doesn't open.
