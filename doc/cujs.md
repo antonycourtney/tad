@@ -1,8 +1,8 @@
 # Critical user journeys for the view controls
 
-A fixed set of tasks for judging designs of Tad's view controls: the sidebar, the header menu, the filter bar, and the proposed new columns, column pivots and colours.
+A fixed set of tasks for judging designs of Tad's view controls: the sidebar, the header menu, the filter bar, and the proposed new columns, column pivots, colours, bars and charts.
 
-Each journey describes a finished view and the operations that build it, without assuming any particular UI. To judge a design, walk each journey through it and count the costs below. The journeys use public data, so anyone can repeat them. Journey 1 rebuilds a report that ships with Tad.
+Each journey describes a finished view and the operations that build it, without assuming any particular UI. To judge a design, walk each journey through it and count the costs below. The journeys use public data, or (journey 9) a sample anyone can make, so anyone can repeat them. Journey 1 rebuilds a report that ships with Tad.
 
 ## Scoring
 
@@ -193,6 +193,33 @@ Rebuilds `packages/tad-app/csv/movie-grossByCountryDirector.tad`.
   - Data that needs care.
     - Research for this journey found that the current download repeats every August and September 2025 row; in view 3 that would show as a false peak.
     - Category names vary ("WHISKIES" and the like).
+
+### 9. Household spending: where did the money go?
+
+- **Who:** someone looking back over a year of their household's card spending: where it went, what drives each category, and what changed over the year. They may share the view with a partner.
+- **Data:** a synthetic year of household card transactions, about 2,000 rows: date, description, merchant, category, amount and account. Refunds are negative amounts. Any bank or card export has this shape, so anyone can make a sample like it.
+- **Finished view:**
+  - Rows: category › merchant, each transaction labelled by its description.
+  - Columns:
+    - amount, summed, with a bar in each cell;
+    - the amount's share of its group;
+    - the amount by month, as one small chart in each row.
+  - Sorted by amount, highest first.
+  - Above the table, a chart of the amount by month: the total, then each of the biggest categories.
+  - Opening a category shows which merchant drives it. Opening a merchant shows the one or two transactions that drive that.
+- **Operations:**
+  1. Pivot rows by category, then merchant. Hide the other columns. Sort by amount, descending.
+  2. Label leaf rows with description.
+  3. Show amount as bars. *(Proposed.)*
+  4. New column: the trend by month, from date. It pivots the columns by month and shows them as one chart. *(Proposed.)*
+  5. New column: amount's share of its group. *(Proposed.)*
+  6. Show the chart above the table. *(Proposed.)*
+  7. Open the biggest category, then its biggest merchant.
+- **Tests:**
+  - Display settings that aren't colours: bars, shares and charts, and where their controls live.
+  - Whether one setting serves every level of the tree, leaf rows included.
+  - Negative amounts (refunds) in bars, shares and charts.
+  - A column pivot used as a trend, where one chart reads better than 12 columns.
 
 ## Walkthroughs
 
@@ -592,10 +619,77 @@ It costs 9 more actions, and it answers a second question in the same 8 columns.
    - Should the source's row in the list say what it colours?
    - In journey 6's 80 columns, the By list needs search, as the column list has; the mock-up's plain menu wouldn't scale.
 
+## Bars, trends and a chart (round 4)
+
+Four display settings for journey 9. In the mock-up, the "Display" boards show them on the orders sample: revenue by region › country, with bars, a share column, and revenue by month as one chart. Read region › country as category › merchant, revenue as amount, and customer as the description.
+
+How they work in the Direct design:
+- **Bars are one more swatch in the Colors row,** after "No colors", in the card and in the header menu. The list shows a bar glyph on the column's row, where a palette would show its swatch.
+  - A group row's bar compares it with the other groups at its level, as colours' ranges do.
+  - A leaf row's bar is its share of its group, drawn on a thin rail that stands for the whole group. The transaction that drives a merchant fills most of its rail. This needs the column to sum; otherwise leaf rows compare with each other.
+  - With values below zero, a zero line appears and those bars are hollow. A share of a group whose total isn't above zero has no bar, only the number.
+  - Bars replace colours on that column. The By, Low → high and Center rows don't apply, so they go, and a note says how the bars are drawn.
+  - The column widens to fit the bar beside the number.
+- **A column pivot can be shown as one chart.** The Column headers popover gains "Show as: Columns | One chart".
+  - With One chart, the value's block has one column with a small column chart in each row, then the Total column. Its header gives the first and last values ("2025-07 – 2026-06").
+  - Each group row's chart is on its own scale, to show its shape. A leaf row shows its one bar, in its month, on its group's scale.
+  - The chart column can't be sorted. Values above or below, and the subtotals, don't apply, so they're hidden.
+- **Two New column templates:**
+  - On a date column, "Trend by month", first in the list. One pick makes the month column (or reuses one), pivots the columns by it, puts the sorted number column in Values (unless Values has one already), and shows it as one chart. The formula bar doesn't open.
+  - On a number column, "Share of its group". It adds amount_share after amount: a row's share of its group, a group's share of the one above, and the top level's share of the total. It follows the pivot, so it isn't an SQL expression over rows, and it has no ƒx.
+- **The chart pane:** an Options switch, "Chart above the table". It's drawn from the pivot.
+  - With a column pivot, it shows small multiples of the first value across it: the total, then each top-level group (up to 5).
+  - Without one, it shows a bar for each top-level group.
+  - Its only controls are Same scale / Own scale and Hide chart. The table's filters, sort, pivot and values apply to it.
+  - Clicking a group's chart opens that group in the table.
+- **A column explorer is Column histograms,** which Options has already.
+
+### Journey 9, walked
+
+D is the Direct design as of round 3. "D + display" adds this round's controls.
+
+| Operation | D | D + display |
+|---|---|---|
+| Pivot rows by category and merchant (Pivot boxes); hide date, description and account; sort by amount, descending | 7 | 7 |
+| Label leaf rows with description | 2 | 2 |
+| Amount: bars, or in D colours | 2: its name, a palette | 2: its name, Bars |
+| The trend by month | 5: date's header ▾, New column, Month, Add; drag the month to Columns | 3: date's header ▾, New column, Trend by month |
+| Share of its group | not possible | 3: amount's header ▾, New column, Share of its group |
+| The chart above the table | not possible | 1: the Options switch |
+| Open the biggest category, then its biggest merchant | 2 | 2 |
+| **Total** | **18**, ~4 moves, for less of the view | **20**, 4 moves |
+| Data columns | 13: 12 months and the total | 3: the chart, the total and the share |
+
+- The trend is done before the columns are hidden, because its template is on date's header. Both header menus come first, then the list (with the card), the shelves, Options and the grid. That order gives 4 moves.
+- There are no mode changes and no hidden steps. The grid shows the result after each step.
+- Leaving out the share and the chart, D + display costs 16 actions against D's 18: the one-pick template saves 2.
+- **The first step a newcomer would search for is Bars.** Nothing says that bars are under Colors. The header menu's heading says "Bars or colors by value"; the card's row is still "Colors".
+- **The leaf rows answer the journey's question.** With bars, the merchant that drives a category has the longest bar, and its biggest transaction fills most of its rail. With D's colours, a leaf's colour compares it with every transaction in the file, so a merchant's biggest transaction may still be pale.
+- **12 month columns don't fit.** With the total and the row labels they come to about 1,550px, in a grid 1,060px wide (a 1,440px window with the sidebar open). One chart is 264px wide.
+
+### Other journeys
+
+- **Journey 4, Superstore:** bars on Profit show the losses as hollow bars to the left of a zero line. Sales by year stays as columns, since its question compares years.
+- **Journey 6, CO₂:** "One chart" on the decade pivot turns 8 columns into 1 for 2 actions (the popover, then One chart). But the journey sorts by the 2020s, and a chart column can't be sorted. Switching back to Columns to sort is 2 more.
+- **Journey 8, Iowa:** view 3 (sales by year and month) can be one chart a year. The June and December peaks show as a shape in every row, instead of as colours across 12 columns.
+- **Journey 7, reading a view:** the bars add one rule a reader has to know: a group's bar compares within its level, but a leaf's is its share of its group. The rail and the tooltip ("47.6% of Sweden") are the only cues.
+
+### Findings
+
+1. **Bars in the Colors row cost no new control,** but may be hard to find. If testing shows that, the card's row could become "Colors and bars".
+2. **Bars and colours can't both be on one column.** That fits most views. Colouring a column's bars by another column's values would be the next step, if a journey needs it.
+3. **One column has two meanings for its bars:** groups compare with each other, and leaf rows show their share. The header's tooltip should say so, as it says a colour's range.
+4. **Bars across a column pivot's copies need one scale.** Colours already have a range for each kind of column. With bars, the eye compares lengths from one month to the next, so the existing gap (one scale across a column's pivoted copies) matters more.
+5. **The trend takes the Columns shelf.** "Trend by month" replaces any column pivot the view had, so a view can't have a trend and another column pivot. Making the trend a column of its own, apart from the shelf, would fix that, at the cost of a new kind of column.
+6. **A chart column can't be sorted.** Sorting by the latest month, or by growth, means switching back to Columns, and growth needs the existing gap (comparing pivoted columns).
+7. **Share of its group is a measure, not a column.** It follows the pivot, so it can't be filtered or used in a formula. It would be Tad's first column of this kind, and its row in the list needs to say what it is.
+8. **The chart pane only draws the table's first value and top level.** That keeps it free of settings of its own. Whether it should follow the table as groups open (showing an open group's merchants) is an open question.
+
 ## Gaps the journeys expose
 
 These are features the journeys need, whatever the design:
 - **A percentage format** (journeys 2, 4 and 5).
+- **A share of a group** (journey 9): a row's share of its group, and a group's of the one above. A percentage format alone can't give it, since what it divides by depends on the pivot. Round 4 proposes a template for it.
 - **Formulas over aggregates.** Margin = sum(Profit) / sum(Sales) differs from the average of each line's margin (journey 4). Tip percentage could reasonably be either (journey 5), so the user should be able to choose.
 - **Ordering a pivot's values** other than A–Z: days of the week in calendar order, and hours as numbers (journey 5).
 - **Sorting rows by a pivoted column,** for example countries by their 2020s value (journey 6).
