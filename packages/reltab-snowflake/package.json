@@ -21,7 +21,7 @@
   "license": "MIT",
   "dependencies": {
     "loglevel": "^1.8.0",
-    "snowflake-sdk": "^1.6.6"
+    "snowflake-sdk": "^3.4.1"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
