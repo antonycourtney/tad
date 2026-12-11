@@ -8,7 +8,7 @@ import * as fs from "fs";
 import * as fsPromises from "fs/promises";
 import { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
 import * as prettyHRTime from "pretty-hrtime";
-import { initS3 } from "./s3utils";
+import { initS3, initS3CredentialChain, isS3Path, s3AccessError } from "./s3utils";
 import { trackWork } from "./pendingWork";
 import { nonUnreservedKeywords, quoteIdent, sqlString } from "./sqlUtil";
 
@@ -405,8 +405,12 @@ export const importFile = async (
   const importStart = process.hrtime();
   const dbConn = await trackWork(() => db.connect());
   let fmt: FileFormat;
+  let noS3Credentials: string | undefined;
   try {
     await trackWork(() => initS3(dbConn), dbConn);
+    if (pathList(filePath).some(isS3Path)) {
+      noS3Credentials = await trackWork(() => initS3CredentialChain(db, dbConn), dbConn);
+    }
     const name = tableName ?? (await genTableName(dbConn, filePath));
     const { format, source, isGlob } = await importSource(filePath, opts.format);
     fmt = format;
@@ -422,6 +426,8 @@ export const importFile = async (
       await trackWork(() => dbConn.run(query), dbConn);
     }
     tableName = name;
+  } catch (err) {
+    throw s3AccessError(err, noS3Credentials);
   } finally {
     dbConn.closeSync();
   }
