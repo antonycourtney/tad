@@ -28,6 +28,7 @@ export type DataSourceProviderName =
   | "sqlite"
   | "snowflake"
   | "localfs"
+  | "s3"
   | "motherduck";
 
 export interface DataSourceId {
