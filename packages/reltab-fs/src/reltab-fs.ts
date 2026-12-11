@@ -127,7 +127,8 @@ export class FSDriver implements DbDriver {
       : path.basename(this.rootPath);
     const rootNode: DataSourceNode = {
       id: ".",
-      kind: this.isDir ? "Directory" : "File",
+      // (Amazon S3, all the buckets, is a source of its own: Data sources opens it only when it's all there is.)
+      kind: this.isS3Browse && displayName === s3BrowseDisplayName("s3://") ? "DataSource" : this.isDir ? "Directory" : "File",
       displayName,
       isContainer: this.isDir,
     };
