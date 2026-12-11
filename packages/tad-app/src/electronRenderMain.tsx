@@ -233,6 +233,10 @@ const init = async () => {
     // A file that doesn't open leaves the window empty: say why, and offer
     // Retry or Close Window (#265, #305).
     const openParams = (window as any).openParams as OpenParams | undefined;
+    // An empty window shows Data sources, from which to open something:
+    if (openParams === undefined || openParams.openType === "empty") {
+      await actions.setActivity("DataSource", stateRef);
+    }
     try {
       await openFromOpenParams(openParams, stateRef);
     } catch (err) {
