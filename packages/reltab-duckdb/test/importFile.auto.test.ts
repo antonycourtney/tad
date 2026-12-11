@@ -26,13 +26,15 @@ const write = (name: string, text: string) => {
   fs.writeFileSync(p, text);
   return p;
 };
-const writeParquet = async (p: string, sql: string) => {
+const writeFormat = async (format: string, p: string, sql: string) => {
   fs.mkdirSync(path.dirname(p), { recursive: true });
   const conn = await db.connect();
-  await conn.run(`COPY (${sql}) TO ${reltabDuckDB.sqlString(p)} (FORMAT parquet)`);
+  await conn.run(`COPY (${sql}) TO ${reltabDuckDB.sqlString(p)} (FORMAT ${format})`);
   conn.closeSync();
   return p;
 };
+const writeParquet = (p: string, sql: string) => writeFormat("parquet", p, sql);
+const writeAvro = (p: string, sql: string) => writeFormat("avro", p, sql);
 
 beforeAll(async () => {
   db = await DuckDBInstance.create(":memory:");
@@ -90,6 +92,42 @@ test("JSON and newline-delimited JSON (#86)", async () => {
   expect(await columns(a)).toEqual(["x:BIGINT", "s:VARCHAR"]);
   const b = await reltabDuckDB.importFile(db, write("b.ndjson", '{"x": 1}\n{"x": 2}\n{"x": 3}\n'));
   expect(await count(b)).toBe(3);
+});
+
+test("Avro files: one, by its contents, and a folder of them", async () => {
+  const a = await writeAvro(
+    path.join(dir, "events.avro"),
+    `SELECT 1::INTEGER AS id, 'it''s' AS name, {'x': 1, 'y': 'z'} AS nested, [1, 2] AS arr,
+       TIMESTAMP '2024-01-02 03:04:05.123456' AS ts
+     UNION ALL SELECT 2, NULL, NULL, [], NULL`
+  );
+  expect(reltabDuckDB.formatFromName(a)).toBe("avro");
+  const t = await reltabDuckDB.importFile(db, a);
+  expect(t.startsWith("events")).toBe(true);
+  expect(await columns(t)).toEqual([
+    "id:INTEGER",
+    "name:VARCHAR",
+    "nested:STRUCT(x INTEGER, y VARCHAR)",
+    "arr:INTEGER[]",
+    "ts:TIMESTAMP",
+  ]);
+  expect((await rows(`SELECT id, name FROM ${t} ORDER BY id`)).map((r) => [r["id"], r["name"]])).toEqual([
+    [1, "it's"],
+    [2, null],
+  ]);
+
+  // An Avro file whose name doesn't say:
+  const noExt = await writeAvro(path.join(dir, "events.bin"), "SELECT range AS i FROM range(4)");
+  expect(await reltabDuckDB.sniffFormat(noExt)).toBe("avro");
+  expect(await count(await reltabDuckDB.importFile(db, noExt))).toBe(4);
+
+  // A folder of them, as one table:
+  const folder = path.join(dir, "avro-parts");
+  await writeAvro(path.join(folder, "part-0.avro"), "SELECT range AS i FROM range(3)");
+  await writeAvro(path.join(folder, "part-1.avro"), "SELECT range AS i, 'x' AS extra FROM range(2)");
+  const f = await reltabDuckDB.importFile(db, folder);
+  expect(await count(f)).toBe(5);
+  expect(await columns(f)).toEqual(["i:BIGINT", "extra:VARCHAR"]);
 });
 
 test("a file's format from its contents when its name doesn't say (#299)", async () => {

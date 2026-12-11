@@ -1,5 +1,5 @@
 /**
- * Import data files (CSV, Parquet, JSON, Excel) into DuckDb.
+ * Import data files (CSV, Parquet, JSON, Avro, Excel) into DuckDb.
  */
 
 import * as log from "loglevel";
@@ -12,7 +12,7 @@ import { initS3 } from "./s3utils";
 import { trackWork } from "./pendingWork";
 import { nonUnreservedKeywords, quoteIdent, sqlString } from "./sqlUtil";
 
-export type FileFormat = "csv" | "parquet" | "json" | "excel";
+export type FileFormat = "csv" | "parquet" | "json" | "avro" | "excel";
 
 /** Options for reading a CSV file: each is one of DuckDB's read_csv parameters. */
 export interface CsvImportOptions {
@@ -55,6 +55,7 @@ const EXT_FORMATS: [string, FileFormat][] = [
   ["json.gz", "json"],
   ["jsonl.gz", "json"],
   ["ndjson.gz", "json"],
+  ["avro", "avro"],
   ["xlsx", "excel"],
   ["csv", "csv"],
   ["tsv", "csv"],
@@ -144,11 +145,14 @@ async function readHead(pathname: string, n: number): Promise<Buffer> {
   }
 }
 
-/** A local file's format from its first bytes: Parquet, Excel (a zip), JSON, or else CSV. */
+/** A local file's format from its first bytes: Parquet, Avro, Excel (a zip), JSON, or else CSV. */
 export async function sniffFormat(pathname: string): Promise<FileFormat> {
   const head = await readHead(pathname, 512);
   if (head.subarray(0, 4).toString("latin1") === "PAR1") {
     return "parquet";
+  }
+  if (head.subarray(0, 4).toString("latin1") === "Obj\u0001") {
+    return "avro"; // an Avro object container file
   }
   if (head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04) {
     return "excel";
@@ -195,7 +199,7 @@ async function dirFormat(dir: string, depth = 3): Promise<FileFormat | null> {
   for (const ent of ents) {
     if (ent.isFile() && !ent.name.startsWith(".") && !ent.name.startsWith("_")) {
       const fmt = formatFromName(ent.name);
-      if (fmt === "parquet" || fmt === "csv" || fmt === "json") {
+      if (fmt === "parquet" || fmt === "csv" || fmt === "json" || fmt === "avro") {
         return fmt;
       }
     }
@@ -217,6 +221,7 @@ const GLOB_EXT: { [f in FileFormat]: string } = {
   parquet: "parquet",
   csv: "csv",
   json: "json",
+  avro: "avro",
   excel: "xlsx",
 };
 
@@ -241,7 +246,7 @@ export async function importSource(
   if (st.isDirectory()) {
     const fmt = format ?? formatFromName(filePath) ?? (await dirFormat(filePath));
     if (fmt === null) {
-      throw new Error(`"${filePath}" has no CSV, Parquet or JSON files.`);
+      throw new Error(`"${filePath}" has no CSV, Parquet, JSON or Avro files.`);
     }
     return { format: fmt, source: path.join(filePath, "**", "*." + GLOB_EXT[fmt]), isGlob: true };
   }
@@ -315,7 +320,13 @@ const csvParams = (opts: CsvImportOptions): string[] => {
 };
 
 const readerSql = (format: FileFormat, source: string | string[], isGlob: boolean, params: string[]): string => {
-  const fn = { csv: "read_csv_auto", parquet: "read_parquet", json: "read_json_auto", excel: "read_xlsx" }[format];
+  const fn = {
+    csv: "read_csv_auto",
+    parquet: "read_parquet",
+    json: "read_json_auto",
+    avro: "read_avro",
+    excel: "read_xlsx",
+  }[format];
   // Several files are one table, with any Hive partitions' columns. A
   // single file is just itself: a folder named date=2024-01-01 above it
   // doesn't add or retype a column (#286).
