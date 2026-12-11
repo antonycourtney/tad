@@ -56,6 +56,12 @@ const PROVIDER_NAMES: Record<DataSourceProviderName, string> = {
 
 /** A top-level source's note: the folder it's in, or its engine. */
 const sourceNote = (id: DataSourceId): string => {
+  // An address (s3://bucket/folder/file.parquet): the folder's address, if it's below the bucket:
+  if (id.providerName === "localfs" && /^[a-z][a-z0-9+.-]*:\/\//i.test(id.resourceId)) {
+    const addr = id.resourceId.replace(/\/+$/, "");
+    const slash = addr.lastIndexOf("/");
+    return slash > addr.indexOf("://") + 2 ? addr.slice(0, slash) : "";
+  }
   if (id.providerName === "localfs") {
     const sep = id.resourceId.includes("\\") ? "\\" : "/";
     const parts = id.resourceId.split(sep);
@@ -138,6 +144,8 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
   const [children, setChildren] = useState<Map<string, TreeNode[]>>(new Map());
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState<Set<string>>(new Set());
+  // Why a folder's contents couldn't be listed (such as S3 without AWS credentials):
+  const [errors, setErrors] = useState<Map<string, string>>(new Map());
   const [search, setSearch] = useState("");
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const widthStyle = useSidebarWidthStyle();
@@ -146,9 +154,10 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
   const childrenRef = useRef(children);
   childrenRef.current = children;
 
-  const load = async (t: TreeNode): Promise<TreeNode[]> => {
+  // (fresh: list it again, as when a folder is opened, showing what was listed before meanwhile)
+  const load = async (t: TreeNode, fresh = false): Promise<TreeNode[]> => {
     const cached = childrenRef.current.get(t.key);
-    if (cached) {
+    if (cached && !fresh) {
       return cached;
     }
     setLoading((s) => new Set(s).add(t.key));
@@ -159,10 +168,19 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
         return { key: pathKey(path), dsc: t.dsc, path, node, depth: t.depth + 1 };
       });
       setChildren((m) => new Map(m).set(t.key, kids));
+      setErrors((m) => {
+        if (!m.has(t.key)) {
+          return m;
+        }
+        const next = new Map(m);
+        next.delete(t.key);
+        return next;
+      });
       return kids;
     } catch (err) {
       console.error("error loading data source children: ", err);
-      return [];
+      setErrors((m) => new Map(m).set(t.key, String((err as any)?.message ?? err)));
+      return cached ?? [];
     } finally {
       setLoading((s) => {
         const next = new Set(s);
@@ -174,7 +192,7 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
 
   const setExpanded = (t: TreeNode, expand: boolean) => {
     if (expand) {
-      load(t);
+      load(t, true);
     }
     setOpen((s) => {
       const next = new Set(s);
@@ -205,7 +223,8 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
               t = { key: pathKey(path), dsc, path, node, depth: 0 };
               known.current.set(k, t);
               added = true;
-              if (node.isContainer) {
+              // (A data source such as Amazon S3 opens by itself only when it's all there is.)
+              if (node.isContainer && (node.kind !== "DataSource" || ids.length === 1)) {
                 setExpanded(t, true);
               }
             }
@@ -228,22 +247,31 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
   // matches and the folders they're in.
   const q = search.trim().toLowerCase();
   const rows: TreeNode[] = [];
-  const matches = (t: TreeNode): boolean =>
-    t.node.displayName.toLowerCase().includes(q) ||
-    (children.get(t.key) ?? []).some(matches);
-  const walk = (ts: TreeNode[]) => {
+  const nameMatches = (t: TreeNode): boolean => t.node.displayName.toLowerCase().includes(q);
+  const matches = (t: TreeNode): boolean => nameMatches(t) || (children.get(t.key) ?? []).some(matches);
+  // The rows that open and close as they do without a search: those that
+  // match it, and everything in a folder that matches and is open (a bucket
+  // found by its name, say). The others are there for what's in them that
+  // matches, and are shown open.
+  const asUsual = new Set<string>();
+  const walk = (ts: TreeNode[], all: boolean) => {
     for (const t of ts) {
-      if (q !== "" && !matches(t)) {
+      if (!all && q !== "" && !matches(t)) {
         continue;
       }
       rows.push(t);
+      const usual = all || q === "" || nameMatches(t);
+      if (usual) {
+        asUsual.add(t.key);
+      }
       const kids = children.get(t.key);
-      if (kids && (q !== "" || open.has(t.key))) {
-        walk(kids);
+      if (kids && (!usual || open.has(t.key))) {
+        walk(kids, usual && (all || q !== ""));
       }
     }
   };
-  walk(roots);
+  walk(roots, false);
+  const isOpenRow = (t: TreeNode): boolean => (asUsual.has(t.key) ? open.has(t.key) : children.has(t.key));
 
   const openKey = openPath ? pathKey(openPath) : null;
   const current = rows.find((t) => t.key === focusKey) ?? rows.find((t) => t.key === openKey) ?? rows[0];
@@ -270,7 +298,7 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
       return;
     }
     const i = rows.indexOf(current);
-    const isOpen = q !== "" || open.has(current.key);
+    const isOpen = isOpenRow(current);
     switch (e.key) {
       case "ArrowDown":
         focusRow(rows[i + 1]);
@@ -292,7 +320,7 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
         }
         break;
       case "ArrowLeft":
-        if (current.node.isContainer && isOpen && q === "") {
+        if (current.node.isContainer && isOpen && asUsual.has(current.key)) {
           setExpanded(current, false);
         } else {
           const parent = rows
@@ -342,12 +370,25 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
             onKeyDown={handleKeyDown}
           >
             {rows.map((t) => {
-              const isOpen = q !== "" ? children.has(t.key) : open.has(t.key);
+              const isOpen = isOpenRow(t);
               const isCurrent = t.key === openKey;
               const note = t.depth === 0 ? sourceNote(t.path.sourceId) : "";
+              // Under an open folder: why it couldn't be listed, or that there's nothing in it to open:
+              const error = isOpen ? errors.get(t.key) : undefined;
+              const empty = isOpen && asUsual.has(t.key) && !loading.has(t.key) && children.get(t.key)?.length === 0;
+              const folderNote =
+                error !== undefined ? (
+                  <div role="none" className="tui-hint tui-dsfoldernote tui-dserror" style={{ paddingLeft: 4 + (t.depth + 1) * 14 }}>
+                    {error}
+                  </div>
+                ) : empty ? (
+                  <div role="none" className="tui-hint tui-dsfoldernote" style={{ paddingLeft: 4 + (t.depth + 1) * 14 }}>
+                    Nothing here that Tad opens.
+                  </div>
+                ) : null;
               return (
+                <React.Fragment key={t.key}>
                 <div
-                  key={t.key}
                   role="treeitem"
                   aria-level={t.depth + 1}
                   aria-expanded={t.node.isContainer ? isOpen : undefined}
@@ -364,7 +405,7 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
                     className={"tui-dschev" + (isOpen ? " tui-open" : "")}
                     aria-hidden="true"
                     onClick={(e) => {
-                      if (t.node.isContainer && q === "") {
+                      if (t.node.isContainer && asUsual.has(t.key)) {
                         e.stopPropagation();
                         setFocusKey(t.key);
                         setExpanded(t, !isOpen);
@@ -387,6 +428,8 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
                   ) : null}
                   {t.node.description ? <Description text={t.node.description} /> : null}
                 </div>
+                {folderNote}
+                </React.Fragment>
               );
             })}
             {roots.length > 0 && rows.length === 0 ? (

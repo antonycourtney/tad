@@ -21,6 +21,10 @@ import {
 } from "reltab";
 import * as reltabDuckDB from "reltab-duckdb";
 import { DuckDBDriver } from "reltab-duckdb";
+import { sdkCredentials } from "./s3client";
+import { isS3BrowsePath, listS3, s3BrowseDisplayName, s3FilePath } from "./s3browse";
+
+export { isS3BrowsePath } from "./s3browse";
 
 export const dataFileExtensions = reltabDuckDB.dataFileExtensions;
 export const { isGlobPath, isDatabaseFile, isPathList, makePathList, pathList } = reltabDuckDB;
@@ -74,6 +78,8 @@ export class FSDriver implements DbDriver {
   private isDir: boolean;
   // A remote path or a glob: one table, at rootPath itself:
   private isIPFS: boolean;
+  // S3 buckets, or a bucket or folder in S3, to browse (see s3browse.ts):
+  private isS3Browse: boolean;
   private importMap: ImportMap = {};
   private readonly displayName: string;
   readonly sourceId: DataSourceId;
@@ -89,6 +95,7 @@ export class FSDriver implements DbDriver {
     this.rootPath = rootPath;
     this.isDir = isDir;
     this.isIPFS = isIPFS;
+    this.isS3Browse = isDir && isS3BrowsePath(rootPath);
     this.displayName = rootPath;
     this.sourceId = { providerName: "localfs", resourceId: rootPath };
   }
@@ -114,19 +121,24 @@ export class FSDriver implements DbDriver {
 
   async getRootNode(): Promise<DataSourceNode> {
     const paths = pathList(this.rootPath);
-    const displayName =
-      paths.length > 1
-        ? `${path.basename(paths[0])} and ${paths.length - 1} more`
-        : path.basename(this.rootPath);
+    const displayName = this.isS3Browse
+      ? s3BrowseDisplayName(this.rootPath)
+      : paths.length > 1
+      ? `${path.basename(paths[0])} and ${paths.length - 1} more`
+      : path.basename(this.rootPath);
     const rootNode: DataSourceNode = {
       id: ".",
-      kind: this.isDir ? "Directory" : "File",
+      // (Amazon S3, all the buckets, is a source of its own: Data sources opens it only when it's all there is.)
+      kind: this.isS3Browse && displayName === s3BrowseDisplayName("s3://") ? "DataSource" : this.isDir ? "Directory" : "File",
       displayName,
       isContainer: this.isDir,
     };
     return rootNode;
   }
   getTargetPath(dsPath: DataSourcePath): string {
+    if (this.isS3Browse) {
+      return s3FilePath(this.rootPath, dsPath.path);
+    }
     return this.isIPFS
       ? this.rootPath
       : path.join(this.rootPath, ...dsPath.path);
@@ -136,6 +148,17 @@ export class FSDriver implements DbDriver {
    * `x.parquet/`, or one partitioned Hive style) is one table.
    */
   async getChildren(dsPath: DataSourcePath): Promise<DataSourceNode[]> {
+    if (this.isS3Browse) {
+      const entries = await listS3(this.rootPath, dsPath.path);
+      return entries
+        .filter((e) => e.isFolder || isDataFileName(e.name))
+        .map((e): DataSourceNode => ({
+          id: e.name,
+          kind: e.isFolder ? "Directory" : "File",
+          displayName: e.name,
+          isContainer: e.isFolder,
+        }));
+    }
     const targetPath = this.getTargetPath(dsPath);
     const dirEnts = await fs.promises.readdir(targetPath, {
       withFileTypes: true,
@@ -208,9 +231,19 @@ export class FSDriver implements DbDriver {
   }
 }
 
+/** A file Tad can open, by its name (for remote files, which can't be sniffed). */
+const isDataFileName = (name: string): boolean =>
+  reltabDuckDB.formatFromName(name) !== null || reltabDuckDB.isDatabaseFile(name);
+
 async function connectFileSource(
   pathname: string
 ): Promise<DataSourceConnection> {
+  // An S3 bucket or folder: browsed, listing its contents as they're opened:
+  if (isS3BrowsePath(pathname)) {
+    const dbc = await getDuckDBDriver();
+    const driver = new FSDriver(dbc, pathname, true, false);
+    return new DbDataSource(driver);
+  }
   if (isIPFSPath(pathname) || isGlobPath(pathname) || isPathList(pathname)) {
     const dbc = await getDuckDBDriver();
     const driver = new FSDriver(dbc, pathname, false, true);
@@ -241,3 +274,6 @@ const localfsDataSourceProvider: DataSourceProvider = {
 };
 
 registerProvider(localfsDataSourceProvider);
+
+// DuckDB's S3 credentials come from the AWS SDK, which finds them sooner (see s3client.ts):
+reltabDuckDB.setS3CredentialSource(sdkCredentials);

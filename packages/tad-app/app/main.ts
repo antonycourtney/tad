@@ -129,6 +129,16 @@ const initMainAsync = async (options: any): Promise<void> => {
   const ts = new ElectronTransportServer();
   serverInit(ts);
 
+  // With AWS credentials set for Tad, its S3 buckets are under Amazon S3 in
+  // Data sources (listed when that's opened: see reltab-fs's s3browse.ts):
+  if (process.env.AWS_PROFILE || process.env.AWS_ACCESS_KEY_ID) {
+    try {
+      await reltab.getConnection({ providerName: "localfs", resourceId: "s3://" });
+    } catch (err) {
+      log.warn("couldn't add Amazon S3 to the data sources: ", err);
+    }
+  }
+
   mainInitialized = true;
 };
 
