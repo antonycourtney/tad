@@ -2,6 +2,7 @@
  * Support routines for using s3 URLs with DuckDb.
  */
 import { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
+import { createHash } from "crypto";
 import * as log from "loglevel";
 import { sqlString } from "./sqlUtil";
 
@@ -78,41 +79,58 @@ export const setS3CredentialSource = (source: S3CredentialSource | null): void =
   credentialSource = source;
 };
 
-/** For each database: the credentials its secret has (as a fingerprint), and when to renew them. */
-const sourceStates = new WeakMap<
-  DuckDBInstance,
-  { fingerprint: string; defaultsOff: boolean; timer?: ReturnType<typeof setTimeout> }
->();
+/** A secret's credentials (as a fingerprint), and when to renew them. */
+interface SecretState {
+  fingerprint: string;
+  timer?: ReturnType<typeof setTimeout>;
+}
+
+/** For each database: its secrets' states, by name, and whether DuckDB's default credentials are off. */
+const sourceStates = new WeakMap<DuckDBInstance, { defaultsOff: boolean; secrets: Map<string, SecretState> }>();
+
+/** The secret for the default credentials, which DuckDB uses where no secret's scope matches. */
+const DEFAULT_SECRET = "tad_aws_credentials";
 
 /** Temporary credentials are renewed this long before they expire. */
 const RENEW_BEFORE_MS = 5 * 60_000;
 
-/** DuckDB's S3 secret, from the credential source: undefined, or why there are no credentials. */
+/**
+ * DuckDB's S3 secret, from a credential source: undefined, or why there are
+ * no credentials. With a scope (`s3://bucket/`), the secret is for that
+ * bucket only, and DuckDB uses it there rather than the default one.
+ */
 async function useCredentialSource(
   db: DuckDBInstance,
   dbConn: DuckDBConnection,
-  source: S3CredentialSource
+  source: S3CredentialSource,
+  scope?: string
 ): Promise<string | undefined> {
-  let state = sourceStates.get(db);
-  if (state === undefined) {
-    state = { fingerprint: "", defaultsOff: false };
-    sourceStates.set(db, state);
+  let dbState = sourceStates.get(db);
+  if (dbState === undefined) {
+    dbState = { defaultsOff: false, secrets: new Map() };
+    sourceStates.set(db, dbState);
   }
-  if (!state.defaultsOff) {
+  const secretName = scope === undefined ? DEFAULT_SECRET : scopedSecretName(scope);
+  let state = dbState.secrets.get(secretName);
+  if (state === undefined) {
+    state = { fingerprint: "" };
+    dbState.secrets.set(secretName, state);
+  }
+  if (!dbState.defaultsOff) {
     // With credentials or without, DuckDB needn't look for its own (see createChainSecret):
     try {
       await dbConn.run("SET GLOBAL aws_default_credentials = false");
     } catch (err) {
       log.debug("S3: aws_default_credentials not set (the aws extension didn't load): ", err);
     }
-    state.defaultsOff = true;
+    dbState.defaultsOff = true;
   }
   let creds: S3Credentials;
   try {
     creds = await source();
   } catch (err) {
     const reason = String((err as any)?.message ?? err).trim();
-    log.warn("S3: no AWS credentials found, so only public buckets will open: ", reason);
+    log.warn(`S3: no AWS credentials found${scope ? ` for ${scope}` : ", so only public buckets will open"}: `, reason);
     return reason;
   }
   const fingerprint = [creds.accessKeyId, creds.sessionToken ?? "", creds.region ?? ""].join("\n");
@@ -124,31 +142,76 @@ async function useCredentialSource(
     if (creds.region) {
       params.push(`REGION ${sqlString(creds.region)}`); // (a bucket elsewhere is found by following S3's redirect)
     }
-    await dbConn.run(`CREATE OR REPLACE TEMPORARY SECRET tad_aws_credentials (${params.join(", ")})`);
+    if (scope !== undefined) {
+      params.push(`SCOPE ${sqlString(scope)}`);
+    }
+    await dbConn.run(`CREATE OR REPLACE TEMPORARY SECRET ${secretName} (${params.join(", ")})`);
     state.fingerprint = fingerprint;
-    log.info("S3: using AWS credentials", creds.expiration ? `until ${creds.expiration.toISOString()}` : "");
+    log.info(
+      `S3: using AWS credentials${scope ? ` for ${scope}` : ""}`,
+      creds.expiration ? `until ${creds.expiration.toISOString()}` : ""
+    );
   }
   // A Parquet file's view reads S3 again for each query, so temporary
   // credentials are renewed before they expire, not only when a file opens:
   if (creds.expiration !== undefined) {
     clearTimeout(state.timer);
     const ms = Math.max(creds.expiration.getTime() - Date.now() - RENEW_BEFORE_MS, 60_000);
-    state.timer = setTimeout(() => renewCredentials(db, source), ms);
+    state.timer = setTimeout(() => renewCredentials(db, source, scope), ms);
     (state.timer as any).unref?.();
   }
   return undefined;
 }
 
-async function renewCredentials(db: DuckDBInstance, source: S3CredentialSource): Promise<void> {
+async function renewCredentials(db: DuckDBInstance, source: S3CredentialSource, scope?: string): Promise<void> {
   let conn: DuckDBConnection | undefined;
   try {
     conn = await db.connect();
-    await useCredentialSource(db, conn, source);
+    await useCredentialSource(db, conn, source, scope);
   } catch (err) {
     log.warn("S3: couldn't renew the AWS credentials: ", err);
   } finally {
     conn?.closeSync();
   }
+}
+
+/** A bucket's secret's name: tad_aws_ and the bucket's name, made an identifier. */
+const scopedSecretName = (scope: string): string => {
+  const bucket = scope.replace(/^s3:\/\//i, "").replace(/\/+$/, "");
+  const hash = createHash("sha1").update(scope).digest("hex").slice(0, 8);
+  return `tad_aws_${bucket.toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 40)}_${hash}`;
+};
+
+/** The buckets of some s3:// paths, as secrets' scopes (`s3://bucket/`). */
+export const s3BucketScopes = (paths: string[]): string[] => {
+  const scopes = new Set<string>();
+  for (const p of paths) {
+    const m = /^s3:\/\/([^/]+)/i.exec(p);
+    if (m !== null) {
+      scopes.add(`s3://${m[1]}/`);
+    }
+  }
+  return [...scopes];
+};
+
+/**
+ * Credentials for some s3:// paths from a source of their own (such as an
+ * AWS profile chosen for them), rather than the default ones: a secret for
+ * each of their buckets. Resolves to undefined, or why there are none.
+ */
+export async function initScopedS3Credentials(
+  db: DuckDBInstance,
+  dbConn: DuckDBConnection,
+  source: S3CredentialSource,
+  paths: string[]
+): Promise<string | undefined> {
+  for (const scope of s3BucketScopes(paths)) {
+    const reason = await useCredentialSource(db, dbConn, source, scope);
+    if (reason !== undefined) {
+      return reason;
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -206,11 +269,15 @@ const isAccessError = (err: unknown): boolean =>
  * An error opening an s3:// path, with what to do about it when it's an
  * access error and Tad found no credentials.
  */
-export function s3AccessError(err: unknown, noCredentialsReason: string | undefined): unknown {
+export function s3AccessError(err: unknown, noCredentialsReason: string | undefined, ownSource = false): unknown {
   if (noCredentialsReason === undefined || !isAccessError(err)) {
     return err;
   }
   const message = String((err as any)?.message ?? err);
+  if (ownSource) {
+    // (the source's reason says which credentials, and what to do)
+    return new Error(`${message}\n\n${noCredentialsReason}`);
+  }
   return new Error(
     `${message}\n\nTad found no AWS credentials for S3. Set AWS_PROFILE to a profile in ~/.aws/config ` +
       `(for an SSO profile, run \`aws sso login\` first), or set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY ` +

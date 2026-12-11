@@ -1,5 +1,13 @@
 import { DuckDBInstance } from "@duckdb/node-api";
-import { initS3, initS3CredentialChain, isS3Path, s3AccessError, setS3CredentialSource } from "../src/s3utils";
+import {
+  initS3,
+  initS3CredentialChain,
+  initScopedS3Credentials,
+  isS3Path,
+  s3AccessError,
+  s3BucketScopes,
+  setS3CredentialSource,
+} from "../src/s3utils";
 
 // What the code under test sees (Jest gives each test file its own copy of
 // process.env, so the AWS SDK inside DuckDB still sees the real one):
@@ -138,6 +146,60 @@ test("credentials from a credential source (reltab-fs's, from the AWS SDK): Duck
     } finally {
       conn2.closeSync();
     }
+  } finally {
+    setS3CredentialSource(null);
+    conn.closeSync();
+  }
+});
+
+test("credentials of their own for some buckets (an S3 connection's AWS profile): a secret scoped to each bucket", async () => {
+  expect(s3BucketScopes(["s3://b1/x/y.parquet", "s3://b1/z.csv", "s3://b2.dots/k", "/local/f.csv"])).toEqual([
+    "s3://b1/",
+    "s3://b2.dots/",
+  ]);
+  const creds = (id: string) => async () => ({
+    accessKeyId: id,
+    secretAccessKey: "secret",
+    sessionToken: "token",
+    expiration: new Date(Date.now() + 3600_000),
+    region: "us-west-2",
+  });
+  setS3CredentialSource(creds("AKIA_DEFAULT"));
+  const db = await DuckDBInstance.create(":memory:");
+  const conn = await db.connect();
+  // The secret DuckDB would use for a path:
+  const secretFor = async (path: string) => {
+    const r = await conn.runAndReadAll(`SELECT name FROM which_secret('${path}', 's3')`);
+    const rows = r.getRowObjectsJS();
+    return rows.length > 0 ? String(rows[0]["name"]) : null;
+  };
+  try {
+    expect(await initS3CredentialChain(db, conn)).toBeUndefined();
+    expect(await initScopedS3Credentials(db, conn, creds("AKIA_QA"), ["s3://qa-bucket/data/f.parquet"])).toBeUndefined();
+    expect(await secretFor("s3://qa-bucket/data/f.parquet")).toMatch(/^tad_aws_qa_bucket_[0-9a-f]{8}$/);
+    // (the scope is the bucket, with its "/": not other buckets whose names start the same)
+    expect(await secretFor("s3://qa-bucket2/f.parquet")).toBe("tad_aws_credentials");
+    expect(await secretFor("s3://other/f.parquet")).toBe("tad_aws_credentials");
+    const scoped = await conn.runAndReadAll(
+      "SELECT scope, secret_string FROM duckdb_secrets() WHERE name LIKE 'tad_aws_qa_bucket_%'"
+    );
+    const row = scoped.getRowObjectsJS()[0];
+    expect(String(row["secret_string"])).toMatch(/key_id=AKIA_QA/);
+    // The connection's credentials failing: the reason, and no secret for the bucket:
+    const reason = await initScopedS3Credentials(
+      db,
+      conn,
+      async () => {
+        throw new Error("AWS profile qa: the SSO session has expired");
+      },
+      ["s3://expired-bucket/f.parquet"]
+    );
+    expect(reason).toMatch(/SSO session has expired/);
+    expect(await secretFor("s3://expired-bucket/f.parquet")).toBe("tad_aws_credentials");
+    // The access error then says so, rather than the hint about AWS_PROFILE:
+    const err = s3AccessError(new Error("HTTP Error: HTTP GET error reading 's3://expired-bucket/f.parquet' (HTTP 403 Forbidden)"), reason, true) as Error;
+    expect(err.message).toMatch(/403[\s\S]*SSO session has expired/);
+    expect(err.message).not.toMatch(/Set AWS_PROFILE/);
   } finally {
     setS3CredentialSource(null);
     conn.closeSync();
