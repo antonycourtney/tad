@@ -21,6 +21,14 @@ Tad renders the table with its own grid, which draws only the rows and columns i
 
 The [Quick Start](doc/site/quickstart.html) (Help › Quick Start Guide in the app) walks through opening files, the column menu, filters, pivot tables, saving and export.
 
+## Files in S3
+
+Tad opens files in S3 by their URL:
+
+    $ tad s3://my-bucket/path/events.parquet
+
+For a private bucket, Tad uses your AWS credentials: `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (plus `AWS_SESSION_TOKEN` for temporary credentials) if they're set, or else the profile `AWS_PROFILE` names in `~/.aws/config` (the default profile if it's unset), with static keys, SSO (run `aws sso login` first) or a `credential_process`. On a Mac, an app opened from the Finder or the `tad` command doesn't get your shell's environment; `launchctl setenv AWS_PROFILE my-profile` sets it for apps opened after it.
+
 # Installing Tad
 
 The easiest way to install the Tad desktop app is to use a pre-packaged binary release, for macOS (Intel and Apple silicon), and Windows and Linux (Intel and ARM). See [the Tad website](https://www.tadviewer.com) for the latest release and download links, or go straight to the [releases](https://github.com/antonycourtney/tad/releases) page.
