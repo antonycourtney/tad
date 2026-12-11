@@ -3413,3 +3413,29 @@ body.tui-col-resize * {
 .tui-pop.tui-narrow.tui-colpop {
   width: 248px;
 }
+
+/* Under an open folder in Data sources: why it couldn't be listed, or that it's empty. */
+.tui-dsfoldernote {
+  padding-top: 2px;
+  padding-bottom: 4px;
+  padding-right: 4px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 12em;
+  overflow-y: auto;
+}
+
+.tui-dserror {
+  color: #b3261e;
+}
+
+.tad-dark .tui-dserror,
+.tui-dark .tui-dserror {
+  color: #ff8a80;
+}
+
+.tui-dspanel .tui-dsopenloc {
+  flex: none;
+  align-self: flex-start;
+}

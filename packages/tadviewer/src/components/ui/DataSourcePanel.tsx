@@ -30,6 +30,8 @@ export interface DataSourcePanelProps {
   stateRef: StateRef<AppState>;
   /** The open table or file. */
   openPath: DataSourcePath | null;
+  /** Shows File › Open Location's dialog; without it, there's no button for it. */
+  onOpenLocation?: () => void;
 }
 
 interface TreeNode {
@@ -56,6 +58,12 @@ const PROVIDER_NAMES: Record<DataSourceProviderName, string> = {
 
 /** A top-level source's note: the folder it's in, or its engine. */
 const sourceNote = (id: DataSourceId): string => {
+  // An address (s3://bucket/folder/file.parquet): the folder's address, if it's below the bucket:
+  if (id.providerName === "localfs" && /^[a-z][a-z0-9+.-]*:\/\//i.test(id.resourceId)) {
+    const addr = id.resourceId.replace(/\/+$/, "");
+    const slash = addr.lastIndexOf("/");
+    return slash > addr.indexOf("://") + 2 ? addr.slice(0, slash) : "";
+  }
   if (id.providerName === "localfs") {
     const sep = id.resourceId.includes("\\") ? "\\" : "/";
     const parts = id.resourceId.split(sep);
@@ -133,11 +141,14 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
   expanded,
   stateRef,
   openPath,
+  onOpenLocation,
 }) => {
   const [roots, setRoots] = useState<TreeNode[]>([]);
   const [children, setChildren] = useState<Map<string, TreeNode[]>>(new Map());
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState<Set<string>>(new Set());
+  // Why a folder's contents couldn't be listed (such as S3 without AWS credentials):
+  const [errors, setErrors] = useState<Map<string, string>>(new Map());
   const [search, setSearch] = useState("");
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const widthStyle = useSidebarWidthStyle();
@@ -146,9 +157,10 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
   const childrenRef = useRef(children);
   childrenRef.current = children;
 
-  const load = async (t: TreeNode): Promise<TreeNode[]> => {
+  // (fresh: list it again, as when a folder is opened, showing what was listed before meanwhile)
+  const load = async (t: TreeNode, fresh = false): Promise<TreeNode[]> => {
     const cached = childrenRef.current.get(t.key);
-    if (cached) {
+    if (cached && !fresh) {
       return cached;
     }
     setLoading((s) => new Set(s).add(t.key));
@@ -159,10 +171,19 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
         return { key: pathKey(path), dsc: t.dsc, path, node, depth: t.depth + 1 };
       });
       setChildren((m) => new Map(m).set(t.key, kids));
+      setErrors((m) => {
+        if (!m.has(t.key)) {
+          return m;
+        }
+        const next = new Map(m);
+        next.delete(t.key);
+        return next;
+      });
       return kids;
     } catch (err) {
       console.error("error loading data source children: ", err);
-      return [];
+      setErrors((m) => new Map(m).set(t.key, String((err as any)?.message ?? err)));
+      return cached ?? [];
     } finally {
       setLoading((s) => {
         const next = new Set(s);
@@ -174,7 +195,7 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
 
   const setExpanded = (t: TreeNode, expand: boolean) => {
     if (expand) {
-      load(t);
+      load(t, true);
     }
     setOpen((s) => {
       const next = new Set(s);
@@ -205,7 +226,8 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
               t = { key: pathKey(path), dsc, path, node, depth: 0 };
               known.current.set(k, t);
               added = true;
-              if (node.isContainer) {
+              // (A data source such as Amazon S3 opens by itself only when it's all there is.)
+              if (node.isContainer && (node.kind !== "DataSource" || ids.length === 1)) {
                 setExpanded(t, true);
               }
             }
@@ -345,9 +367,22 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
               const isOpen = q !== "" ? children.has(t.key) : open.has(t.key);
               const isCurrent = t.key === openKey;
               const note = t.depth === 0 ? sourceNote(t.path.sourceId) : "";
+              // Under an open folder: why it couldn't be listed, or that there's nothing in it to open:
+              const error = isOpen ? errors.get(t.key) : undefined;
+              const empty = isOpen && q === "" && !loading.has(t.key) && children.get(t.key)?.length === 0;
+              const folderNote =
+                error !== undefined ? (
+                  <div role="none" className="tui-hint tui-dsfoldernote tui-dserror" style={{ paddingLeft: 4 + (t.depth + 1) * 14 }}>
+                    {error}
+                  </div>
+                ) : empty ? (
+                  <div role="none" className="tui-hint tui-dsfoldernote" style={{ paddingLeft: 4 + (t.depth + 1) * 14 }}>
+                    Nothing here that Tad opens.
+                  </div>
+                ) : null;
               return (
+                <React.Fragment key={t.key}>
                 <div
-                  key={t.key}
                   role="treeitem"
                   aria-level={t.depth + 1}
                   aria-expanded={t.node.isContainer ? isOpen : undefined}
@@ -387,6 +422,8 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
                   ) : null}
                   {t.node.description ? <Description text={t.node.description} /> : null}
                 </div>
+                {folderNote}
+                </React.Fragment>
               );
             })}
             {roots.length > 0 && rows.length === 0 ? (
@@ -396,6 +433,11 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
             ) : null}
           </div>
           <div className="tui-hint">Click a table or file to open it.</div>
+          {onOpenLocation ? (
+            <button type="button" className="tui-btn tui-dsopenloc" onClick={onOpenLocation}>
+              Open a location (S3, web)…
+            </button>
+          ) : null}
         </div>
       </div>
     </aside>
