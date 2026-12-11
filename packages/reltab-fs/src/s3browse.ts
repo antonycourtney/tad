@@ -77,6 +77,28 @@ export interface S3Entry {
 export const S3_MAX_ENTRIES = 10_000;
 
 let clientPromise: Promise<S3Client> | null = null;
+let anonymousClientPromise: Promise<S3Client> | null = null;
+
+/** For a public bucket, when there are no credentials: requests that aren't signed. */
+const anonymousS3Client = (): Promise<S3Client> => {
+  if (anonymousClientPromise === null) {
+    anonymousClientPromise = (async () => {
+      const { S3Client } = await import("@aws-sdk/client-s3");
+      const region = await (await s3Client()).config.region();
+      // (Empty credentials, so the SDK doesn't look for any, and a signer that leaves requests as they are.)
+      return new S3Client({
+        region,
+        followRegionRedirects: true,
+        credentials: { accessKeyId: "", secretAccessKey: "" },
+        signer: { sign: async (request) => request },
+      });
+    })();
+  }
+  return anonymousClientPromise;
+};
+
+const isNoCredentialsError = (err: unknown): boolean =>
+  /CredentialsProviderError|Could not load credentials/i.test(`${(err as any)?.name ?? ""} ${(err as any)?.message ?? err}`);
 
 const s3Client = (): Promise<S3Client> => {
   if (clientPromise === null) {
@@ -151,33 +173,43 @@ export const listS3Buckets = async (): Promise<string[]> => {
 
 /** A folder's subfolders, then its files (the first S3_MAX_ENTRIES). */
 export const listS3Folder = async (bucket: string, prefix: string): Promise<S3Entry[]> => {
+  try {
+    return await listFolderWith(await s3Client(), bucket, prefix);
+  } catch (err) {
+    if (isNoCredentialsError(err)) {
+      try {
+        return await listFolderWith(await anonymousS3Client(), bucket, prefix);
+      } catch {
+        // (not a public bucket: the first error says what to do)
+      }
+    }
+    throw s3ListError(err, `s3://${bucket}/${prefix}`);
+  }
+};
+
+const listFolderWith = async (client: S3Client, bucket: string, prefix: string): Promise<S3Entry[]> => {
   const { ListObjectsV2Command } = await import("@aws-sdk/client-s3");
   const folders: S3Entry[] = [];
   const files: S3Entry[] = [];
-  try {
-    const client = await s3Client();
-    let token: string | undefined = undefined;
-    do {
-      const out: any = await client.send(
-        new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, Delimiter: "/", ContinuationToken: token })
-      );
-      for (const p of out.CommonPrefixes ?? []) {
-        const name = (p.Prefix ?? "").slice(prefix.length).replace(/\/$/, "");
-        if (name !== "") {
-          folders.push({ name, isFolder: true });
-        }
+  let token: string | undefined = undefined;
+  do {
+    const out: any = await client.send(
+      new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, Delimiter: "/", ContinuationToken: token })
+    );
+    for (const p of out.CommonPrefixes ?? []) {
+      const name = (p.Prefix ?? "").slice(prefix.length).replace(/\/$/, "");
+      if (name !== "") {
+        folders.push({ name, isFolder: true });
       }
-      for (const o of out.Contents ?? []) {
-        const name = (o.Key ?? "").slice(prefix.length);
-        if (name !== "") {
-          files.push({ name, isFolder: false });
-        }
+    }
+    for (const o of out.Contents ?? []) {
+      const name = (o.Key ?? "").slice(prefix.length);
+      if (name !== "") {
+        files.push({ name, isFolder: false });
       }
-      token = out.IsTruncated ? out.NextContinuationToken : undefined;
-    } while (token !== undefined && folders.length + files.length < S3_MAX_ENTRIES);
-  } catch (err) {
-    throw s3ListError(err, `s3://${bucket}/${prefix}`);
-  }
+    }
+    token = out.IsTruncated ? out.NextContinuationToken : undefined;
+  } while (token !== undefined && folders.length + files.length < S3_MAX_ENTRIES);
   return folders.concat(files);
 };
 
