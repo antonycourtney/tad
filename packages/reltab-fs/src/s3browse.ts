@@ -7,6 +7,7 @@
  * (an SSO profile included), or AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.
  */
 import type { S3Client } from "@aws-sdk/client-s3";
+import type { S3Credentials } from "reltab-duckdb";
 
 /** A bucket or folder to browse: `s3://`, `s3://bucket`, `s3://bucket/folder/`. Not a file or a pattern. */
 export const isS3BrowsePath = (pathname: string): boolean => {
@@ -98,6 +99,22 @@ const s3Client = (): Promise<S3Client> => {
     })();
   }
   return clientPromise;
+};
+
+/**
+ * AWS credentials for DuckDB, from the AWS SDK (see reltab-duckdb's
+ * setS3CredentialSource): the same ones the listing uses, quickly.
+ */
+export const sdkCredentials = async (): Promise<S3Credentials> => {
+  const client = await s3Client();
+  const creds = await client.config.credentials();
+  return {
+    accessKeyId: creds.accessKeyId,
+    secretAccessKey: creds.secretAccessKey,
+    sessionToken: creds.sessionToken,
+    expiration: creds.expiration,
+    region: await client.config.region(),
+  };
 };
 
 /** Says what to do about errors that are about credentials or access. */
