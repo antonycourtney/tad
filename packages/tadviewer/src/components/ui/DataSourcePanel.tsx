@@ -247,22 +247,31 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
   // matches and the folders they're in.
   const q = search.trim().toLowerCase();
   const rows: TreeNode[] = [];
-  const matches = (t: TreeNode): boolean =>
-    t.node.displayName.toLowerCase().includes(q) ||
-    (children.get(t.key) ?? []).some(matches);
-  const walk = (ts: TreeNode[]) => {
+  const nameMatches = (t: TreeNode): boolean => t.node.displayName.toLowerCase().includes(q);
+  const matches = (t: TreeNode): boolean => nameMatches(t) || (children.get(t.key) ?? []).some(matches);
+  // The rows that open and close as they do without a search: those that
+  // match it, and everything in a folder that matches and is open (a bucket
+  // found by its name, say). The others are there for what's in them that
+  // matches, and are shown open.
+  const asUsual = new Set<string>();
+  const walk = (ts: TreeNode[], all: boolean) => {
     for (const t of ts) {
-      if (q !== "" && !matches(t)) {
+      if (!all && q !== "" && !matches(t)) {
         continue;
       }
       rows.push(t);
+      const usual = all || q === "" || nameMatches(t);
+      if (usual) {
+        asUsual.add(t.key);
+      }
       const kids = children.get(t.key);
-      if (kids && (q !== "" || open.has(t.key))) {
-        walk(kids);
+      if (kids && (!usual || open.has(t.key))) {
+        walk(kids, usual && (all || q !== ""));
       }
     }
   };
-  walk(roots);
+  walk(roots, false);
+  const isOpenRow = (t: TreeNode): boolean => (asUsual.has(t.key) ? open.has(t.key) : children.has(t.key));
 
   const openKey = openPath ? pathKey(openPath) : null;
   const current = rows.find((t) => t.key === focusKey) ?? rows.find((t) => t.key === openKey) ?? rows[0];
@@ -289,7 +298,7 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
       return;
     }
     const i = rows.indexOf(current);
-    const isOpen = q !== "" || open.has(current.key);
+    const isOpen = isOpenRow(current);
     switch (e.key) {
       case "ArrowDown":
         focusRow(rows[i + 1]);
@@ -311,7 +320,7 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
         }
         break;
       case "ArrowLeft":
-        if (current.node.isContainer && isOpen && q === "") {
+        if (current.node.isContainer && isOpen && asUsual.has(current.key)) {
           setExpanded(current, false);
         } else {
           const parent = rows
@@ -361,12 +370,12 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
             onKeyDown={handleKeyDown}
           >
             {rows.map((t) => {
-              const isOpen = q !== "" ? children.has(t.key) : open.has(t.key);
+              const isOpen = isOpenRow(t);
               const isCurrent = t.key === openKey;
               const note = t.depth === 0 ? sourceNote(t.path.sourceId) : "";
               // Under an open folder: why it couldn't be listed, or that there's nothing in it to open:
               const error = isOpen ? errors.get(t.key) : undefined;
-              const empty = isOpen && q === "" && !loading.has(t.key) && children.get(t.key)?.length === 0;
+              const empty = isOpen && asUsual.has(t.key) && !loading.has(t.key) && children.get(t.key)?.length === 0;
               const folderNote =
                 error !== undefined ? (
                   <div role="none" className="tui-hint tui-dsfoldernote tui-dserror" style={{ paddingLeft: 4 + (t.depth + 1) * 14 }}>
@@ -396,7 +405,7 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
                     className={"tui-dschev" + (isOpen ? " tui-open" : "")}
                     aria-hidden="true"
                     onClick={(e) => {
-                      if (t.node.isContainer && q === "") {
+                      if (t.node.isContainer && asUsual.has(t.key)) {
                         e.stopPropagation();
                         setFocusKey(t.key);
                         setExpanded(t, !isOpen);
