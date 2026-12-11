@@ -1,6 +1,6 @@
 # reltab-duckdb
 
-The [DuckDB](https://duckdb.org) driver for [reltab](https://www.npmjs.com/package/reltab), using `@duckdb/node-api`. It also imports files: CSV (sniffing the dialect, and reading non-UTF-8 files as Latin-1), Parquet, JSON, Excel, folders and globs of them, and opens SQLite and DuckDB database files.
+The [DuckDB](https://duckdb.org) driver for [reltab](https://www.npmjs.com/package/reltab), using `@duckdb/node-api`. It also imports files: CSV (sniffing the dialect, and reading non-UTF-8 files as Latin-1), Parquet, JSON, Avro, Excel, folders and globs of them, and opens SQLite and DuckDB database files.
 
 ```ts
 import * as reltab from "reltab";
