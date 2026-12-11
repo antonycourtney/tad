@@ -17,6 +17,7 @@ import { FolderOpen, X } from "./icons";
 import "./ui.css";
 import { getNumberLocale } from "../../numberLocale";
 import type { ExportWhat } from "../../viewExport";
+import { normalizeLocation, recentLocations, rememberLocation } from "../../location";
 
 const TadDialog: React.FC<{
   open: boolean;
@@ -305,6 +306,84 @@ export const OpenTableDialog: React.FC<{
     >
       <p className="tui-dialog-text">
         This view has changes that aren't saved. Replacing it loses them.
+      </p>
+    </TadDialog>
+  );
+};
+
+/** File › Open Location: an S3 or web address, or a path, typed or pasted. */
+export const OpenLocationDialog: React.FC<{
+  open: boolean;
+  onOpen: (location: string) => void;
+  onCancel: () => void;
+}> = ({ open, onOpen, onCancel }) => {
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const [text, setText] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const recent = React.useMemo(() => (open ? recentLocations() : []), [open]);
+  React.useEffect(() => setError(null), [open, text]);
+  const result = normalizeLocation(text);
+  const submit = () => {
+    if ("error" in result) {
+      setError(result.error);
+      return;
+    }
+    rememberLocation(result.location);
+    onOpen(result.location);
+  };
+  // A link from the S3 console, say, is opened as its s3:// address:
+  const opensAs = "location" in result && result.location !== text.trim() ? result.location : null;
+  return (
+    <TadDialog
+      open={open}
+      title="Open location"
+      onClose={onCancel}
+      initialFocus={inputRef}
+      footer={
+        <>
+          <button type="button" className="tui-btn" onClick={onCancel}>
+            Cancel
+          </button>
+          <button type="button" className="tui-btn tui-primary" onClick={submit}>
+            Open
+          </button>
+        </>
+      }
+    >
+      <label className="tui-field">
+        <span className="tui-field-label">S3 or web address, or a path</span>
+        <input
+          ref={inputRef}
+          className="tui-input"
+          type="text"
+          list="tui-recent-locations"
+          value={text}
+          placeholder="s3://bucket/folder/file.parquet"
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              submit();
+            }
+          }}
+        />
+        <datalist id="tui-recent-locations">
+          {recent.map((r) => (
+            <option key={r} value={r} />
+          ))}
+        </datalist>
+      </label>
+      {error !== null ? (
+        <p className="tui-dialog-text tui-dialog-error">{error}</p>
+      ) : opensAs !== null ? (
+        <p className="tui-dialog-text tui-hint">Opens {opensAs}</p>
+      ) : null}
+      <p className="tui-dialog-text tui-hint">
+        A file, or a pattern such as s3://bucket/folder/*.parquet to open many files as one table. Links copied
+        from the S3 console work too.
       </p>
     </TadDialog>
   );

@@ -12,6 +12,7 @@ export * from "./components/TadViewerPane";
 export * from "./PivotRequester";
 export * from "./ViewParams";
 export * from "./openErrors";
+export * from "./location";
 export { setNumberLocale } from "./numberLocale";
 export { webLink } from "./TextFormatOptions";
 export * from "./viewExport";

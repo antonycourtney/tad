@@ -780,6 +780,10 @@ export const setExportPath = (
   update(stateRef, (s) => s.set("exportPath", exportPath));
 };
 
+export const setOpenLocationDialogOpen = (openState: boolean, stateRef: StateRef<AppState>): void => {
+  update(stateRef, (s) => s.set("openLocationDialogOpen", openState) as AppState);
+};
+
 export const setViewConfirmDialogOpen = (
   openState: boolean,
   path: DataSourcePath | null,

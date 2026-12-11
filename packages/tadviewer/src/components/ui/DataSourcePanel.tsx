@@ -30,6 +30,8 @@ export interface DataSourcePanelProps {
   stateRef: StateRef<AppState>;
   /** The open table or file. */
   openPath: DataSourcePath | null;
+  /** Shows File › Open Location's dialog; without it, there's no button for it. */
+  onOpenLocation?: () => void;
 }
 
 interface TreeNode {
@@ -133,6 +135,7 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
   expanded,
   stateRef,
   openPath,
+  onOpenLocation,
 }) => {
   const [roots, setRoots] = useState<TreeNode[]>([]);
   const [children, setChildren] = useState<Map<string, TreeNode[]>>(new Map());
@@ -396,6 +399,11 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
             ) : null}
           </div>
           <div className="tui-hint">Click a table or file to open it.</div>
+          {onOpenLocation ? (
+            <button type="button" className="tui-btn tui-dsopenloc" onClick={onOpenLocation}>
+              Open a location (S3, web)…
+            </button>
+          ) : null}
         </div>
       </div>
     </aside>

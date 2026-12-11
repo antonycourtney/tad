@@ -211,6 +211,19 @@ const init = async () => {
             what,
           })
         }
+        onOpenLocation={(location: string) => {
+          ipcRenderer
+            .invoke("locationOpenParams", location)
+            .then(({ openParams, error }: { openParams?: OpenParams; error?: string }) => {
+              if (error !== undefined) {
+                throw new Error(error);
+              }
+              return openFromOpenParams(openParams, stateRef);
+            })
+            .catch((err) =>
+              actions.setOpenError({ title: openTitle(location), message: openErrorText(err) }, stateRef)
+            );
+        }}
       />
     );
     const tRender = performance.now();
@@ -301,6 +314,7 @@ const init = async () => {
       const { percentComplete } = req;
       actions.setExportProgress(percentComplete, stateRef);
     });
+    ipcRenderer.on("open-location-dialog", () => actions.setOpenLocationDialogOpen(true, stateRef));
     ipcRenderer.on("open-file", (event, req) => {
       const { openParams } = req;
       openFromOpenParams(openParams, stateRef).catch((err) =>
