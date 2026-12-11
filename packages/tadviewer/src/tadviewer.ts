@@ -6,6 +6,7 @@ require("./components/ui/base.css");
 export { initAppState } from "./actions";
 export * from "./AppState";
 export * from "./components/AppPane";
+export type { AwsProfileInfo, DataSourceHost } from "./components/ui/DataSourcePanel";
 export * from "./components/CellClickData";
 export * from "./components/SelectionChangeData";
 export * from "./components/TadViewerPane";

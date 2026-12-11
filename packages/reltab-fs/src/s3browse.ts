@@ -6,7 +6,7 @@
  * the same places as DuckDB's (see s3client.ts).
  */
 import type { S3Client } from "@aws-sdk/client-s3";
-import { s3Client } from "./s3client";
+import { forgetS3Client, noCredentialsHint, s3Client } from "./s3client";
 
 /** A bucket or folder to browse: `s3://`, `s3://bucket`, `s3://bucket/folder/`. Not a file or a pattern. */
 export const isS3BrowsePath = (pathname: string): boolean => {
@@ -98,53 +98,63 @@ const anonymousS3Client = (): Promise<S3Client> => {
 const isNoCredentialsError = (err: unknown): boolean =>
   /CredentialsProviderError|Could not load credentials/i.test(`${(err as any)?.name ?? ""} ${(err as any)?.message ?? err}`);
 
-
-
-/** Says what to do about errors that are about credentials or access. */
-export const s3ListError = (err: unknown, what: string): Error => {
+/**
+ * Says what to do about errors that are about credentials or access. With a
+ * profile: an S3 connection's (see s3connection.ts); without, the default
+ * credentials.
+ */
+export const s3ListError = (err: unknown, what: string, connectionProfile?: string): Error => {
   const e = err as { name?: string; message?: string; Code?: string };
   const message = e?.message ?? String(err);
   const text = `${e?.name ?? ""} ${e?.Code ?? ""} ${message}`;
-  const profile = process.env.AWS_PROFILE ? `the AWS profile ${process.env.AWS_PROFILE}` : "your AWS credentials";
+  const profileName = connectionProfile ?? process.env.AWS_PROFILE;
+  const profile = profileName ? `the AWS profile ${profileName}` : "your AWS credentials";
   let hint = "";
   if (/CredentialsProviderError|Could not load credentials|ExpiredToken|Token is expired|refresh failed|SSO session/i.test(text)) {
+    forgetS3Client(connectionProfile); // (so that trying again, after signing in, looks afresh)
     hint =
-      "\n\nTad has no AWS credentials it can use. Set AWS_PROFILE to a profile in ~/.aws/config " +
-      "(for an SSO profile, run `aws sso login` first), then open this again.";
+      connectionProfile !== undefined
+        ? `\n\n${noCredentialsHint(connectionProfile)}`
+        : "\n\nTad has no AWS credentials it can use. Set AWS_PROFILE to a profile in ~/.aws/config " +
+          "(for an SSO profile, run `aws sso login` first), then open this again.";
   } else if (/AccessDenied|Forbidden|InvalidAccessKeyId|SignatureDoesNotMatch/i.test(text)) {
     hint = `\n\n${profile[0].toUpperCase() + profile.slice(1)} can't list this. A bucket in another AWS account needs that account's profile.`;
   }
   return new Error(`Couldn't list ${what}: ${message}${hint}`);
 };
 
-/** The buckets the credentials can see, by name. */
-export const listS3Buckets = async (): Promise<string[]> => {
+/** The buckets the credentials (a profile's, or the default ones) can see, by name. */
+export const listS3Buckets = async (profile?: string): Promise<string[]> => {
   const { ListBucketsCommand } = await import("@aws-sdk/client-s3");
   try {
-    const client = await s3Client();
+    const client = await s3Client(profile);
     const out = await client.send(new ListBucketsCommand({}));
     return (out.Buckets ?? [])
       .map((b) => b.Name ?? "")
       .filter((n) => n !== "")
       .sort((a, b) => a.localeCompare(b));
   } catch (err) {
-    throw s3ListError(err, "the S3 buckets");
+    throw s3ListError(err, "the S3 buckets", profile);
   }
 };
 
-/** A folder's subfolders, then its files (the first S3_MAX_ENTRIES). */
-export const listS3Folder = async (bucket: string, prefix: string): Promise<S3Entry[]> => {
+/**
+ * A folder's subfolders, then its files (the first S3_MAX_ENTRIES). Without
+ * a profile, or credentials, a public bucket is listed all the same.
+ */
+export const listS3Folder = async (bucket: string, prefix: string, profile?: string): Promise<S3Entry[]> => {
   try {
-    return await listFolderWith(await s3Client(), bucket, prefix);
+    return await listFolderWith(await s3Client(profile), bucket, prefix);
   } catch (err) {
-    if (isNoCredentialsError(err)) {
+    // (a profile chosen for a connection is used, or else said to need signing in)
+    if (profile === undefined && isNoCredentialsError(err)) {
       try {
         return await listFolderWith(await anonymousS3Client(), bucket, prefix);
       } catch {
         // (not a public bucket: the first error says what to do)
       }
     }
-    throw s3ListError(err, `s3://${bucket}/${prefix}`);
+    throw s3ListError(err, `s3://${bucket}/${prefix}`, profile);
   }
 };
 
@@ -175,10 +185,10 @@ const listFolderWith = async (client: S3Client, bucket: string, prefix: string):
 };
 
 /** The entries of a node in the tree under a browsed root: buckets, or a folder's contents. */
-export const listS3 = async (root: string, names: string[]): Promise<S3Entry[]> => {
+export const listS3 = async (root: string, names: string[], profile?: string): Promise<S3Entry[]> => {
   const { bucket, key } = placeOf(root, names);
   if (bucket === null) {
-    return (await listS3Buckets()).map((name) => ({ name, isFolder: true }));
+    return (await listS3Buckets(profile)).map((name) => ({ name, isFolder: true }));
   }
-  return listS3Folder(bucket, key === "" || key.endsWith("/") ? key : key + "/");
+  return listS3Folder(bucket, key === "" || key.endsWith("/") ? key : key + "/", profile);
 };

@@ -1,7 +1,9 @@
 /*
  * The new UI's data sources panel: a tree of the data sources (databases,
  * schemas, tables, folders and files), with a search box. Clicking a table
- * or file opens it; the open one is highlighted.
+ * or file opens it; the open one is highlighted. Where the app can (see
+ * DataSourceHost), "+" adds an S3 connection (an AWS profile's buckets), and
+ * a source can be removed.
  *
  * Folders load their contents when first opened, so the search covers what
  * has been loaded: the sources, and the folders opened so far.
@@ -21,15 +23,33 @@ import {
 import { throttle } from "lodash";
 import * as actions from "../../actions";
 import { AppState } from "../../AppState";
-import { Search } from "./icons";
+import { AddS3ConnectionDialog } from "./Dialogs";
+import { Plus, Search, X } from "./icons";
 import { SidebarSash, useSidebarWidthStyle } from "./SidebarSash";
 import "./ui.css";
+
+/** An AWS profile, and a line saying what it is (its account, role and region). */
+export interface AwsProfileInfo {
+  name: string;
+  detail: string;
+}
+
+/** What the app does to add and remove data sources (without it, Data sources has no buttons for that). */
+export interface DataSourceHost {
+  /** The AWS profiles to choose from, or why there are none. */
+  awsProfiles(): Promise<{ profiles: AwsProfileInfo[]; error?: string }>;
+  /** Adds an S3 connection, kept for next time: its data source's id, or why it couldn't. */
+  addS3Connection(spec: { profile?: string; path?: string }): Promise<{ sourceId?: DataSourceId; error?: string }>;
+  /** Takes a data source off Data sources (and off those kept for next time). */
+  removeDataSource(sourceId: DataSourceId): Promise<void>;
+}
 
 export interface DataSourcePanelProps {
   expanded: boolean;
   stateRef: StateRef<AppState>;
   /** The open table or file. */
   openPath: DataSourcePath | null;
+  host?: DataSourceHost;
 }
 
 interface TreeNode {
@@ -52,6 +72,7 @@ const PROVIDER_NAMES: Record<DataSourceProviderName, string> = {
   snowflake: "Snowflake",
   localfs: "",
   motherduck: "MotherDuck",
+  s3: "", // (its profile and account are on the line under it)
 };
 
 /** A top-level source's note: the folder it's in, or its engine. */
@@ -139,8 +160,14 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
   expanded,
   stateRef,
   openPath,
+  host,
 }) => {
   const [roots, setRoots] = useState<TreeNode[]>([]);
+  const rootsRef = useRef(roots);
+  rootsRef.current = roots;
+  const [adding, setAdding] = useState(false);
+  // A source just added, to show open when it's listed:
+  const expandNext = useRef<string | null>(null);
   const [children, setChildren] = useState<Map<string, TreeNode[]>>(new Map());
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState<Set<string>>(new Set());
@@ -205,13 +232,12 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
     });
   };
 
-  // Look for new sources (such as a file opened since) as the app changes:
+  // Look for new sources (such as a file opened since), and those removed, as the app changes:
   const refresh = useRef(
     throttle(async () => {
       const rtc = mutableGet(stateRef).rtc;
       try {
         const ids = await rtc.getDataSources();
-        let added = false;
         const next = await Promise.all(
           ids.map(async (sourceId) => {
             const k = sourceKey(sourceId);
@@ -222,16 +248,20 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
               const path: DataSourcePath = { sourceId, path: ["."] };
               t = { key: pathKey(path), dsc, path, node, depth: 0 };
               known.current.set(k, t);
-              added = true;
-              // (A data source such as Amazon S3 opens by itself only when it's all there is.)
-              if (node.isContainer && (node.kind !== "DataSource" || ids.length === 1)) {
+              // (A data source such as Amazon S3 opens by itself only when it's all there is, or was just added.)
+              if (node.isContainer && (node.kind !== "DataSource" || ids.length === 1 || k === expandNext.current)) {
                 setExpanded(t, true);
+              }
+              if (k === expandNext.current) {
+                expandNext.current = null;
+                setFocusKey(t.key);
               }
             }
             return t;
           })
         );
-        if (added) {
+        const current = rootsRef.current;
+        if (next.length !== current.length || next.some((t, i) => t !== current[i])) {
           setRoots(next);
         }
       } catch (err) {
@@ -293,6 +323,23 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
     }
   };
 
+  // Off Data sources, forgetting what was listed under it (so that, added again, it's listed afresh):
+  const removeSource = async (t: TreeNode) => {
+    try {
+      await host?.removeDataSource(t.path.sourceId);
+    } catch (err) {
+      console.error("error removing a data source: ", err);
+      return;
+    }
+    const k = sourceKey(t.path.sourceId);
+    known.current.delete(k);
+    setRoots((rs) => rs.filter((r) => r.key !== t.key));
+    setChildren((m) => new Map(Array.from(m).filter(([key]) => key !== t.key && !key.startsWith(t.key + "\u0000"))));
+    refresh.current();
+  };
+  // (not the source of the table that's open)
+  const openSourceKey = openPath ? sourceKey(openPath.sourceId) : null;
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (!current || !(e.target as HTMLElement).matches(".tui-dsrow")) {
       return;
@@ -351,7 +398,20 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
       {expanded ? <SidebarSash /> : null}
       <div className="sidebar-content">
         <div className="tui-dspanel">
-          <div className="tui-lbl">Data sources</div>
+          <div className="tui-dshead">
+            <div className="tui-lbl">Data sources</div>
+            {host ? (
+              <button
+                type="button"
+                className="tui-iconbtn tui-dsadd"
+                aria-label="Add an S3 connection"
+                title="Add an S3 connection: an AWS profile's buckets"
+                onClick={() => setAdding(true)}
+              >
+                <Plus size={14} strokeWidth={1.8} />
+              </button>
+            ) : null}
+          </div>
           <label className="tui-search">
             <Search size={14} strokeWidth={1.6} />
             <input
@@ -373,6 +433,9 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
               const isOpen = isOpenRow(t);
               const isCurrent = t.key === openKey;
               const note = t.depth === 0 ? sourceNote(t.path.sourceId) : "";
+              // An S3 connection's AWS profile, account and region, on the line under it:
+              const detail = t.depth === 0 && t.path.sourceId.providerName === "s3" ? t.node.description : undefined;
+              const removable = host !== undefined && t.depth === 0 && sourceKey(t.path.sourceId) !== openSourceKey;
               // Under an open folder: why it couldn't be listed, or that there's nothing in it to open:
               const error = isOpen ? errors.get(t.key) : undefined;
               const empty = isOpen && asUsual.has(t.key) && !loading.has(t.key) && children.get(t.key)?.length === 0;
@@ -397,7 +460,7 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
                   tabIndex={t === current ? 0 : -1}
                   className={"tui-dsrow" + (isCurrent ? " tui-current" : "")}
                   style={{ paddingLeft: 4 + t.depth * 14 }}
-                  title={note ? `${t.node.displayName} (${note})` : undefined}
+                  title={note ? `${t.node.displayName} (${note})` : detail ? `${t.node.displayName}\n${detail}` : undefined}
                   onClick={() => activate(t)}
                   onFocus={() => setFocusKey(t.key)}
                 >
@@ -426,8 +489,28 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
                     // (rtl puts the ellipsis at the start; the mark keeps a leading "/" there)
                     <span className="tui-dsnote">{"\u200E" + note}</span>
                   ) : null}
-                  {t.node.description ? <Description text={t.node.description} /> : null}
+                  {t.node.description && detail === undefined ? <Description text={t.node.description} /> : null}
+                  {removable ? (
+                    <button
+                      type="button"
+                      className="tui-iconbtn tui-dsremove"
+                      aria-label={`Remove ${t.node.displayName} from Data sources`}
+                      title="Remove from Data sources"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeSource(t);
+                      }}
+                      onKeyDown={(e) => e.stopPropagation()}
+                    >
+                      <X size={12} strokeWidth={1.8} />
+                    </button>
+                  ) : null}
                 </div>
+                {detail ? (
+                  <div role="none" className="tui-hint tui-dsdetail" style={{ paddingLeft: 4 + 14 + 6 }}>
+                    {detail}
+                  </div>
+                ) : null}
                 {folderNote}
                 </React.Fragment>
               );
@@ -439,6 +522,18 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
             ) : null}
           </div>
           <div className="tui-hint">Click a table or file to open it.</div>
+          {host ? (
+            <AddS3ConnectionDialog
+              open={adding}
+              host={host}
+              onClose={() => setAdding(false)}
+              onAdded={(sourceId) => {
+                setAdding(false);
+                expandNext.current = sourceKey(sourceId);
+                refresh.current();
+              }}
+            />
+          ) : null}
         </div>
       </div>
     </aside>

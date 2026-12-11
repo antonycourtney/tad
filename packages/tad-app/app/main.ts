@@ -17,6 +17,7 @@ import { saveStdin, wantsStdin, withStdinFile } from "./stdinFile";
 import * as appMenu from "./appMenu";
 import * as appWindow from "./appWindow";
 import * as updater from "./updater";
+import { openSavedSources, registerSavedSourceHandlers } from "./savedSources";
 import electron, { BrowserWindow, contextBridge, ipcMain } from "electron";
 import fs from "fs";
 
@@ -129,15 +130,9 @@ const initMainAsync = async (options: any): Promise<void> => {
   const ts = new ElectronTransportServer();
   serverInit(ts);
 
-  // With AWS credentials set for Tad, its S3 buckets are under Amazon S3 in
-  // Data sources (listed when that's opened: see reltab-fs's s3browse.ts):
-  if (process.env.AWS_PROFILE || process.env.AWS_ACCESS_KEY_ID) {
-    try {
-      await reltab.getConnection({ providerName: "localfs", resourceId: "s3://" });
-    } catch (err) {
-      log.warn("couldn't add Amazon S3 to the data sources: ", err);
-    }
-  }
+  // The S3 connections kept in Data sources (at first, one for the AWS
+  // credentials Tad was started with, if any: see savedSources.ts):
+  await openSavedSources();
 
   mainInitialized = true;
 };
@@ -159,6 +154,7 @@ const remotableNewWindowFromDSPath = (
 const appInit = (options: any) => {
   // log.log('appInit: ', options)
   ipcMain.handle("initMain", async (event) => initMainAsync(options));
+  registerSavedSourceHandlers();
   // The region's locale, for numbers (#175); TAD_NUMBER_LOCALE overrides it (tests):
   ipcMain.handle("numberLocale", () => process.env.TAD_NUMBER_LOCALE || app.getSystemLocale());
   ipcMain.handle("errorDialog", (event, title, msg, fatal) =>

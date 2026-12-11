@@ -1578,6 +1578,47 @@ body.tui-col-resize * {
   margin: 0;
 }
 
+/* Data sources' heading, and its "+" (add an S3 connection). */
+.tui-dshead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 20px;
+}
+
+.tui-dsadd {
+  width: 20px;
+  height: 20px;
+}
+
+/* Under an S3 connection: its AWS profile, account and region. */
+.tui-dsdetail {
+  margin-top: -3px;
+  padding-bottom: 3px;
+  padding-right: 4px;
+  font-size: 11px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* A source's remove button, shown when the row is pointed at or focused. */
+.tui-dsremove {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  visibility: hidden;
+}
+
+.tui-dsrow:hover .tui-dsremove,
+.tui-dsrow:focus-within .tui-dsremove {
+  visibility: visible;
+}
+
+.tui-dialog-note code {
+  font-size: 0.95em;
+}
+
 .tui-dstree {
   flex: 1 1 auto;
   min-height: 0;
