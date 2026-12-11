@@ -27,6 +27,8 @@ Tad opens files in S3 by their URL:
 
     $ tad s3://my-bucket/path/events.parquet
 
+A bucket or folder (`tad s3://my-bucket/` or `tad s3://my-bucket/path/`) is browsed in Data sources: open its folders, and click a file to see it. When `AWS_PROFILE` or `AWS_ACCESS_KEY_ID` is set, Data sources also has **Amazon S3**, with every bucket the credentials can list.
+
 For a private bucket, Tad uses your AWS credentials: `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (plus `AWS_SESSION_TOKEN` for temporary credentials) if they're set, or else the profile `AWS_PROFILE` names in `~/.aws/config` (the default profile if it's unset), with static keys, SSO (run `aws sso login` first) or a `credential_process`. On a Mac, an app opened from the Finder or the `tad` command doesn't get your shell's environment; `launchctl setenv AWS_PROFILE my-profile` sets it for apps opened after it.
 
 # Installing Tad
