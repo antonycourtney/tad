@@ -31,6 +31,8 @@ A bucket or folder (`tad s3://my-bucket/` or `tad s3://my-bucket/path/`) is brow
 
 **S3 connections.** The **+** in Data sources adds an S3 connection: an AWS profile from `~/.aws/config` or `~/.aws/credentials`, with all the buckets it can list, or one bucket or folder. Each connection shows its profile, account, role and region under its name, and files opened from it are read with that profile's credentials, so connections for different AWS accounts can be open side by side. Tad keeps them for next time; the × on a connection removes it. To begin with, there's one for the credentials Tad was started with (`AWS_PROFILE`, or `AWS_ACCESS_KEY_ID`), if any. Profiles are set up with the AWS CLI: `aws configure sso` for IAM Identity Center, or `aws configure --profile NAME` for access keys.
 
+The **+** also adds a local folder, which is kept in Data sources the same way.
+
 For a private bucket, Tad uses your AWS credentials: `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (plus `AWS_SESSION_TOKEN` for temporary credentials) if they're set, or else the profile `AWS_PROFILE` names in `~/.aws/config` (the default profile if it's unset), with static keys, SSO (run `aws sso login` first) or a `credential_process`. On a Mac, an app opened from the Finder or the `tad` command doesn't get your shell's environment; `launchctl setenv AWS_PROFILE my-profile` sets it for apps opened after it.
 
 # Installing Tad

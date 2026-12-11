@@ -2,8 +2,8 @@
  * The new UI's data sources panel: a tree of the data sources (databases,
  * schemas, tables, folders and files), with a search box. Clicking a table
  * or file opens it; the open one is highlighted. Where the app can (see
- * DataSourceHost), "+" adds an S3 connection (an AWS profile's buckets), and
- * a source can be removed.
+ * DataSourceHost), "+" adds an S3 connection (an AWS profile's buckets) or a
+ * local folder, and a source can be removed.
  *
  * Folders load their contents when first opened, so the search covers what
  * has been loaded: the sources, and the folders opened so far.
@@ -23,7 +23,7 @@ import {
 import { throttle } from "lodash";
 import * as actions from "../../actions";
 import { AppState } from "../../AppState";
-import { AddS3ConnectionDialog } from "./Dialogs";
+import { AddDataSourceDialog } from "./Dialogs";
 import { Plus, Search, X } from "./icons";
 import { SidebarSash, useSidebarWidthStyle } from "./SidebarSash";
 import "./ui.css";
@@ -44,6 +44,10 @@ export interface DataSourceHost {
   addS3Connection(spec: { profile?: string; path?: string }): Promise<{ sourceId?: DataSourceId; error?: string }>;
   /** Takes a data source off Data sources (and off those kept for next time). */
   removeDataSource(sourceId: DataSourceId): Promise<void>;
+  /** Adds a local folder, kept for next time; without it, "+" adds only S3 connections. */
+  addLocalFolder?(path: string): Promise<{ sourceId?: DataSourceId; error?: string }>;
+  /** Asks for a folder (as File › Open does). */
+  chooseFolder?(): Promise<string | undefined>;
 }
 
 export interface DataSourcePanelProps {
@@ -406,8 +410,12 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
               <button
                 type="button"
                 className="tui-iconbtn tui-dsadd"
-                aria-label="Add an S3 connection"
-                title="Add an S3 connection: an AWS profile's buckets"
+                aria-label={host.addLocalFolder ? "Add to Data sources" : "Add an S3 connection"}
+                title={
+                  host.addLocalFolder
+                    ? "Add an S3 connection (an AWS profile's buckets) or a local folder"
+                    : "Add an S3 connection: an AWS profile's buckets"
+                }
                 onClick={() => setAdding(true)}
               >
                 <Plus size={14} strokeWidth={1.8} />
@@ -525,7 +533,7 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
           </div>
           <div className="tui-hint">Click a table or file to open it.</div>
           {host ? (
-            <AddS3ConnectionDialog
+            <AddDataSourceDialog
               open={adding}
               host={host}
               onClose={() => setAdding(false)}

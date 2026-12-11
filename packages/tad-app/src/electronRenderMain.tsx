@@ -51,11 +51,13 @@ const newWindowFromDSPath = (
   stateRef: StateRef<AppState>
 ) => ipcRenderer.invoke("newWindowFromDSPath", dsPath);
 
-// Data sources' S3 connections, kept by the main process (see app/savedSources.ts):
+// Data sources' S3 connections and folders, kept by the main process (see app/savedSources.ts):
 const dataSourceHost: DataSourceHost = {
   awsProfiles: () => ipcRenderer.invoke("awsProfiles"),
   addS3Connection: (spec) => ipcRenderer.invoke("addS3Connection", spec),
   removeDataSource: (sourceId) => ipcRenderer.invoke("removeDataSource", sourceId),
+  addLocalFolder: (path) => ipcRenderer.invoke("addLocalFolder", path),
+  chooseFolder: () => ipcRenderer.invoke("chooseFolder"),
 };
 
 type InitInfo = {

@@ -1,14 +1,16 @@
 /*
  * The data sources kept in Data sources from one session to the next: the
- * S3 connections added with its "+" (an AWS profile's buckets, or a bucket or
- * folder: see reltab-fs's s3connection.ts). They're kept in
+ * S3 connections (an AWS profile's buckets, or a bucket or folder: see
+ * reltab-fs's s3connection.ts) and local folders added with its "+". They're
+ * kept in
  * data-sources.json, in Tad's settings folder. The first time, there's an
  * S3 connection for the AWS credentials Tad was started with (AWS_PROFILE,
  * or AWS_ACCESS_KEY_ID), if any.
  */
-import { app, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import log from "electron-log/main";
 import fs from "fs";
+import os from "os";
 import path from "path";
 import * as reltab from "reltab";
 import { DataSourceId } from "reltab";
@@ -106,6 +108,44 @@ export const registerSavedSourceHandlers = (): void => {
     } catch (err) {
       return { error: errorText(err) };
     }
+  });
+
+  ipcMain.handle("addLocalFolder", async (_event, typed: unknown) => {
+    try {
+      let folder = String(typed ?? "").trim();
+      if (folder === "~" || folder.startsWith("~/")) {
+        folder = path.join(os.homedir(), folder.slice(1));
+      }
+      if (!path.isAbsolute(folder)) {
+        throw new Error(`"${typed}" isn't a folder's full path (such as ~/data or /Users/me/data).`);
+      }
+      let stats: fs.Stats;
+      try {
+        folder = await fs.promises.realpath(folder);
+        stats = await fs.promises.stat(folder);
+      } catch {
+        throw new Error(`There's no folder at ${folder}.`);
+      }
+      if (!stats.isDirectory()) {
+        throw new Error(`${folder} is a file, not a folder: open it with File › Open.`);
+      }
+      const sourceId: DataSourceId = { providerName: "localfs", resourceId: folder };
+      await reltab.getConnection(sourceId);
+      const sources = readSources() ?? [];
+      if (!sources.some((s) => sameSource(s, sourceId))) {
+        writeSources(sources.concat([sourceId]));
+      }
+      return { sourceId };
+    } catch (err) {
+      return { error: errorText(err) };
+    }
+  });
+
+  ipcMain.handle("chooseFolder", async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const options: Electron.OpenDialogOptions = { properties: ["openDirectory"], buttonLabel: "Add" };
+    const res = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+    return res.canceled ? undefined : res.filePaths[0];
   });
 
   ipcMain.handle("removeDataSource", async (_event, sourceId: unknown) => {

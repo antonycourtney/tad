@@ -48,7 +48,7 @@ export interface AppPaneBaseProps {
   ) => void;
   onCellClick?: (cell: CellClickData) => void;
   onSelectionChange?: (data: SelectionChangeData) => void;
-  /** Adds and removes data sources (S3 connections); without it, Data sources can't. */
+  /** Adds and removes data sources (S3 connections, folders); without it, Data sources can't. */
   dataSourceHost?: DataSourceHost;
 }
 
