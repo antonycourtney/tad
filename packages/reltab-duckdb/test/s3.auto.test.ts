@@ -1,5 +1,5 @@
 import { DuckDBInstance } from "@duckdb/node-api";
-import { initS3, initS3CredentialChain, isS3Path, s3AccessError } from "../src/s3utils";
+import { initS3, initS3CredentialChain, isS3Path, s3AccessError, setS3CredentialSource } from "../src/s3utils";
 
 // What the code under test sees (Jest gives each test file its own copy of
 // process.env, so the AWS SDK inside DuckDB still sees the real one):
@@ -85,4 +85,61 @@ test("no credentials: public buckets only, and the reason is kept for errors", a
   const missing = new Error("HTTP Error: HTTP HEAD error checking 's3://b/a.parquet' (HTTP 404 Not Found)");
   expect(s3AccessError(missing, reason)).toBe(missing);
   expect(s3AccessError(denied, undefined)).toBe(denied);
+});
+
+test("credentials from a credential source (reltab-fs's, from the AWS SDK): DuckDB's chain isn't used", async () => {
+  process.env.AWS_PROFILE = "tad-test-no-such-profile"; // (the chain would fail with it: the source is used instead)
+  let calls = 0;
+  let creds = {
+    accessKeyId: "AKIA_TEST",
+    secretAccessKey: "it's secret",
+    sessionToken: "token'1",
+    expiration: new Date(Date.now() + 3600_000),
+    region: "ca-central-1",
+  };
+  // (DuckDB's own, lazy and unused, start with "__")
+  const tadSecrets = async (d: DuckDBInstance) => (await secretNames(d)).filter((n) => !n.startsWith("__"));
+  setS3CredentialSource(async () => {
+    calls++;
+    return creds;
+  });
+  const db = await DuckDBInstance.create(":memory:");
+  const conn = await db.connect();
+  try {
+    const t0 = Date.now();
+    expect(await initS3CredentialChain(db, conn)).toBeUndefined();
+    expect(Date.now() - t0).toBeLessThan(5000);
+    expect(await tadSecrets(db)).toEqual(["tad_aws_credentials"]);
+    const reader = await conn.runAndReadAll(
+      "SELECT type, provider, persistent, secret_string FROM duckdb_secrets() WHERE name = 'tad_aws_credentials'"
+    );
+    const row = reader.getRowObjectsJS()[0];
+    expect(row["type"]).toBe("s3");
+    expect(row["provider"]).toBe("config");
+    expect(row["persistent"]).toBe(false); // (never written to disk)
+    expect(String(row["secret_string"])).toMatch(/region=ca-central-1/);
+    // Asked again each time a file opens; new credentials replace the secret:
+    creds = { ...creds, accessKeyId: "AKIA_TEST2" };
+    expect(await initS3CredentialChain(db, conn)).toBeUndefined();
+    expect(calls).toBe(2);
+    expect(await tadSecrets(db)).toEqual(["tad_aws_credentials"]);
+    // No credentials: the source's reason is kept, for the access-error hint:
+    setS3CredentialSource(async () => {
+      throw new Error("Could not load credentials from any providers");
+    });
+    const db2 = await DuckDBInstance.create(":memory:");
+    const conn2 = await db2.connect();
+    try {
+      expect(await initS3CredentialChain(db2, conn2)).toMatch(/Could not load credentials/);
+      expect(await tadSecrets(db2)).toEqual([]);
+      // (and DuckDB doesn't look through the default chain, EC2 metadata and all, for a public bucket:)
+      const off = await conn2.runAndReadAll("SELECT current_setting('aws_default_credentials') AS v");
+      expect(off.getRowObjectsJS()[0]["v"]).toBe(false);
+    } finally {
+      conn2.closeSync();
+    }
+  } finally {
+    setS3CredentialSource(null);
+    conn.closeSync();
+  }
 });

@@ -41,6 +41,8 @@ import { quoteIdent } from "./sqlUtil";
 export * from "./csvimport";
 export { quoteIdent, sqlString } from "./sqlUtil";
 export { finishPendingWork, pendingWorkCount } from "./pendingWork";
+export { setS3CredentialSource } from "./s3utils";
+export type { S3Credentials, S3CredentialSource } from "./s3utils";
 
 const columnTypes = DuckDBDialect.columnTypes;
 
