@@ -1,6 +1,6 @@
 /*
- * The new UI's dialogs (export, export progress, and opening a table over
- * a changed view) and the loading overlay.
+ * The new UI's dialogs (export, export progress, opening a table over a
+ * changed view, and adding to Data sources) and the loading overlay.
  */
 import * as React from "react";
 import { useState } from "react";
@@ -14,6 +14,8 @@ import {
   ParquetExportOptions,
 } from "../../AppState";
 import { FolderOpen, X } from "./icons";
+import type { DataSourceId } from "reltab";
+import type { AwsProfileInfo, DataSourceHost } from "./DataSourcePanel";
 import "./ui.css";
 import { getNumberLocale } from "../../numberLocale";
 import type { ExportWhat } from "../../viewExport";
@@ -339,3 +341,224 @@ export const LoadingOverlay: React.FC<{ embedded: boolean }> = ({ embedded }) =>
     {embedded ? null : <span className="tui-spinner" />}
   </div>
 );
+
+/**
+ * Data sources' "+": an S3 connection, listing the buckets an AWS profile
+ * can see (or one bucket or folder), whose files are opened with that
+ * profile's credentials; or, where the app can, a local folder. The profiles
+ * are those in ~/.aws/config and ~/.aws/credentials, read afresh each time
+ * it opens.
+ */
+export const AddDataSourceDialog: React.FC<{
+  open: boolean;
+  host: DataSourceHost;
+  onClose: () => void;
+  onAdded: (sourceId: DataSourceId) => void;
+}> = ({ open, host, onClose, onAdded }) => {
+  const canAddFolder = host.addLocalFolder !== undefined;
+  const [kind, setKind] = useState<"s3" | "folder">("s3");
+  const [folder, setFolder] = useState("");
+  const folderRef = React.useRef<HTMLInputElement>(null);
+  const [profiles, setProfiles] = useState<AwsProfileInfo[] | null>(null);
+  const [readError, setReadError] = useState<string | undefined>(undefined);
+  const [profile, setProfile] = useState("");
+  const [path, setPath] = useState("");
+  const [error, setError] = useState<string | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const selectRef = React.useRef<HTMLSelectElement>(null);
+  React.useEffect(() => {
+    if (!open) {
+      return;
+    }
+    let live = true;
+    setProfiles(null);
+    setReadError(undefined);
+    setError(undefined);
+    setPath("");
+    setFolder("");
+    host
+      .awsProfiles()
+      .then((res) => {
+        if (live) {
+          setProfiles(res.profiles);
+          setReadError(res.error);
+          // (the one chosen last time, if it's still there, or else the first with credentials)
+          const first = res.profiles.find((x) => x.hasCredentials !== false) ?? res.profiles[0];
+          setProfile((p) => (res.profiles.some((x) => x.name === p) ? p : first?.name ?? ""));
+          setTimeout(() => selectRef.current?.focus(), 0);
+        }
+      })
+      .catch((err) => {
+        if (live) {
+          setProfiles([]);
+          setReadError(String(err?.message ?? err));
+        }
+      });
+    return () => {
+      live = false;
+    };
+  }, [open]);
+  const selected = profiles?.find((p) => p.name === profile);
+  const ready = kind === "folder" ? folder.trim() !== "" : selected !== undefined;
+  const add = async () => {
+    if (!ready || busy) {
+      return;
+    }
+    setBusy(true);
+    setError(undefined);
+    try {
+      const res =
+        kind === "folder" && host.addLocalFolder
+          ? await host.addLocalFolder(folder.trim())
+          : await host.addS3Connection({ profile: selected!.name, path: path.trim() || undefined });
+      if (res.sourceId !== undefined && res.error === undefined) {
+        onAdded(res.sourceId);
+      } else {
+        setError(res.error ?? "Tad couldn't add it.");
+      }
+    } catch (err) {
+      setError(String((err as any)?.message ?? err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <TadDialog
+      open={open}
+      title={canAddFolder ? "Add to Data sources" : "Add an S3 connection"}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="tui-btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="tui-btn tui-primary" disabled={!ready || busy} onClick={add}>
+            Add
+          </button>
+        </>
+      }
+    >
+      {canAddFolder ? (
+        <div className="tui-field">
+          <div className="tui-seg" role="group" aria-label="What to add">
+            {(
+              [
+                ["s3", "Amazon S3"],
+                ["folder", "Local folder"],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                className="tui-segb"
+                aria-pressed={kind === k}
+                onClick={() => {
+                  setKind(k);
+                  setError(undefined);
+                  setTimeout(() => (k === "folder" ? folderRef.current : selectRef.current)?.focus(), 0);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {kind === "folder" ? (
+        <>
+          <label className="tui-field">
+            <span className="tui-field-label">Folder</span>
+            <span className="tui-row tui-flush">
+              <input
+                ref={folderRef}
+                className="tui-input"
+                type="text"
+                value={folder}
+                placeholder="~/data"
+                spellCheck={false}
+                onChange={(e) => setFolder(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    add();
+                  }
+                }}
+              />
+              {host.chooseFolder ? (
+                <button
+                  type="button"
+                  className="tui-btn"
+                  onClick={async () => {
+                    const chosen = await host.chooseFolder!();
+                    if (chosen) {
+                      setFolder(chosen);
+                    }
+                  }}
+                >
+                  <FolderOpen size={13} strokeWidth={1.8} /> Choose…
+                </button>
+              ) : null}
+            </span>
+          </label>
+          <p className="tui-hint tui-dialog-note">
+            Its folders and the files Tad opens are listed in Data sources, and it's kept there for next time.
+          </p>
+        </>
+      ) : (
+        <>
+          <label className="tui-field">
+            <span className="tui-field-label">AWS profile</span>
+            {profiles === null ? (
+              <span className="tui-hint">Reading your AWS profiles…</span>
+            ) : profiles.length === 0 ? (
+              <span className="tui-hint">
+                There are no AWS profiles in ~/.aws/config or ~/.aws/credentials.
+                {readError ? ` (${readError})` : ""}
+              </span>
+            ) : (
+              <select
+                ref={selectRef}
+                className="tui-select tui-wide"
+                value={profile}
+                onChange={(e) => setProfile(e.target.value)}
+              >
+                {profiles.map((p) => (
+                  <option key={p.name} value={p.name}>
+                    {p.detail ? `${p.name} \u2014 ${p.detail}` : p.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </label>
+          <label className="tui-field">
+            <span className="tui-field-label">Bucket or folder (optional)</span>
+            <span className="tui-row tui-flush">
+              <input
+                className="tui-input"
+                type="text"
+                value={path}
+                placeholder="All its buckets, or s3://bucket/folder/"
+                spellCheck={false}
+                onChange={(e) => setPath(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    add();
+                  }
+                }}
+              />
+            </span>
+          </label>
+          <p className="tui-hint tui-dialog-note">
+            Files opened from it are read with this profile's credentials. Profiles are set up with the AWS CLI:{" "}
+            <code>aws configure sso</code> for IAM Identity Center, or <code>aws configure --profile NAME</code> for
+            access keys.
+          </p>
+        </>
+      )}
+      {error !== undefined ? (
+        <p className="tui-dialog-text tui-dialog-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </TadDialog>
+  );
+};

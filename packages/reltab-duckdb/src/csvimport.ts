@@ -8,7 +8,7 @@ import * as fs from "fs";
 import * as fsPromises from "fs/promises";
 import { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
 import * as prettyHRTime from "pretty-hrtime";
-import { initS3 } from "./s3utils";
+import { initS3, initS3CredentialChain, initScopedS3Credentials, isS3Path, s3AccessError, S3CredentialSource } from "./s3utils";
 import { trackWork } from "./pendingWork";
 import { nonUnreservedKeywords, quoteIdent, sqlString } from "./sqlUtil";
 
@@ -42,6 +42,8 @@ export interface ImportOptions {
   /** The file's format (default: from its name, or its contents). */
   format?: FileFormat;
   csv?: CsvImportOptions;
+  /** For files in S3: their credentials, if not the default ones (see setS3CredentialSource). */
+  s3Credentials?: S3CredentialSource;
 }
 
 /** File name extensions Tad reads, without the leading dot. */
@@ -405,8 +407,17 @@ export const importFile = async (
   const importStart = process.hrtime();
   const dbConn = await trackWork(() => db.connect());
   let fmt: FileFormat;
+  let noS3Credentials: string | undefined;
   try {
     await trackWork(() => initS3(dbConn), dbConn);
+    const s3Paths = pathList(filePath).filter(isS3Path);
+    if (s3Paths.length > 0) {
+      const own = opts.s3Credentials;
+      noS3Credentials = await trackWork(
+        () => (own ? initScopedS3Credentials(db, dbConn, own, s3Paths) : initS3CredentialChain(db, dbConn)),
+        dbConn
+      );
+    }
     const name = tableName ?? (await genTableName(dbConn, filePath));
     const { format, source, isGlob } = await importSource(filePath, opts.format);
     fmt = format;
@@ -422,6 +433,8 @@ export const importFile = async (
       await trackWork(() => dbConn.run(query), dbConn);
     }
     tableName = name;
+  } catch (err) {
+    throw s3AccessError(err, noS3Credentials, opts.s3Credentials !== undefined);
   } finally {
     dbConn.closeSync();
   }

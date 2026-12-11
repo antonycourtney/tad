@@ -8,6 +8,7 @@ import OneRef, { mkRef, refContainer, mutableGet, StateRef } from "oneref";
 import {
   AppPane,
   AppPaneBaseProps,
+  DataSourceHost,
   ExportFormat,
   ParquetExportOptions,
 } from "tadviewer";
@@ -49,6 +50,15 @@ const newWindowFromDSPath = (
   dsPath: DataSourcePath,
   stateRef: StateRef<AppState>
 ) => ipcRenderer.invoke("newWindowFromDSPath", dsPath);
+
+// Data sources' S3 connections and folders, kept by the main process (see app/savedSources.ts):
+const dataSourceHost: DataSourceHost = {
+  awsProfiles: () => ipcRenderer.invoke("awsProfiles"),
+  addS3Connection: (spec) => ipcRenderer.invoke("addS3Connection", spec),
+  removeDataSource: (sourceId) => ipcRenderer.invoke("removeDataSource", sourceId),
+  addLocalFolder: (path) => ipcRenderer.invoke("addLocalFolder", path),
+  chooseFolder: () => ipcRenderer.invoke("chooseFolder"),
+};
 
 type InitInfo = {
   connKey: DataSourceId;
@@ -211,6 +221,7 @@ const init = async () => {
             what,
           })
         }
+        dataSourceHost={dataSourceHost}
       />
     );
     const tRender = performance.now();
@@ -220,6 +231,10 @@ const init = async () => {
     // A file that doesn't open leaves the window empty: say why, and offer
     // Retry or Close Window (#265, #305).
     const openParams = (window as any).openParams as OpenParams | undefined;
+    // An empty window shows Data sources, from which to open something:
+    if (openParams === undefined || openParams.openType === "empty") {
+      await actions.setActivity("DataSource", stateRef);
+    }
     try {
       await openFromOpenParams(openParams, stateRef);
     } catch (err) {

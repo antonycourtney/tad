@@ -247,6 +247,21 @@ export async function getConnection(
   return connPromise;
 }
 
+/**
+ * Take a data source off the list of data sources (getDataSources), as when
+ * it's removed from Data sources. Opening it again connects to it again.
+ */
+export async function removeConnection(sourceId: DataSourceId): Promise<void> {
+  const same = (id: DataSourceId) =>
+    id.providerName === sourceId.providerName && id.resourceId === sourceId.resourceId;
+  for (const key of Object.keys(instanceCache)) {
+    if (same(JSON.parse(key))) {
+      delete instanceCache[key];
+    }
+  }
+  resolvedConnections = resolvedConnections.filter((c) => !same(c.sourceId));
+}
+
 const connectionNodeId = async (
   conn: DataSourceConnection
 ): Promise<DataSourceId> => {
