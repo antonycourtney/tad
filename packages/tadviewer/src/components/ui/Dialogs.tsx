@@ -376,8 +376,9 @@ export const AddS3ConnectionDialog: React.FC<{
         if (live) {
           setProfiles(res.profiles);
           setReadError(res.error);
-          // (the one chosen last time, if it's still there)
-          setProfile((p) => (res.profiles.some((x) => x.name === p) ? p : res.profiles[0]?.name ?? ""));
+          // (the one chosen last time, if it's still there, or else the first with credentials)
+          const first = res.profiles.find((x) => x.hasCredentials !== false) ?? res.profiles[0];
+          setProfile((p) => (res.profiles.some((x) => x.name === p) ? p : first?.name ?? ""));
           setTimeout(() => selectRef.current?.focus(), 0);
         }
       })
@@ -444,7 +445,7 @@ export const AddS3ConnectionDialog: React.FC<{
         ) : (
           <select
             ref={selectRef}
-            className="tui-select"
+            className="tui-select tui-wide"
             value={profile}
             onChange={(e) => setProfile(e.target.value)}
           >
@@ -458,19 +459,21 @@ export const AddS3ConnectionDialog: React.FC<{
       </label>
       <label className="tui-field">
         <span className="tui-field-label">Bucket or folder (optional)</span>
-        <input
-          className="tui-input"
-          type="text"
-          value={path}
-          placeholder="All its buckets, or s3://bucket/folder/"
-          spellCheck={false}
-          onChange={(e) => setPath(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              add();
-            }
-          }}
-        />
+        <span className="tui-row tui-flush">
+          <input
+            className="tui-input"
+            type="text"
+            value={path}
+            placeholder="All its buckets, or s3://bucket/folder/"
+            spellCheck={false}
+            onChange={(e) => setPath(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                add();
+              }
+            }}
+          />
+        </span>
       </label>
       <p className="tui-hint tui-dialog-note">
         Files opened from it are read with this profile's credentials. Profiles are set up with the AWS CLI:{" "}

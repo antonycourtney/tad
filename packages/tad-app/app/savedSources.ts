@@ -82,7 +82,13 @@ export const registerSavedSourceHandlers = (): void => {
   ipcMain.handle("awsProfiles", async () => {
     try {
       const profiles = await reltabFS.awsProfiles();
-      return { profiles: profiles.map((p) => ({ name: p.name, detail: reltabFS.describeAwsProfile(p) })) };
+      return {
+        profiles: profiles.map((p) => ({
+          name: p.name,
+          detail: reltabFS.describeAwsProfile(p),
+          hasCredentials: p.kind !== "other",
+        })),
+      };
     } catch (err) {
       return { profiles: [], error: errorText(err) };
     }

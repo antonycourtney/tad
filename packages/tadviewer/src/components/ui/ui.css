@@ -1619,6 +1619,14 @@ body.tui-col-resize * {
   font-size: 0.95em;
 }
 
+/* A select as wide as its field, however long its options are (the AWS profiles). */
+.tui-select.tui-wide {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
 .tui-dstree {
   flex: 1 1 auto;
   min-height: 0;

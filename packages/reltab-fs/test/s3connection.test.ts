@@ -57,6 +57,8 @@ describe("AWS profiles", () => {
         "source_profile = default",
         "[profile tool]",
         "credential_process = /usr/local/bin/creds",
+        "[profile settings]",
+        "region = eu-west-1",
       ].join("\n")
     );
     fs.writeFileSync(
@@ -75,8 +77,9 @@ describe("AWS profiles", () => {
 
   test("are read from both files (default first), with what they are", async () => {
     const profiles = await awsProfiles();
-    expect(profiles.map((p) => p.name)).toEqual(["default", "keys", "reader", "tool"]);
-    expect(profiles.map((p) => p.kind)).toEqual(["sso", "keys", "role", "process"]);
+    expect(profiles.map((p) => p.name)).toEqual(["default", "keys", "reader", "settings", "tool"]);
+    expect(profiles.map((p) => p.kind)).toEqual(["sso", "keys", "role", "other", "process"]);
+    expect(describeAwsProfile(profiles[3])).toBe("no credentials of its own · eu-west-1");
     expect(describeAwsProfile(profiles[0])).toBe("IAM Identity Center · account 111111111111 · ReadOnly · us-west-2");
     expect(describeAwsProfile(profiles[2])).toBe("assumed role · account 222222222222 · DataReader");
     expect(describeAwsProfile(profiles[1])).toBe("access keys");

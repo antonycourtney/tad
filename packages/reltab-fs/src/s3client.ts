@@ -140,7 +140,7 @@ const KIND_NAMES: Record<AwsProfile["kind"], string> = {
   keys: "access keys",
   role: "assumed role",
   process: "credential process",
-  other: "",
+  other: "no credentials of its own", // (such as a default profile with only a region)
 };
 
 /** A profile, in a line: "IAM Identity Center · account 123456789012 · ReadOnly · us-west-2". */

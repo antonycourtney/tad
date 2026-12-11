@@ -32,6 +32,8 @@ import "./ui.css";
 export interface AwsProfileInfo {
   name: string;
   detail: string;
+  /** false for a profile with settings only (such as a region), which can't sign in to anything. */
+  hasCredentials?: boolean;
 }
 
 /** What the app does to add and remove data sources (without it, Data sources has no buttons for that). */
