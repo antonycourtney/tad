@@ -85,8 +85,13 @@ export const test = base.extend<TadFixtures>({
       // A fresh user data directory per launch, so tests don't share state
       // with each other or with an installed copy of Tad:
       const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "tad-e2e-user-"));
+      // Never this computer's AWS profiles and keys:
+      const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("AWS_")));
       const env = {
-        ...process.env,
+        ...inherited,
+        AWS_CONFIG_FILE: path.join(userDataDir, "no-aws-config"),
+        AWS_SHARED_CREDENTIALS_FILE: path.join(userDataDir, "no-aws-credentials"),
+        AWS_EC2_METADATA_DISABLED: "true",
         TAD_TEST_HOOKS: "1",
         TAD_USER_DATA_DIR: userDataDir,
         // Numbers as the tests expect them, whatever this machine's region (#175):

@@ -18,6 +18,7 @@ import fs from "fs";
 import log from "electron-log/main";
 import * as fileExport from "./fileExport";
 import * as pointerDebug from "./pointerDebug";
+import { trustSavedView } from "./savedSources";
 import * as staleFrameFix from "./staleFrameFix";
 import * as reltab from "reltab";
 import {
@@ -393,6 +394,7 @@ export const saveAsDialog = async () => {
   rememberDialogDir(saveFilename);
 
   const saveStr = serialize(fileContents);
+  trustSavedView((fileContents as { dsPath: DataSourcePath }).dsPath);
   fs.writeFile(saveFilename, saveStr, (err) => {
     if (err) {
       dialog.showErrorBox("Error saving file: ", err.toString());
@@ -439,8 +441,11 @@ ipcMain.on("export-file", async (event: IpcMainEvent, exportFileReq: any) => {
   const queryStr: string = await getFilterQuery(win, what === "view" ? "view" : "rows");
   const req = reltab.deserializeQueryReq(queryStr);
   const { query, filterRowCount, columns } = req;
+  const { dsPath } = (await getAppState(win)) as { dsPath: DataSourcePath };
+  const source = (await reltab.getConnection(dsPath.sourceId)) as reltab.DbDataSource;
   await fileExport.exportFile(
     win,
+    source,
     exportFormat,
     exportPath,
     filterRowCount,

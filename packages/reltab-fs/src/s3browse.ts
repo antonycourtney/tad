@@ -6,7 +6,7 @@
  * the same places as DuckDB's (see s3client.ts).
  */
 import type { S3Client } from "@aws-sdk/client-s3";
-import { forgetS3Client, noCredentialsHint, s3Client } from "./s3client";
+import { forgetS3Client, NO_DEFAULT_CREDENTIALS, noCredentialsHint, s3Client, s3Endpoint } from "./s3client";
 
 /** A bucket or folder to browse: `s3://`, `s3://bucket`, `s3://bucket/folder/`. Not a file or a pattern. */
 export const isS3BrowsePath = (pathname: string): boolean => {
@@ -72,6 +72,12 @@ export interface S3Entry {
   isFolder: boolean;
 }
 
+export interface S3Listing {
+  entries: S3Entry[];
+  /** There are more than were listed (see S3_MAX_ENTRIES). */
+  truncated: boolean;
+}
+
 /** At most this many entries of a folder are listed (10 requests). */
 export const S3_MAX_ENTRIES = 10_000;
 
@@ -83,9 +89,11 @@ const anonymousS3Client = (): Promise<S3Client> => {
     anonymousClientPromise = (async () => {
       const { S3Client } = await import("@aws-sdk/client-s3");
       const region = await (await s3Client()).config.region();
+      const endpoint = await s3Endpoint();
       // (Empty credentials, so the SDK doesn't look for any, and a signer that leaves requests as they are.)
       return new S3Client({
         region,
+        ...(endpoint ? { endpoint, forcePathStyle: true } : {}),
         followRegionRedirects: true,
         credentials: { accessKeyId: "", secretAccessKey: "" },
         signer: { sign: async (request) => request },
@@ -115,8 +123,7 @@ export const s3ListError = (err: unknown, what: string, connectionProfile?: stri
     hint =
       connectionProfile !== undefined
         ? `\n\n${noCredentialsHint(connectionProfile)}`
-        : "\n\nTad has no AWS credentials it can use. Set AWS_PROFILE to a profile in ~/.aws/config " +
-          "(for an SSO profile, run `aws sso login` first), then open this again.";
+        : `\n\n${NO_DEFAULT_CREDENTIALS}`;
   } else if (/AccessDenied|Forbidden|InvalidAccessKeyId|SignatureDoesNotMatch/i.test(text)) {
     hint = `\n\n${profile[0].toUpperCase() + profile.slice(1)} can't list this. A bucket in another AWS account needs that account's profile.`;
   }
@@ -142,7 +149,7 @@ export const listS3Buckets = async (profile?: string): Promise<string[]> => {
  * A folder's subfolders, then its files (the first S3_MAX_ENTRIES). Without
  * a profile, or credentials, a public bucket is listed all the same.
  */
-export const listS3Folder = async (bucket: string, prefix: string, profile?: string): Promise<S3Entry[]> => {
+export const listS3Folder = async (bucket: string, prefix: string, profile?: string): Promise<S3Listing> => {
   try {
     return await listFolderWith(await s3Client(profile), bucket, prefix);
   } catch (err) {
@@ -158,7 +165,7 @@ export const listS3Folder = async (bucket: string, prefix: string, profile?: str
   }
 };
 
-const listFolderWith = async (client: S3Client, bucket: string, prefix: string): Promise<S3Entry[]> => {
+const listFolderWith = async (client: S3Client, bucket: string, prefix: string): Promise<S3Listing> => {
   const { ListObjectsV2Command } = await import("@aws-sdk/client-s3");
   const folders: S3Entry[] = [];
   const files: S3Entry[] = [];
@@ -181,14 +188,14 @@ const listFolderWith = async (client: S3Client, bucket: string, prefix: string):
     }
     token = out.IsTruncated ? out.NextContinuationToken : undefined;
   } while (token !== undefined && folders.length + files.length < S3_MAX_ENTRIES);
-  return folders.concat(files);
+  return { entries: folders.concat(files), truncated: token !== undefined };
 };
 
 /** The entries of a node in the tree under a browsed root: buckets, or a folder's contents. */
-export const listS3 = async (root: string, names: string[], profile?: string): Promise<S3Entry[]> => {
+export const listS3 = async (root: string, names: string[], profile?: string): Promise<S3Listing> => {
   const { bucket, key } = placeOf(root, names);
   if (bucket === null) {
-    return (await listS3Buckets(profile)).map((name) => ({ name, isFolder: true }));
+    return { entries: (await listS3Buckets(profile)).map((name) => ({ name, isFolder: true })), truncated: false };
   }
   return listS3Folder(bucket, key === "" || key.endsWith("/") ? key : key + "/", profile);
 };

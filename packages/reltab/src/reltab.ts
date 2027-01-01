@@ -1,7 +1,7 @@
 export * from "./dialectRegistry";
 export * from "./dialect";
 export * from "./remote/Connection";
-export { getConnection, removeConnection } from "./remote/server";
+export { getConnection, listConnection, unlistConnection } from "./remote/server";
 export * from "./defs";
 export * from "./histogram";
 export * from "./FilterExp";

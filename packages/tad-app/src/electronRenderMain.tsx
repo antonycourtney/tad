@@ -131,6 +131,12 @@ async function openFromOpenParams(
   if (openParams) {
     [targetDSPath, viewParams] = openParamsDSPath(openParams);
     if (targetDSPath !== null) {
+      if (
+        openParams.openType === "tad" &&
+        !(await ipcRenderer.invoke("mayOpenSavedView", openParams.fileBaseName, targetDSPath))
+      ) {
+        return;
+      }
       await actions.openDataSourcePath(
         targetDSPath,
         stateRef,

@@ -253,8 +253,10 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
               const path: DataSourcePath = { sourceId, path: ["."] };
               t = { key: pathKey(path), dsc, path, node, depth: 0 };
               known.current.set(k, t);
-              // (A data source such as Amazon S3 opens by itself only when it's all there is, or was just added.)
-              if (node.isContainer && (node.kind !== "DataSource" || ids.length === 1 || k === expandNext.current)) {
+              // (A data source opens by itself only when it's all there is, or was just added.
+              // Amazon S3 only when just added: AWS isn't asked for anything until the user does.)
+              const alone = ids.length === 1 && sourceId.providerName !== "s3";
+              if (node.isContainer && (node.kind !== "DataSource" || alone || k === expandNext.current)) {
                 setExpanded(t, true);
               }
               if (k === expandNext.current) {
@@ -517,6 +519,11 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
                   </div>
                 ) : null}
                 {folderNote}
+                {t.node.moreNotListed ? (
+                  <div role="none" className="tui-hint tui-dsfoldernote" style={{ paddingLeft: 4 + t.depth * 14 }}>
+                    There’s more in this folder than Tad lists. Open the rest by address, with File › Open Location.
+                  </div>
+                ) : null}
                 </React.Fragment>
               );
             })}

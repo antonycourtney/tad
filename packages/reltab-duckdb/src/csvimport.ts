@@ -8,7 +8,7 @@ import * as fs from "fs";
 import * as fsPromises from "fs/promises";
 import { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
 import * as prettyHRTime from "pretty-hrtime";
-import { initS3, initS3CredentialChain, initScopedS3Credentials, isS3Path, s3AccessError, S3CredentialSource } from "./s3utils";
+import { clearAmbientCredentials, envCredentials, initS3Credentials, isS3Path, s3AccessError, S3CredentialSource } from "./s3utils";
 import { trackWork } from "./pendingWork";
 import { nonUnreservedKeywords, quoteIdent, sqlString } from "./sqlUtil";
 
@@ -42,7 +42,7 @@ export interface ImportOptions {
   /** The file's format (default: from its name, or its contents). */
   format?: FileFormat;
   csv?: CsvImportOptions;
-  /** For files in S3: their credentials, if not the default ones (see setS3CredentialSource). */
+  /** For files in S3: their credentials (default: the access key in the environment). One source for each database. */
   s3Credentials?: S3CredentialSource;
 }
 
@@ -420,14 +420,12 @@ export const importFile = async (
   let fmt: FileFormat;
   let noS3Credentials: string | undefined;
   try {
-    await trackWork(() => initS3(dbConn), dbConn);
-    const s3Paths = pathList(filePath).filter(isS3Path);
-    if (s3Paths.length > 0) {
-      const own = opts.s3Credentials;
-      noS3Credentials = await trackWork(
-        () => (own ? initScopedS3Credentials(db, dbConn, own, s3Paths) : initS3CredentialChain(db, dbConn)),
-        dbConn
-      );
+    const paths = pathList(filePath);
+    if (paths.some(isS3Path)) {
+      const credentials = opts.s3Credentials ?? envCredentials;
+      noS3Credentials = await trackWork(() => initS3Credentials(db, dbConn, credentials), dbConn);
+    } else if (paths.some(isRemotePath)) {
+      await trackWork(() => clearAmbientCredentials(db, dbConn), dbConn);
     }
     const name = tableName ?? (await genTableName(dbConn, filePath));
     const { format, source, isGlob } = await importSource(filePath, opts.format);
@@ -445,7 +443,7 @@ export const importFile = async (
     }
     tableName = name;
   } catch (err) {
-    throw s3AccessError(err, noS3Credentials, opts.s3Credentials !== undefined);
+    throw s3AccessError(err, noS3Credentials);
   } finally {
     dbConn.closeSync();
   }

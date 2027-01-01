@@ -84,12 +84,12 @@ class ElectronTransportServer implements TransportServer {
  *
  */
 
-let mainInitialized = false;
+let mainInitialized: Promise<void> | undefined;
 
-const initMainAsync = async (options: any): Promise<void> => {
-  if (mainInitialized) {
-    return;
-  }
+/** Once, for the first window (a second may open before it's done). */
+const initMainAsync = (options: any): Promise<void> => (mainInitialized ??= initMain(options));
+
+const initMain = async (options: any): Promise<void> => {
   let rtOptions: any = {};
 
   if (options["show-queries"]) {
@@ -133,8 +133,6 @@ const initMainAsync = async (options: any): Promise<void> => {
   // The S3 connections kept in Data sources (at first, one for the AWS
   // credentials Tad was started with, if any: see savedSources.ts):
   await openSavedSources();
-
-  mainInitialized = true;
 };
 
 const newWindowFromDSPath = async (path: DataSourcePath) => {

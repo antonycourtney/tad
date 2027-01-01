@@ -1,6 +1,6 @@
 /*
  * The AWS SDK's S3 clients, and the AWS credentials they find, which DuckDB
- * is given (see reltab-duckdb's setS3CredentialSource). DuckDB's own
+ * is given (see reltab-duckdb's s3utils.ts). DuckDB's own
  * credential chain can take half a minute to find them (with an SSO login
  * more than an hour old: the SDK in DuckDB 2.0 is slow to refresh the
  * token); the AWS SDK for JavaScript takes about a second. It looks in the
@@ -40,11 +40,32 @@ export const s3Client = (profile?: string): Promise<S3Client> => {
           probe.destroy();
         }
       }
-      return new S3Client({ ...config, region, followRegionRedirects: true });
+      const endpoint = await s3Endpoint(profile);
+      return new S3Client({
+        ...config,
+        region,
+        ...(endpoint ? { endpoint, forcePathStyle: true } : {}),
+        followRegionRedirects: true,
+      });
     })();
     clients.set(key, client);
   }
   return client;
+};
+
+/**
+ * The address of an S3-compatible server to use instead of AWS, if the
+ * environment (AWS_ENDPOINT_URL_S3, AWS_ENDPOINT_URL) or the profile
+ * (endpoint_url) has one, as the AWS CLI does. DuckDB is given it too.
+ */
+export const s3Endpoint = async (profile?: string): Promise<string | undefined> => {
+  const fromEnv = process.env.AWS_ENDPOINT_URL_S3 || process.env.AWS_ENDPOINT_URL;
+  if (fromEnv) {
+    return fromEnv;
+  }
+  const { loadSharedConfigFiles } = await import("@smithy/core/config");
+  const { configFile } = await loadSharedConfigFiles();
+  return configFile[profile ?? (process.env.AWS_PROFILE || "default")]?.endpoint_url || undefined;
 };
 
 /**
@@ -58,7 +79,8 @@ export const forgetS3Client = (profile?: string): void => {
   client?.then((c) => c.destroy()).catch(() => undefined);
 };
 
-const credentialsOf = async (client: S3Client): Promise<S3Credentials> => {
+const credentialsOf = async (profile?: string): Promise<S3Credentials> => {
+  const client = await s3Client(profile);
   const creds = await client.config.credentials();
   return {
     accessKeyId: creds.accessKeyId,
@@ -66,11 +88,25 @@ const credentialsOf = async (client: S3Client): Promise<S3Credentials> => {
     sessionToken: creds.sessionToken,
     expiration: creds.expiration,
     region: await client.config.region(),
+    endpoint: await s3Endpoint(profile),
   };
 };
 
-/** The default AWS credentials, for DuckDB (see reltab-duckdb's setS3CredentialSource). */
-export const sdkCredentials = async (): Promise<S3Credentials> => credentialsOf(await s3Client());
+/** What to do when there are no default credentials. */
+export const NO_DEFAULT_CREDENTIALS =
+  "Tad found no AWS credentials it can use. To use an AWS profile, add an S3 connection with + in Data sources " +
+  "(for an SSO profile, run `aws sso login` first). Or start Tad with AWS_PROFILE, or AWS_ACCESS_KEY_ID and " +
+  "AWS_SECRET_ACCESS_KEY, set.";
+
+/** The default AWS credentials, for DuckDB (see reltab-duckdb's importFile). */
+export const sdkCredentials: S3CredentialSource = async () => {
+  try {
+    return await credentialsOf();
+  } catch (err) {
+    forgetS3Client();
+    throw new Error(`${NO_DEFAULT_CREDENTIALS}\n(${String((err as any)?.message ?? err).trim()})`);
+  }
+};
 
 /** What to do when a profile has no credentials Tad can use. */
 export const noCredentialsHint = (profile: string): string =>
@@ -82,7 +118,7 @@ export const profileCredentials =
   (profile: string): S3CredentialSource =>
   async () => {
     try {
-      return await credentialsOf(await s3Client(profile));
+      return await credentialsOf(profile);
     } catch (err) {
       forgetS3Client(profile);
       throw new Error(`${noCredentialsHint(profile)}\n(${String((err as any)?.message ?? err).trim()})`);
