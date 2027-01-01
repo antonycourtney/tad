@@ -8,6 +8,7 @@ import {
 } from "@duckdb/node-api";
 import * as log from "loglevel";
 import * as os from "os";
+import * as fs from "fs";
 import * as path from "path";
 import {
   colIsNumeric,
@@ -34,6 +35,7 @@ import {
   SQLDialect,
   TextSummaryStats,
 } from "reltab"; // eslint-disable-line
+import { databaseFileError } from "./csvimport";
 import { trackWork } from "./pendingWork";
 import { quoteIdent } from "./sqlUtil";
 
@@ -474,7 +476,21 @@ export const openDuckDB = async (dbfile: string): Promise<DuckDBDriver> => {
 const duckdbDataSourceProvider: DataSourceProvider = {
   providerName: "duckdb",
   connect: async (resourceId: any): Promise<DataSourceConnection> => {
-    return new DbDataSource(await openDuckDB(resourceId as string));
+    const dbfile = resourceId as string;
+    // (DuckDB would make a new, empty database there.)
+    if (dbfile !== "" && dbfile !== ":memory:" && !/^\w{2,}:/.test(dbfile) && !fs.existsSync(dbfile)) {
+      throw new Error(`There's no file at ${dbfile}.`);
+    }
+    try {
+      const driver = await openDuckDB(dbfile);
+      if (/\.(sqlite|sqlite3|db3|db)$/i.test(dbfile)) {
+        // (A SQLite file isn't read until it's asked for its tables.)
+        await driver.runSqlQuery("SELECT count(*) AS n FROM duckdb_tables()");
+      }
+      return new DbDataSource(driver);
+    } catch (err) {
+      throw databaseFileError(dbfile, err);
+    }
   },
 };
 

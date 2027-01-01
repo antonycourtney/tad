@@ -224,3 +224,29 @@ test("timestamps keep their microseconds and nanoseconds (#221)", async () => {
   expect(render("us")).toBe("2024-05-01T12:00:00.123456Z");
   expect(render("ms")).toBe("2024-05-01T12:00:00.500Z");
 });
+
+test("a database file that can't be read says why, without calling SQLite files DuckDB's", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tad-db-"));
+  const file = (name: string, data: string | Buffer) => {
+    const f = path.join(dir, name);
+    fs.writeFileSync(f, data as any);
+    return f;
+  };
+  const noise = Buffer.from(Array.from({ length: 8192 }, (_, i) => (i * 167 + (i >> 3) * 13) % 256));
+  const open = (resourceId: string) => reltab.getConnection({ providerName: "duckdb", resourceId });
+  try {
+    await expect(open(file("locked.sqlite", noise))).rejects.toThrow(/locked\.sqlite isn't a SQLite database.*may be encrypted/);
+    await expect(open(file("locked.duckdb", noise))).rejects.toThrow(/isn't a DuckDB database/);
+    const broken = Buffer.concat([Buffer.from("SQLite format 3\u0000"), noise]);
+    await expect(open(file("broken.sqlite", broken))).rejects.toThrow(/isn't a SQLite database.*damaged/);
+    await expect(open(file("empty.sqlite", ""))).rejects.toThrow("empty.sqlite is empty.");
+    const missing = path.join(dir, "moved.sqlite");
+    await expect(open(missing)).rejects.toThrow(/There's no file at .*moved\.sqlite/);
+    expect(fs.existsSync(missing)).toBe(false);
+    // x.db could be anything: a database if it isn't text.
+    expect(reltabDuckDB.isDatabaseFile(file("locked.db", noise))).toBe(true);
+    expect(reltabDuckDB.isDatabaseFile(file("text.db", "a,b\n1,2\n"))).toBe(false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

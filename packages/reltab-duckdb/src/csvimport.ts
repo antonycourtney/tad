@@ -166,6 +166,32 @@ export async function sniffFormat(pathname: string): Promise<FileFormat> {
   return "csv";
 }
 
+/** Whether a file has zero bytes near its start, as text doesn't. */
+const looksBinary = (fd: number): boolean => {
+  const head = Buffer.alloc(4096);
+  return head.subarray(0, fs.readSync(fd, head, 0, head.length, 0)).includes(0);
+};
+
+/**
+ * Why a database file doesn't open, for DuckDB's errors about a file that
+ * isn't a database: it takes any such file for one of its own.
+ */
+export function databaseFileError(pathname: string, err: unknown): unknown {
+  const message = String((err as any)?.message ?? err);
+  if (!/not a valid DuckDB database file|file is not a database/i.test(message)) {
+    return err;
+  }
+  const name = path.basename(pathname);
+  if (fs.statSync(pathname).size === 0) {
+    return new Error(`${name} is empty.`);
+  }
+  const kind = /\.(duckdb|ddb)$/i.test(pathname) ? "DuckDB" : /\.(sqlite|sqlite3|db3)$/i.test(pathname) ? "SQLite" : "SQLite or DuckDB";
+  return new Error(
+    `${name} isn't a ${kind} database that Tad can read. It may be encrypted, which Tad doesn't support, or damaged. ` +
+      "If it's encrypted, save a copy of it without the encryption, and open that."
+  );
+}
+
 /**
  * Whether a local file is a database that DuckDB opens itself: a DuckDB or
  * SQLite file, by its name or its first bytes.
@@ -184,7 +210,9 @@ export function isDatabaseFile(pathname: string): boolean {
     const n = fs.readSync(fd, head, 0, 16, 0);
     return (
       (n === 16 && head.toString("latin1") === "SQLite format 3\u0000") ||
-      (n >= 12 && head.subarray(8, 12).toString("latin1") === "DUCK")
+      (n >= 12 && head.subarray(8, 12).toString("latin1") === "DUCK") ||
+      // (x.db that isn't text: an encrypted database, which can't be opened, but isn't a CSV file either)
+      (/\.db$/i.test(pathname) && looksBinary(fd))
     );
   } catch (err) {
     return false; // a directory, or unreadable: not a database
