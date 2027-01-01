@@ -4,7 +4,7 @@ import { GridPane, OpenURLFn } from "./GridPane";
 import { FilterBar } from "./ui/FilterBar";
 import { ViewSidebar } from "./ui/ViewSidebar";
 import { ActivityBar } from "./ui/ActivityBar";
-import { DataSourcePanel } from "./ui/DataSourcePanel";
+import { DataSourceHost, DataSourcePanel } from "./ui/DataSourcePanel";
 import { Toast } from "./ui/Toast";
 import { FormulaBar } from "./ui/FormulaBar";
 import { ErrorDialog, ExportDialog, ExportProgressDialog, LoadingOverlay, OpenTableDialog } from "./ui/Dialogs";
@@ -48,6 +48,8 @@ export interface AppPaneBaseProps {
   ) => void;
   onCellClick?: (cell: CellClickData) => void;
   onSelectionChange?: (data: SelectionChangeData) => void;
+  /** Adds and removes data sources (S3 connections); without it, Data sources can't. */
+  dataSourceHost?: DataSourceHost;
 }
 
 export type AppPaneProps = AppPaneBaseProps & oneref.StateRefProps<AppState>;
@@ -97,7 +99,8 @@ export const AppPane: React.FunctionComponent<AppPaneProps> = ({
   onBrowseExportPath,
   onExportFile,
   onCellClick,
-  onSelectionChange
+  onSelectionChange,
+  dataSourceHost,
 }: AppPaneProps) => {
   const { activity } = appState;
   const dataSourceExpanded = activity === "DataSource";
@@ -190,6 +193,7 @@ export const AppPane: React.FunctionComponent<AppPaneProps> = ({
       expanded={dataSourceExpanded}
       stateRef={stateRef}
       openPath={viewState?.dsPath ?? null}
+      host={dataSourceHost}
     />
   );
   mainContents = (

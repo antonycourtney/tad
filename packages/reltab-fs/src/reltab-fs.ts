@@ -21,6 +21,15 @@ import {
 } from "reltab";
 import * as reltabDuckDB from "reltab-duckdb";
 import { DuckDBDriver } from "reltab-duckdb";
+import { profileCredentials, sdkCredentials } from "./s3client";
+import { isS3BrowsePath, listS3, s3BrowseDisplayName, s3FilePath } from "./s3browse";
+import { parseS3ConnectionId, s3ConnectionDetail, s3ConnectionName } from "./s3connection";
+
+export { isS3BrowsePath } from "./s3browse";
+export { awsProfiles, describeAwsProfile } from "./s3client";
+export type { AwsProfile } from "./s3client";
+export { parseS3ConnectionId, s3ConnectionId, s3ConnectionPath } from "./s3connection";
+export type { S3ConnectionSpec } from "./s3connection";
 
 export const dataFileExtensions = reltabDuckDB.dataFileExtensions;
 export const { isGlobPath, isDatabaseFile, isPathList, makePathList, pathList } = reltabDuckDB;
@@ -74,23 +83,36 @@ export class FSDriver implements DbDriver {
   private isDir: boolean;
   // A remote path or a glob: one table, at rootPath itself:
   private isIPFS: boolean;
+  // S3 buckets, or a bucket or folder in S3, to browse (see s3browse.ts):
+  private isS3Browse: boolean;
+  // An S3 connection's (see s3connection.ts): undefined for the default credentials:
+  private s3Profile: string | undefined;
+  private isS3Connection: boolean;
   private importMap: ImportMap = {};
   private readonly displayName: string;
   readonly sourceId: DataSourceId;
   readonly dialect: SQLDialect = DuckDBDialect;
 
+  /** (s3Connection: an S3 connection's resourceId, for a source of the "s3" provider) */
   constructor(
     dbc: DuckDBDriver,
     rootPath: string,
     isDir: boolean,
-    isIPFS: boolean
+    isIPFS: boolean,
+    s3Connection?: string
   ) {
     this.dbc = dbc;
     this.rootPath = rootPath;
     this.isDir = isDir;
     this.isIPFS = isIPFS;
+    this.isS3Browse = isDir && isS3BrowsePath(rootPath);
+    this.isS3Connection = s3Connection !== undefined;
+    this.s3Profile = s3Connection !== undefined ? parseS3ConnectionId(s3Connection).profile : undefined;
     this.displayName = rootPath;
-    this.sourceId = { providerName: "localfs", resourceId: rootPath };
+    this.sourceId =
+      s3Connection !== undefined
+        ? { providerName: "s3", resourceId: s3Connection }
+        : { providerName: "localfs", resourceId: rootPath };
   }
 
   async runSqlQuery(query: string): Promise<Row[]> {
@@ -113,20 +135,36 @@ export class FSDriver implements DbDriver {
   }
 
   async getRootNode(): Promise<DataSourceNode> {
+    if (this.isS3Connection) {
+      const spec = { profile: this.s3Profile, path: this.rootPath };
+      return {
+        id: ".",
+        kind: "DataSource",
+        displayName: s3ConnectionName(spec),
+        // (which AWS profile and account it is: Data sources shows it under the name)
+        description: await s3ConnectionDetail(spec),
+        isContainer: true,
+      };
+    }
     const paths = pathList(this.rootPath);
-    const displayName =
-      paths.length > 1
-        ? `${path.basename(paths[0])} and ${paths.length - 1} more`
-        : path.basename(this.rootPath);
+    const displayName = this.isS3Browse
+      ? s3BrowseDisplayName(this.rootPath)
+      : paths.length > 1
+      ? `${path.basename(paths[0])} and ${paths.length - 1} more`
+      : path.basename(this.rootPath);
     const rootNode: DataSourceNode = {
       id: ".",
-      kind: this.isDir ? "Directory" : "File",
+      // (Amazon S3, all the buckets, is a source of its own: Data sources opens it only when it's all there is.)
+      kind: this.isS3Browse && displayName === s3BrowseDisplayName("s3://") ? "DataSource" : this.isDir ? "Directory" : "File",
       displayName,
       isContainer: this.isDir,
     };
     return rootNode;
   }
   getTargetPath(dsPath: DataSourcePath): string {
+    if (this.isS3Browse) {
+      return s3FilePath(this.rootPath, dsPath.path);
+    }
     return this.isIPFS
       ? this.rootPath
       : path.join(this.rootPath, ...dsPath.path);
@@ -136,6 +174,17 @@ export class FSDriver implements DbDriver {
    * `x.parquet/`, or one partitioned Hive style) is one table.
    */
   async getChildren(dsPath: DataSourcePath): Promise<DataSourceNode[]> {
+    if (this.isS3Browse) {
+      const entries = await listS3(this.rootPath, dsPath.path, this.s3Profile);
+      return entries
+        .filter((e) => e.isFolder || isDataFileName(e.name))
+        .map((e): DataSourceNode => ({
+          id: e.name,
+          kind: e.isFolder ? "Directory" : "File",
+          displayName: e.name,
+          isContainer: e.isFolder,
+        }));
+    }
     const targetPath = this.getTargetPath(dsPath);
     const dirEnts = await fs.promises.readdir(targetPath, {
       withFileTypes: true,
@@ -171,7 +220,7 @@ export class FSDriver implements DbDriver {
         targetPath,
         ", importing..."
       );
-      const tableName = await reltabDuckDB.importFile(this.dbc.db, targetPath);
+      const tableName = await reltabDuckDB.importFile(this.dbc.db, targetPath, undefined, this.importOptions());
       if (isIPFSPath(targetPath) || isGlobPath(targetPath) || isPathList(targetPath)) {
         importInfo = {
           tableName,
@@ -194,12 +243,17 @@ export class FSDriver implements DbDriver {
             targetPath,
             fileStats.mtime
           );
-          await reltabDuckDB.importFile(this.dbc.db, targetPath, importInfo.tableName);
+          await reltabDuckDB.importFile(this.dbc.db, targetPath, importInfo.tableName, this.importOptions());
           importInfo.importModTime = fileStats.mtime;
         }
       }
     }
     return importInfo.tableName;
+  }
+
+  /** An S3 connection's files are read with its profile's credentials, not the default ones. */
+  private importOptions(): reltabDuckDB.ImportOptions {
+    return this.s3Profile !== undefined ? { s3Credentials: profileCredentials(this.s3Profile) } : {};
   }
 
   // display name for this connection
@@ -208,9 +262,19 @@ export class FSDriver implements DbDriver {
   }
 }
 
+/** A file Tad can open, by its name (for remote files, which can't be sniffed). */
+const isDataFileName = (name: string): boolean =>
+  reltabDuckDB.formatFromName(name) !== null || reltabDuckDB.isDatabaseFile(name);
+
 async function connectFileSource(
   pathname: string
 ): Promise<DataSourceConnection> {
+  // An S3 bucket or folder: browsed, listing its contents as they're opened:
+  if (isS3BrowsePath(pathname)) {
+    const dbc = await getDuckDBDriver();
+    const driver = new FSDriver(dbc, pathname, true, false);
+    return new DbDataSource(driver);
+  }
   if (isIPFSPath(pathname) || isGlobPath(pathname) || isPathList(pathname)) {
     const dbc = await getDuckDBDriver();
     const driver = new FSDriver(dbc, pathname, false, true);
@@ -241,3 +305,18 @@ const localfsDataSourceProvider: DataSourceProvider = {
 };
 
 registerProvider(localfsDataSourceProvider);
+
+/** S3 connections: an AWS profile's buckets, or a bucket or folder, with its credentials (see s3connection.ts). */
+const s3DataSourceProvider: DataSourceProvider = {
+  providerName: "s3",
+  connect: async (resourceId: any): Promise<DataSourceConnection> => {
+    const { path } = parseS3ConnectionId(resourceId);
+    const dbc = await getDuckDBDriver();
+    return new DbDataSource(new FSDriver(dbc, path, true, false, resourceId));
+  },
+};
+
+registerProvider(s3DataSourceProvider);
+
+// DuckDB's S3 credentials come from the AWS SDK, which finds them sooner (see s3client.ts):
+reltabDuckDB.setS3CredentialSource(sdkCredentials);
