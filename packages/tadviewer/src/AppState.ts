@@ -60,6 +60,7 @@ export interface AppStateProps {
   exportPercent: number;
 
   viewConfirmDialogOpen: boolean;
+  openLocationDialogOpen: boolean; // File › Open Location
   /** Why the last table didn't open, until it's dismissed (#265). */
   openError: OpenError | null;
   viewConfirmSourcePath: DataSourcePath | null;
@@ -83,6 +84,7 @@ const defaultAppStateProps: AppStateProps = {
   exportPathBaseName: "",
   exportPercent: 0,
   viewConfirmDialogOpen: false,
+  openLocationDialogOpen: false,
   openError: null,
   viewConfirmSourcePath: null,
   appLoadingTimer: new Timer(),
@@ -107,6 +109,7 @@ export class AppState extends Immutable.Record(defaultAppStateProps) {
   public readonly exportPathBaseName!: string;
   public readonly exportPercent!: number;
   public readonly viewConfirmDialogOpen!: boolean;
+  public readonly openLocationDialogOpen!: boolean;
   public readonly openError!: OpenError | null;
   public readonly viewConfirmSourcePath!: DataSourcePath | null;
   public readonly appLoadingTimer!: Timer;

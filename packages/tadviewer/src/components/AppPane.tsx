@@ -7,7 +7,14 @@ import { ActivityBar } from "./ui/ActivityBar";
 import { DataSourceHost, DataSourcePanel } from "./ui/DataSourcePanel";
 import { Toast } from "./ui/Toast";
 import { FormulaBar } from "./ui/FormulaBar";
-import { ErrorDialog, ExportDialog, ExportProgressDialog, LoadingOverlay, OpenTableDialog } from "./ui/Dialogs";
+import {
+  ErrorDialog,
+  ExportDialog,
+  ExportProgressDialog,
+  LoadingOverlay,
+  OpenLocationDialog,
+  OpenTableDialog,
+} from "./ui/Dialogs";
 import * as actions from "../actions";
 import { AppState, ExportFormat, ParquetExportOptions } from "../AppState";
 import * as oneref from "oneref";
@@ -50,6 +57,8 @@ export interface AppPaneBaseProps {
   onSelectionChange?: (data: SelectionChangeData) => void;
   /** Adds and removes data sources (S3 connections); without it, Data sources can't. */
   dataSourceHost?: DataSourceHost;
+  /** Opens an address from File › Open Location (an S3 or web address, or a path); without it, there's no such dialog. */
+  onOpenLocation?: (location: string) => void;
 }
 
 export type AppPaneProps = AppPaneBaseProps & oneref.StateRefProps<AppState>;
@@ -101,6 +110,7 @@ export const AppPane: React.FunctionComponent<AppPaneProps> = ({
   onCellClick,
   onSelectionChange,
   dataSourceHost,
+  onOpenLocation,
 }: AppPaneProps) => {
   const { activity } = appState;
   const dataSourceExpanded = activity === "DataSource";
@@ -194,6 +204,7 @@ export const AppPane: React.FunctionComponent<AppPaneProps> = ({
       stateRef={stateRef}
       openPath={viewState?.dsPath ?? null}
       host={dataSourceHost}
+      onOpenLocation={onOpenLocation ? () => actions.setOpenLocationDialogOpen(true, stateRef) : undefined}
     />
   );
   mainContents = (
@@ -215,6 +226,16 @@ export const AppPane: React.FunctionComponent<AppPaneProps> = ({
         onNewWindow={() => handleViewConfirmDialogNewWindow(newWindow, stateRef)}
         onCancel={() => handleViewConfirmDialogClose(stateRef)}
       />
+      {onOpenLocation ? (
+        <OpenLocationDialog
+          open={appState.openLocationDialogOpen}
+          onOpen={(location) => {
+            actions.setOpenLocationDialogOpen(false, stateRef);
+            onOpenLocation(location);
+          }}
+          onCancel={() => actions.setOpenLocationDialogOpen(false, stateRef)}
+        />
+      ) : null}
       <ErrorDialog error={appState.openError} onClose={() => actions.setOpenError(null, stateRef)} />
     </div>
   );

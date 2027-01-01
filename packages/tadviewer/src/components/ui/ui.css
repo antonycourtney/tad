@@ -1627,6 +1627,12 @@ body.tui-col-resize * {
   text-overflow: ellipsis;
 }
 
+/* Below Data sources: File › Open Location's button. */
+.tui-dspanel .tui-dsopenloc {
+  flex: none;
+  align-self: flex-start;
+}
+
 .tui-dstree {
   flex: 1 1 auto;
   min-height: 0;
