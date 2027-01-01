@@ -55,6 +55,34 @@ const createTimestampStringRenderer = (dateOnly = false) => ({
   },
 });
 
+/** Whether a type's values are moments, which read differently in each time zone. */
+export const hasTimeZone = (ct: ColumnType): boolean => /^TIMESTAMP(TZ| WITH TIME ZONE)/i.test(ct.sqlTypeName);
+
+/** A moment in UTC: 2024-07-01T12:00:00.000Z. */
+export const utcTimeString = createTimestampStringRenderer().stringRender;
+
+/**
+ * A moment in this computer's time zone, with its offset from UTC:
+ * 2024-07-01T05:00:00.000-07:00. DuckDB uses that time zone too, for a
+ * moment's month or hour, or as text, so they agree.
+ */
+export const localTimeString = (val: any): string => {
+  const utc = utcTimeString(val);
+  const m = /^.*T\d\d:\d\d:\d\d(\.\d+)Z$/.exec(utc);
+  const t = m === null ? NaN : Date.parse(utc);
+  if (m === null || isNaN(t)) {
+    return utc;
+  }
+  const offset = -new Date(t).getTimezoneOffset(); // (minutes)
+  const wall = new Date(t + offset * 60_000).toISOString();
+  const abs = Math.abs(offset);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  // (The fraction as it was: a Date stops at the millisecond.)
+  return (
+    wall.replace(/\.\d+Z$/, m[1]) + (offset < 0 ? "-" : "+") + pad(Math.floor(abs / 60)) + ":" + pad(Math.floor(abs % 60))
+  );
+};
+
 // see https://duckdb.org/docs/sql/data_types/timestamp
 // for timestamp type coverage.
 const timestampCT = new ColumnType(
@@ -96,13 +124,13 @@ const timesWithTimeZoneCT = new ColumnType(
 const timestampWithTimeZoneCT = new ColumnType(
   "TIMESTAMP WITH TIME ZONE",
   "timestamp",
-  createTimestampStringRenderer()
+  { stringRender: localTimeString }
 );
 
 const timestampTZCT = new ColumnType(
   "TIMESTAMPTZ",
   "timestamp",
-  createTimestampStringRenderer()
+  { stringRender: localTimeString }
 );
 
 const dateCT = new ColumnType(
@@ -163,7 +191,7 @@ export class DuckDBDialectClass extends BaseSQLDialect {
     TINYINT: intCT,
     TEXT: textCT,
     TIME: timestampCT,
-    "TIME WITH TIME ZONE": timestampWithTimeZoneCT,
+    "TIME WITH TIME ZONE": timesWithTimeZoneCT,
     TIMESTAMP: timestampCT,
     TIMESTAMPTZ: timestampTZCT,
     "TIMESTAMP WITH TIME ZONE": timestampWithTimeZoneCT,

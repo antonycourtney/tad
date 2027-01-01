@@ -89,7 +89,7 @@ const useTemplateData = (column: string, vs: ViewState) => {
     return ownColumns(vs).filter((c) => !calcs.has(c));
   }, [vs.baseSchema, vs.viewParams.calcColumns, vs.recordCount]);
   const items = React.useMemo(
-    () => templatesFor(column, kind, vs.baseSchema.columns, stats ?? null, urls, rowColumns),
+    () => templatesFor(column, kind, vs.baseSchema.columns, stats ?? null, urls, rowColumns, vs.viewParams.showsUTC(column)),
     [column, kind, vs.baseSchema, stats, urls, rowColumns]
   );
   React.useEffect(() => {

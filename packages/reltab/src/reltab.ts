@@ -19,3 +19,4 @@ export * from "./remote/server";
 export * from "./apiUtils";
 export * from "./sqlExprCheck";
 export { DUCKDB_ALLOWED_FUNCTIONS } from "./dialects/duckdbFunctions";
+export { hasTimeZone, localTimeString, utcTimeString } from "./dialects/DuckDBDialect";

@@ -7,6 +7,7 @@ import * as reltab from "reltab"; // eslint-disable-line
 
 import { stringify, TextFormatOptions } from "./TextFormatOptions";
 import { DateFormatOptions } from "./DateFormatOptions";
+import { TimeZoneFormatOptions } from "./TimeZoneFormatOptions";
 import { NumFormatOptions } from "./NumFormatOptions";
 import { calcFormatter, calcInfo, isLabelColumn, totalsFormula, TotalsFormula } from "./calcColumns";
 import type { ViewAgg } from "./components/ui/aggs";
@@ -106,6 +107,8 @@ const deserializeFormatOptions = (
     ret = new NumFormatOptions(jsObj);
   } else if (jsObj.type === "DateFormatOptions") {
     ret = new DateFormatOptions(jsObj);
+  } else if (jsObj.type === "TimeZoneFormatOptions") {
+    ret = new TimeZoneFormatOptions(jsObj);
   } else {
     console.error("could not deserialize FormatOptions: ", jsObj);
     ret = null;
@@ -580,6 +583,18 @@ export class ViewParams
     const ff: CellFormatter =
       cf != null ? cf.getFormatter(this.formatKind(schema, cid, baseSchema)) : defaultCellFormatter(ct);
     return ff;
+  }
+
+  /** Whether a column is a date's year, quarter, month, week or day (date_trunc). */
+  isDatePeriod(cid: string): boolean {
+    const calc = this.calcColumns.find((c) => c.id === cid);
+    return calc !== undefined && calcInfo(calc.sql).grain !== undefined;
+  }
+
+  /** Whether a column of moments shows in UTC, not this computer's time zone. */
+  showsUTC(cid: string): boolean {
+    const f = this.columnFormats.get(cid);
+    return f instanceof TimeZoneFormatOptions && f.timeZone === "UTC";
   }
 
   /** Which of a column's values show as links (text columns with "URLs as links"), or null. */

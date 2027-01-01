@@ -30,6 +30,10 @@ const RESERVED = new Set([
   "ON", "ONLY", "OR", "ORDER", "PIVOT", "PIVOT_LONGER", "PIVOT_WIDER", "PLACING", "PRIMARY", "QUALIFY",
   "REFERENCES", "RETURNING", "SELECT", "SHOW", "SOME", "SUMMARIZE", "SYMMETRIC", "TABLE", "THEN", "TO",
   "TRAILING", "TRUE", "UNION", "UNIQUE", "UNPIVOT", "USING", "VARIADIC", "WHEN", "WHERE", "WINDOW", "WITH",
+  // (Those that can name a type or a function, but not a column:)
+  "ANTI", "ASOF", "AT", "AUTHORIZATION", "BINARY", "BY", "COLLATION", "CONCURRENTLY", "CROSS", "FREEZE",
+  "FULL", "GLOB", "ILIKE", "INNER", "IS", "ISNULL", "JOIN", "LEFT", "LIKE", "NATURAL", "NOTNULL", "OUTER",
+  "OVERLAPS", "POSITIONAL", "RIGHT", "SEMI", "SIMILAR", "TABLESAMPLE", "UNPACK", "VERBOSE",
 ]);
 
 /** A column's name as an expression writes it: plain, or in double quotes. */
@@ -373,8 +377,12 @@ export const calcInfo = (sql: string): CalcInfo => {
     toks[0].v.toLowerCase() === name &&
     toks[1].v === "(" &&
     toks[toks.length - 1].v === ")";
+  // (A moment's part in UTC, year(timezone('UTC', d)), is one too: see templatesFor.)
+  const arg = toks.slice(2, -1);
+  const inZone =
+    arg.length === 6 && arg[0].v.toLowerCase() === "timezone" && arg[2].t === "str" && arg[4].t === "id" && arg[5].v === ")";
   for (const p of PLAIN_PARTS) {
-    if (callOf(p) && !toks.slice(2, -1).some((t) => t.v === "(" || t.v === ",")) {
+    if (callOf(p) && (inZone || !arg.some((t) => t.v === "(" || t.v === ","))) {
       return { part: p };
     }
   }
@@ -439,6 +447,7 @@ const isIdName = (c: string) => /(^|_)id$/i.test(c);
  * `taken` are the names in use; `stats`, a number column's range, if known.
  * `urls`: whether the text column holds URLs. `rowColumns`, the table's own
  * columns, for counting a row's repeats (phase 6), whichever column it's from.
+ * `utc`: a column of moments that shows in UTC, whose months and hours do too.
  */
 export const templatesFor = (
   c: string,
@@ -446,9 +455,10 @@ export const templatesFor = (
   taken: readonly string[],
   stats: NumberStats | null,
   urls: boolean,
-  rowColumns: readonly string[] = []
+  rowColumns: readonly string[] = [],
+  utc: boolean = false
 ): TemplateItem[] => {
-  const q = quoteId(c);
+  const q = utc ? `timezone('UTC', ${quoteId(c)})` : quoteId(c);
   const base = /_date$/.test(c) ? c.replace(/_date$/, "") : c;
   const list: TemplateItem[] = [];
   const add = (label: string, suffix: string, sql: string, more: Partial<CalcTemplate> = {}) =>
