@@ -56,6 +56,7 @@ const dataSourceHost: DataSourceHost = {
   awsProfiles: () => ipcRenderer.invoke("awsProfiles"),
   addS3Connection: (spec) => ipcRenderer.invoke("addS3Connection", spec),
   removeDataSource: (sourceId) => ipcRenderer.invoke("removeDataSource", sourceId),
+  restoreDataSource: () => ipcRenderer.invoke("restoreDataSource"),
 };
 
 type InitInfo = {

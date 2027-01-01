@@ -1633,6 +1633,31 @@ body.tui-col-resize * {
   align-self: flex-start;
 }
 
+.tui-dsremoved {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.tui-dsremoved > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tad-ui button.tui-linkbtn {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tui-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tad-ui button.tui-linkbtn:hover {
+  text-decoration: underline;
+}
+
 .tui-dstree {
   flex: 1 1 auto;
   min-height: 0;

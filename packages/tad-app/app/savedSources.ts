@@ -159,6 +159,9 @@ const mayOpenSavedView = async (win: BrowserWindow | null, name: string, dsPath:
   return yes;
 };
 
+/** The source removed last, and where it was among those kept and those listed (-1: it wasn't). */
+let removed: { sourceId: DataSourceId; keptAt: number; listedAt: number } | null = null;
+
 const errorText = (err: unknown): string => String((err as any)?.message ?? err);
 
 /** What Data sources asks of the main process (see DataSourceHost in tadviewer). */
@@ -201,9 +204,25 @@ export const registerSavedSourceHandlers = (): void => {
       return;
     }
     const sources = readSources();
-    if (sources.some((s) => sameSource(s, sourceId))) {
+    const keptAt = sources.findIndex((s) => sameSource(s, sourceId));
+    if (keptAt >= 0) {
       updateStore({ sources: sources.filter((s) => !sameSource(s, sourceId)) });
     }
-    reltab.unlistConnection(sourceId);
+    removed = { sourceId, keptAt, listedAt: reltab.unlistConnection(sourceId) };
+  });
+
+  // Undo: the source removed last goes back where it was.
+  ipcMain.handle("restoreDataSource", async () => {
+    if (removed === null) {
+      return;
+    }
+    const { sourceId, keptAt, listedAt } = removed;
+    removed = null;
+    const sources = readSources();
+    if (keptAt >= 0 && !sources.some((s) => sameSource(s, sourceId))) {
+      sources.splice(keptAt, 0, sourceId);
+      updateStore({ sources });
+    }
+    await reltab.listConnection(sourceId, listedAt >= 0 ? listedAt : undefined);
   });
 };

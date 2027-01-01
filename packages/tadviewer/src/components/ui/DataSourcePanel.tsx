@@ -44,6 +44,8 @@ export interface DataSourceHost {
   addS3Connection(spec: { profile?: string; path?: string }): Promise<{ sourceId?: DataSourceId; error?: string }>;
   /** Takes a data source off Data sources (and off those kept for next time). */
   removeDataSource(sourceId: DataSourceId): Promise<void>;
+  /** Puts back the data source removed last. */
+  restoreDataSource(): Promise<void>;
 }
 
 export interface DataSourcePanelProps {
@@ -171,6 +173,8 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
   const rootsRef = useRef(roots);
   rootsRef.current = roots;
   const [adding, setAdding] = useState(false);
+  // The source just removed, by name, while it can be put back:
+  const [removed, setRemoved] = useState<string | null>(null);
   // A source just added, to show open when it's listed:
   const expandNext = useRef<string | null>(null);
   const [children, setChildren] = useState<Map<string, TreeNode[]>>(new Map());
@@ -338,10 +342,20 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
       console.error("error removing a data source: ", err);
       return;
     }
+    setRemoved(t.node.displayName);
     const k = sourceKey(t.path.sourceId);
     known.current.delete(k);
     setRoots((rs) => rs.filter((r) => r.key !== t.key));
     setChildren((m) => new Map(Array.from(m).filter(([key]) => key !== t.key && !key.startsWith(t.key + "\u0000"))));
+    refresh.current();
+  };
+  const undoRemove = async () => {
+    setRemoved(null);
+    try {
+      await host?.restoreDataSource();
+    } catch (err) {
+      console.error("error putting back a data source: ", err);
+    }
     refresh.current();
   };
   // (not the source of the table that's open)
@@ -413,7 +427,10 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
                 className="tui-iconbtn tui-dsadd"
                 aria-label="Add an S3 connection"
                 title="Add an S3 connection: an AWS profile's buckets"
-                onClick={() => setAdding(true)}
+                onClick={() => {
+                  setRemoved(null);
+                  setAdding(true);
+                }}
               >
                 <Plus size={14} strokeWidth={1.8} />
               </button>
@@ -429,6 +446,14 @@ export const DataSourcePanel: React.FC<DataSourcePanelProps> = ({
               onChange={(e) => setSearch(e.target.value)}
             />
           </label>
+          {removed !== null ? (
+            <div className="tui-hint tui-dsremoved" role="status">
+              <span>Removed {removed}.</span>
+              <button type="button" className="tui-linkbtn" onClick={undoRemove}>
+                Undo
+              </button>
+            </div>
+          ) : null}
           <div
             ref={treeRef}
             className="tui-dstree"

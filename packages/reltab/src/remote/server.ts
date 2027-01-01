@@ -239,11 +239,15 @@ export async function getConnection(
 const isSource = (id: DataSourceId) => (c: DataSourceConnection) =>
   c.sourceId.providerName === id.providerName && c.sourceId.resourceId === id.resourceId;
 
-/** Connect to a data source, and list it (getDataSources), as when it's opened: it may have been taken off the list. */
-export async function listConnection(sourceId: DataSourceId): Promise<DataSourceConnection> {
+/**
+ * Connect to a data source, and list it (getDataSources), as when it's opened:
+ * it may have been taken off the list. `at`: where in the list (default: the end).
+ */
+export async function listConnection(sourceId: DataSourceId, at?: number): Promise<DataSourceConnection> {
   const conn = await getConnection(sourceId);
-  if (!resolvedConnections.some(isSource(conn.sourceId))) {
-    resolvedConnections.push(conn);
+  const listed = resolvedConnections.some(isSource(conn.sourceId));
+  if (!listed) {
+    resolvedConnections.splice(at ?? resolvedConnections.length, 0, conn);
   }
   return conn;
 }
@@ -251,10 +255,12 @@ export async function listConnection(sourceId: DataSourceId): Promise<DataSource
 /**
  * Take a data source off the list of data sources (getDataSources), as when
  * it's removed from Data sources. It stays connected, as another window may
- * be showing a table from it.
+ * be showing a table from it. Returns where in the list it was (-1: it wasn't).
  */
-export function unlistConnection(sourceId: DataSourceId): void {
+export function unlistConnection(sourceId: DataSourceId): number {
+  const at = resolvedConnections.findIndex(isSource(sourceId));
   resolvedConnections = resolvedConnections.filter((c) => !isSource(sourceId)(c));
+  return at;
 }
 
 const connectionNodeId = async (

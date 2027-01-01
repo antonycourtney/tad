@@ -7,7 +7,7 @@ import * as fs from "fs";
 import * as http from "http";
 import { AddressInfo } from "net";
 import * as path from "path";
-import { ElectronApplication } from "@playwright/test";
+import { ElectronApplication, Locator } from "@playwright/test";
 import { expect, INSTALLED_APP, test } from "./fixtures";
 import { N_ROWS, PARQUET_FILE, tadFile, testFile } from "./test-data";
 
@@ -138,6 +138,31 @@ test("an S3 connection: its folders, a Parquet folder as one table, and export",
   expect(fs.readFileSync(out, "utf8").trim().split("\n")).toHaveLength(N_ROWS + 1);
 
   expect(Array.from(keys)).toEqual(["SALES -"]);
+});
+
+test("removing an S3 connection can be undone, and it's kept for next time", async ({ openInTad }) => {
+  const { page, userDataDir } = await openInTad(path.dirname(testFile(PARQUET_FILE)), { waitForData: false, env });
+  const kept = () => JSON.parse(fs.readFileSync(path.join(userDataDir, "data-sources.json"), "utf8")).sources.length;
+  const panel = page.getByRole("complementary", { name: "Data sources" });
+  const source = panel.getByRole("treeitem", { name: /^Amazon S3/ });
+  await expect(source).toBeVisible();
+  const order = () => panel.locator('[role=treeitem][aria-level="1"]').allTextContents();
+  const before = await order();
+  expect(before).toHaveLength(2);
+  await source.hover();
+  await panel.getByRole("button", { name: /^Remove Amazon S3/ }).click();
+  await expect(source).toBeHidden();
+  await expect(panel.getByRole("status")).toContainText("Removed Amazon S3");
+  expect(kept()).toBe(0);
+  // (It looks like something to click, not like the text before it.)
+  const color = (l: Locator) => l.evaluate((e) => getComputedStyle(e).color);
+  const undo = panel.getByRole("button", { name: "Undo" });
+  expect(await color(undo)).not.toBe(await color(panel.getByRole("status").locator("span")));
+  await undo.click();
+  await expect(source).toBeVisible();
+  await expect(panel.getByRole("status")).toBeHidden();
+  expect(await order()).toEqual(before);
+  expect(kept()).toBe(1);
 });
 
 test("a saved view that would use an AWS profile asks first: no", async ({ openInTad }) => {
