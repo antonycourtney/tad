@@ -1,4 +1,4 @@
-import { normalizeLocation, recentLocations, rememberLocation } from "../src/location";
+import { isSecretLocation, normalizeLocation, recentLocations, rememberLocation } from "../src/location";
 
 const opens = (text: string) => normalizeLocation(text);
 
@@ -81,4 +81,39 @@ test("recent addresses: latest first, no repeats, at most 10", () => {
   // Without local storage, nothing is remembered, and nothing fails:
   rememberLocation("s3://b/x.parquet");
   expect(recentLocations()).toEqual([]);
+});
+
+test("an address being typed, with half an encoded character, isn't one yet", () => {
+  for (const a of ["https://b.s3.amazonaws.com/my%", "https://b.s3.amazonaws.com/my%2", "file:///tmp/100%"]) {
+    expect(opens(a)).toHaveProperty("error");
+  }
+});
+
+test("a file: address on Windows", () => {
+  expect(opens("file:///C:/my%20data/x.csv")).toEqual({ location: "C:/my data/x.csv" });
+});
+
+test("presigned links are opened as they are, and not remembered", () => {
+  const secret = [
+    "https://b.s3.amazonaws.com/k.csv?X-Amz-Credential=a&X-Amz-Signature=abc",
+    "https://b.s3.amazonaws.com/k.csv?AWSAccessKeyId=A&Expires=1&Signature=abc",
+    "https://storage.googleapis.com/b/k.csv?X-Goog-Signature=abc",
+    "https://a.blob.core.windows.net/c/k.csv?sv=2022&sig=abc",
+    "https://me:password@example.com/k.csv",
+    "https://example.com/k.csv?access_token=abc",
+  ];
+  const store: { [k: string]: string } = {};
+  (globalThis as any).localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => (store[k] = v) };
+  try {
+    for (const a of secret) {
+      expect(opens(a)).toEqual({ location: a });
+      rememberLocation(a);
+    }
+    expect(recentLocations()).toEqual([]);
+  } finally {
+    delete (globalThis as any).localStorage;
+  }
+  for (const a of ["https://example.com/k.csv?year=2024", "s3://b/k.csv", "/data/x.csv"]) {
+    expect(isSecretLocation(a)).toBe(false);
+  }
 });

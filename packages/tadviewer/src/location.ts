@@ -11,6 +11,19 @@ const NO_ADDRESS = "Enter an address, such as s3://bucket/folder/file.parquet.";
 /** An S3 URL's key, which S3 writes with "+" for a space. */
 const s3Key = (encoded: string): string => decodeURIComponent(encoded.replace(/\+/g, " "));
 
+/** Query parameters that let anyone with a link read it: S3's (and its older kind), Google's and Azure's signatures, tokens. */
+const SIGNATURE_PARAMS = /^(x-amz-(signature|credential|security-token)|x-goog-signature|signature|sig|.*token|.*key)$/i;
+
+/** Whether an address is a secret in itself: a presigned link, or one with a password. */
+export const isSecretLocation = (location: string): boolean => {
+  try {
+    const url = new URL(location);
+    return url.password !== "" || Array.from(url.searchParams.keys()).some((k) => SIGNATURE_PARAMS.test(k));
+  } catch {
+    return false; // (a path)
+  }
+};
+
 /** A link to S3 on the web, as an s3:// address, or null if it isn't one. */
 const s3AddressOfUrl = (url: URL): string | null => {
   const host = url.hostname.toLowerCase();
@@ -20,7 +33,7 @@ const s3AddressOfUrl = (url: URL): string | null => {
     return m ? `s3://${decodeURIComponent(m[2])}/${url.searchParams.get("prefix") ?? ""}` : null;
   }
   // A presigned address carries its own credentials, so it's read as it is:
-  if (!/\.amazonaws\.com(\.cn)?$/.test(host) || url.searchParams.has("X-Amz-Signature")) {
+  if (!/\.amazonaws\.com(\.cn)?$/.test(host) || isSecretLocation(url.href)) {
     return null;
   }
   // bucket.s3.region.amazonaws.com/key:
@@ -52,15 +65,18 @@ export const normalizeLocation = (text: string): LocationResult => {
   }
   if (/^https?:\/\//i.test(s) || /^file:\/\//i.test(s)) {
     let url: URL;
+    let s3: string | null;
     try {
       url = new URL(s);
+      if (url.protocol === "file:") {
+        // (/C:/data/x.csv, on Windows)
+        return { location: decodeURIComponent(url.pathname).replace(/^\/(?=[a-z]:)/i, "") };
+      }
+      s3 = s3AddressOfUrl(url);
     } catch {
-      return { error: `${s} isn't a web address Tad can read.` };
+      // (Not a URL, or a % that isn't an encoded character, as while typing one.)
+      return { error: `${s} isn't an address Tad can read.` };
     }
-    if (url.protocol === "file:") {
-      return { location: decodeURIComponent(url.pathname) };
-    }
-    const s3 = s3AddressOfUrl(url);
     if (s3 !== null) {
       return { location: s3 };
     }
@@ -89,7 +105,7 @@ export const normalizeLocation = (text: string): LocationResult => {
 const RECENT_KEY = "tad.recentLocations";
 const MAX_RECENT = 10;
 
-/** The addresses opened lately, latest first (kept in the window's local storage). */
+/** The addresses opened lately, latest first (kept in the window's local storage, but for presigned links). */
 export const recentLocations = (): string[] => {
   try {
     const v = JSON.parse(globalThis.localStorage?.getItem(RECENT_KEY) ?? "[]");
@@ -100,6 +116,9 @@ export const recentLocations = (): string[] => {
 };
 
 export const rememberLocation = (location: string): void => {
+  if (isSecretLocation(location)) {
+    return;
+  }
   try {
     const next = [location, ...recentLocations().filter((l) => l !== location)].slice(0, MAX_RECENT);
     globalThis.localStorage?.setItem(RECENT_KEY, JSON.stringify(next));
