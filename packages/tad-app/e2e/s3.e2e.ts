@@ -147,8 +147,9 @@ test("removing an S3 connection can be undone, and it's kept for next time", asy
   const source = panel.getByRole("treeitem", { name: /^Amazon S3/ });
   await expect(source).toBeVisible();
   const order = () => panel.locator('[role=treeitem][aria-level="1"]').allTextContents();
+  // (The folder is listed once it has been read, which can be after Amazon S3.)
+  await expect.poll(async () => (await order()).length).toBe(2);
   const before = await order();
-  expect(before).toHaveLength(2);
   await source.hover();
   await panel.getByRole("button", { name: /^Remove Amazon S3/ }).click();
   await expect(source).toBeHidden();
