@@ -153,6 +153,11 @@
         "mimeType": "application/vnd.apache.parquet"
       },
       {
+        "ext": "avro",
+        "name": "Avro files",
+        "role": "Viewer"
+      },
+      {
         "ext": "sqlite",
         "name": "Sqlite files",
         "role": "Viewer"
