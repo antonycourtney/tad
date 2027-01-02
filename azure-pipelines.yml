@@ -432,7 +432,7 @@ jobs:
         name: devCertificate
         displayName: "Download Apple Dev Certificate"
         inputs:
-          secureFile: "apple-dev-certificate.p12"
+          secureFile: "apple-dev-certificate-2027.p12"
       - script: npm ci
         displayName: "Install npm workspace dependencies"
       - script: "node ./tools/buildAll.js"
