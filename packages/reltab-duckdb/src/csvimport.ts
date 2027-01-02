@@ -1,5 +1,5 @@
 /**
- * Import data files (CSV, Parquet, JSON, Excel) into DuckDb.
+ * Import data files (CSV, Parquet, JSON, Avro, Excel) into DuckDb.
  */
 
 import * as log from "loglevel";
@@ -8,11 +8,11 @@ import * as fs from "fs";
 import * as fsPromises from "fs/promises";
 import { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
 import * as prettyHRTime from "pretty-hrtime";
-import { initS3 } from "./s3utils";
+import { clearAmbientCredentials, envCredentials, initS3Credentials, isS3Path, s3AccessError, S3CredentialSource } from "./s3utils";
 import { trackWork } from "./pendingWork";
 import { nonUnreservedKeywords, quoteIdent, sqlString } from "./sqlUtil";
 
-export type FileFormat = "csv" | "parquet" | "json" | "excel";
+export type FileFormat = "csv" | "parquet" | "json" | "avro" | "excel";
 
 /** Options for reading a CSV file: each is one of DuckDB's read_csv parameters. */
 export interface CsvImportOptions {
@@ -42,6 +42,8 @@ export interface ImportOptions {
   /** The file's format (default: from its name, or its contents). */
   format?: FileFormat;
   csv?: CsvImportOptions;
+  /** For files in S3: their credentials (default: the access key in the environment). One source for each database. */
+  s3Credentials?: S3CredentialSource;
 }
 
 /** File name extensions Tad reads, without the leading dot. */
@@ -55,6 +57,7 @@ const EXT_FORMATS: [string, FileFormat][] = [
   ["json.gz", "json"],
   ["jsonl.gz", "json"],
   ["ndjson.gz", "json"],
+  ["avro", "avro"],
   ["xlsx", "excel"],
   ["csv", "csv"],
   ["tsv", "csv"],
@@ -144,11 +147,14 @@ async function readHead(pathname: string, n: number): Promise<Buffer> {
   }
 }
 
-/** A local file's format from its first bytes: Parquet, Excel (a zip), JSON, or else CSV. */
+/** A local file's format from its first bytes: Parquet, Avro, Excel (a zip), JSON, or else CSV. */
 export async function sniffFormat(pathname: string): Promise<FileFormat> {
   const head = await readHead(pathname, 512);
   if (head.subarray(0, 4).toString("latin1") === "PAR1") {
     return "parquet";
+  }
+  if (head.subarray(0, 4).toString("latin1") === "Obj\u0001") {
+    return "avro"; // an Avro object container file
   }
   if (head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04) {
     return "excel";
@@ -158,6 +164,32 @@ export async function sniffFormat(pathname: string): Promise<FileFormat> {
     return "json";
   }
   return "csv";
+}
+
+/** Whether a file has zero bytes near its start, as text doesn't. */
+const looksBinary = (fd: number): boolean => {
+  const head = Buffer.alloc(4096);
+  return head.subarray(0, fs.readSync(fd, head, 0, head.length, 0)).includes(0);
+};
+
+/**
+ * Why a database file doesn't open, for DuckDB's errors about a file that
+ * isn't a database: it takes any such file for one of its own.
+ */
+export function databaseFileError(pathname: string, err: unknown): unknown {
+  const message = String((err as any)?.message ?? err);
+  if (!/not a valid DuckDB database file|file is not a database/i.test(message)) {
+    return err;
+  }
+  const name = path.basename(pathname);
+  if (fs.statSync(pathname).size === 0) {
+    return new Error(`${name} is empty.`);
+  }
+  const kind = /\.(duckdb|ddb)$/i.test(pathname) ? "DuckDB" : /\.(sqlite|sqlite3|db3)$/i.test(pathname) ? "SQLite" : "SQLite or DuckDB";
+  return new Error(
+    `${name} isn't a ${kind} database that Tad can read. It may be encrypted, which Tad doesn't support, or damaged. ` +
+      "If it's encrypted, save a copy of it without the encryption, and open that."
+  );
 }
 
 /**
@@ -178,7 +210,9 @@ export function isDatabaseFile(pathname: string): boolean {
     const n = fs.readSync(fd, head, 0, 16, 0);
     return (
       (n === 16 && head.toString("latin1") === "SQLite format 3\u0000") ||
-      (n >= 12 && head.subarray(8, 12).toString("latin1") === "DUCK")
+      (n >= 12 && head.subarray(8, 12).toString("latin1") === "DUCK") ||
+      // (x.db that isn't text: an encrypted database, which can't be opened, but isn't a CSV file either)
+      (/\.db$/i.test(pathname) && looksBinary(fd))
     );
   } catch (err) {
     return false; // a directory, or unreadable: not a database
@@ -195,7 +229,7 @@ async function dirFormat(dir: string, depth = 3): Promise<FileFormat | null> {
   for (const ent of ents) {
     if (ent.isFile() && !ent.name.startsWith(".") && !ent.name.startsWith("_")) {
       const fmt = formatFromName(ent.name);
-      if (fmt === "parquet" || fmt === "csv" || fmt === "json") {
+      if (fmt === "parquet" || fmt === "csv" || fmt === "json" || fmt === "avro") {
         return fmt;
       }
     }
@@ -217,6 +251,7 @@ const GLOB_EXT: { [f in FileFormat]: string } = {
   parquet: "parquet",
   csv: "csv",
   json: "json",
+  avro: "avro",
   excel: "xlsx",
 };
 
@@ -241,7 +276,7 @@ export async function importSource(
   if (st.isDirectory()) {
     const fmt = format ?? formatFromName(filePath) ?? (await dirFormat(filePath));
     if (fmt === null) {
-      throw new Error(`"${filePath}" has no CSV, Parquet or JSON files.`);
+      throw new Error(`"${filePath}" has no CSV, Parquet, JSON or Avro files.`);
     }
     return { format: fmt, source: path.join(filePath, "**", "*." + GLOB_EXT[fmt]), isGlob: true };
   }
@@ -315,7 +350,13 @@ const csvParams = (opts: CsvImportOptions): string[] => {
 };
 
 const readerSql = (format: FileFormat, source: string | string[], isGlob: boolean, params: string[]): string => {
-  const fn = { csv: "read_csv_auto", parquet: "read_parquet", json: "read_json_auto", excel: "read_xlsx" }[format];
+  const fn = {
+    csv: "read_csv_auto",
+    parquet: "read_parquet",
+    json: "read_json_auto",
+    avro: "read_avro",
+    excel: "read_xlsx",
+  }[format];
   // Several files are one table, with any Hive partitions' columns. A
   // single file is just itself: a folder named date=2024-01-01 above it
   // doesn't add or retype a column (#286).
@@ -405,8 +446,15 @@ export const importFile = async (
   const importStart = process.hrtime();
   const dbConn = await trackWork(() => db.connect());
   let fmt: FileFormat;
+  let noS3Credentials: string | undefined;
   try {
-    await trackWork(() => initS3(dbConn), dbConn);
+    const paths = pathList(filePath);
+    if (paths.some(isS3Path)) {
+      const credentials = opts.s3Credentials ?? envCredentials;
+      noS3Credentials = await trackWork(() => initS3Credentials(db, dbConn, credentials), dbConn);
+    } else if (paths.some(isRemotePath)) {
+      await trackWork(() => clearAmbientCredentials(db, dbConn), dbConn);
+    }
     const name = tableName ?? (await genTableName(dbConn, filePath));
     const { format, source, isGlob } = await importSource(filePath, opts.format);
     fmt = format;
@@ -422,6 +470,8 @@ export const importFile = async (
       await trackWork(() => dbConn.run(query), dbConn);
     }
     tableName = name;
+  } catch (err) {
+    throw s3AccessError(err, noS3Credentials);
   } finally {
     dbConn.closeSync();
   }

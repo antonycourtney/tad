@@ -1,5 +1,6 @@
 import url from "url";
 
+import os from "os";
 import path from "path";
 import fsPromises from "fs/promises";
 import electron, { BrowserWindow, IpcMainEvent, ipcRenderer } from "electron";
@@ -17,6 +18,7 @@ import fs from "fs";
 import log from "electron-log/main";
 import * as fileExport from "./fileExport";
 import * as pointerDebug from "./pointerDebug";
+import { trustSavedView } from "./savedSources";
 import * as staleFrameFix from "./staleFrameFix";
 import * as reltab from "reltab";
 import {
@@ -279,6 +281,35 @@ export const openDialog = async (
   }
 };
 
+/**
+ * File › Open Location: ask for an address in the window (or, with none that
+ * can, in a new one). See tadviewer's location.ts for what can be entered.
+ */
+export const openLocationDialog = async (win?: BrowserWindow) => {
+  const target = win && isInitialized(win.id) ? win : await create({ openType: "empty" });
+  runPostInit(target, () => target.webContents.send("open-location-dialog"));
+};
+
+/** What to open for an address from Open Location, or why it can't be. */
+const locationOpenParams = async (location: string): Promise<{ openParams?: OpenParams; error?: string }> => {
+  let target = location;
+  if (target === "~" || target.startsWith("~/")) {
+    target = path.join(os.homedir(), target.slice(1));
+  }
+  try {
+    if (!isIPFSPath(target) && !isGlobPath(target)) {
+      target = await fsPromises.realpath(target);
+      rememberDialogDir(target);
+    }
+    return { openParams: fileOpenParams(target) };
+  } catch (e) {
+    const err = e as any;
+    return { error: err?.code === "ENOENT" ? `There's no file at ${target}.` : String(err?.message ?? err) };
+  }
+};
+
+ipcMain.handle("locationOpenParams", (event, location: string) => locationOpenParams(location));
+
 export const newWindow = async (
   win?: BrowserWindow
 ): Promise<BrowserWindow> => {
@@ -363,6 +394,7 @@ export const saveAsDialog = async () => {
   rememberDialogDir(saveFilename);
 
   const saveStr = serialize(fileContents);
+  trustSavedView((fileContents as { dsPath: DataSourcePath }).dsPath);
   fs.writeFile(saveFilename, saveStr, (err) => {
     if (err) {
       dialog.showErrorBox("Error saving file: ", err.toString());
@@ -409,8 +441,11 @@ ipcMain.on("export-file", async (event: IpcMainEvent, exportFileReq: any) => {
   const queryStr: string = await getFilterQuery(win, what === "view" ? "view" : "rows");
   const req = reltab.deserializeQueryReq(queryStr);
   const { query, filterRowCount, columns } = req;
+  const { dsPath } = (await getAppState(win)) as { dsPath: DataSourcePath };
+  const source = (await reltab.getConnection(dsPath.sourceId)) as reltab.DbDataSource;
   await fileExport.exportFile(
     win,
+    source,
     exportFormat,
     exportPath,
     filterRowCount,

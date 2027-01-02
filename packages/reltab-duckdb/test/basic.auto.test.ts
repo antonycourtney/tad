@@ -454,7 +454,11 @@ test("DuckDb timestamp types", async () => {
   const q0 = tableQuery("timestamp_test");
   const q0res = await dbc.evalQuery(q0);
 
-  const fmtRows = getFormattedRows(q0res);
+  // (The moment reads in this computer's time zone: the same moment, with its offset.)
+  const fmtRows = getFormattedRows(q0res).map((r: any[]) => {
+    expect(r[1]).toMatch(/[-+]\d\d:\d\d$/);
+    return r.map((v, i) => (i === 1 ? new Date(v).toISOString() : v));
+  });
 
   expect(fmtRows).toMatchInlineSnapshot(`
     Array [

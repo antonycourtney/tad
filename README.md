@@ -3,7 +3,7 @@
 This repository contains the source code for [Tad](https://www.tadviewer.com), an application for viewing and analyzing tabular
 data sets.
 
-The Tad desktop application lets you quickly view and explore tabular data: CSV, TSV and Parquet files, the tables of SQLite and DuckDB database files, dataset folders and globs of Parquet or CSV files, and data piped in from another command.
+The Tad desktop application lets you quickly view and explore tabular data: CSV, TSV, Parquet and Avro files, the tables of SQLite and DuckDB database files, dataset folders and globs of Parquet or CSV files, and data piped in from another command.
 Internally, the application is powered by an in-memory instance of [DuckDB](https://duckdb.org/), a fast, embeddable database engine optimized for analytic queries.
 
 The core of Tad is a React UI component that implements a hierarchical pivot table. It lets you combine pivots (down the side and across the top), filters, aggregations, sorting, calculated columns, colors by value, and the choice, order and format of the columns. Tad delegates to a SQL database for storage and analytics, and generates SQL queries to perform all
@@ -19,7 +19,29 @@ This opens a window with a scrollable view of the whole file. A few clicks in th
 
 Tad renders the table with its own grid, which draws only the rows and columns in view. It scrolls through the whole of a large data set (millions of rows) smoothly, and asks DuckDB only for the rows on screen. A 50-million-row CSV (5.9 GB) opens in under 3 seconds on an M-series Mac.
 
+Tad also opens files that aren't on disk: **File › Open Location** (⌘L, or Ctrl+L) takes an `s3://`, `https://` or other address DuckDB reads, or a pattern such as `s3://my-bucket/logs/*.parquet` to open many files as one table. A link copied from the S3 console is opened as its `s3://` address.
+
 The [Quick Start](doc/site/quickstart.html) (Help › Quick Start Guide in the app) walks through opening files, the column menu, filters, pivot tables, saving and export.
+
+## Files in S3
+
+**Browse your buckets.** In Data sources, **+** adds an S3 connection: choose an AWS profile, and optionally one bucket or folder. Open its folders, and click a file to see it. A folder named like a file, such as Spark's `events.parquet/`, opens as one table.
+
+- The profiles are those in `~/.aws/config` and `~/.aws/credentials`. The AWS CLI sets them up: `aws configure sso` for IAM Identity Center, or `aws configure --profile NAME` for access keys. If a login has expired, run `aws sso login --profile NAME`, then open the folder or file again.
+- Each connection reads with its own profile, so connections for different AWS accounts can be open side by side.
+- Tad keeps connections for next time. The × on one removes it.
+
+**Open one address.** File › Open Location takes an `s3://` address, and so does the command line:
+
+    $ tad s3://my-bucket/path/events.parquet
+    $ tad 's3://my-bucket/logs/*.parquet'
+    $ tad s3://my-bucket/path/
+
+These use your default AWS credentials: `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (with `AWS_SESSION_TOKEN` for temporary ones), or else the profile named by `AWS_PROFILE`, or the default profile. Public buckets need none. On a Mac, an app opened from the Finder doesn't see variables set in your shell, so use an S3 connection there.
+
+**Saved views.** A `.tad` file from someone else can name a bucket and an AWS profile. Tad asks before a saved view first reads a bucket with your credentials.
+
+**Other servers.** For an S3-compatible server, set `endpoint_url` in the AWS profile, or the variable `AWS_ENDPOINT_URL_S3`.
 
 # Installing Tad
 

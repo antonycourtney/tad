@@ -166,7 +166,7 @@ export const swapColPivot = async (
       return;
     }
   }
-  const t = templatesFor(c, kind, vs.baseSchema.columns, stats, false)
+  const t = templatesFor(c, kind, vs.baseSchema.columns, stats, false, [], vs.viewParams.showsUTC(c))
     .flatMap((x) => (x.kind === "template" ? [x.t] : []))
     .find((x: CalcTemplate) => x.label.startsWith(which));
   if (t === undefined) {

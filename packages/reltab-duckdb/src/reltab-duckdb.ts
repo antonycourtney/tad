@@ -8,6 +8,7 @@ import {
 } from "@duckdb/node-api";
 import * as log from "loglevel";
 import * as os from "os";
+import * as fs from "fs";
 import * as path from "path";
 import {
   colIsNumeric,
@@ -34,13 +35,15 @@ import {
   SQLDialect,
   TextSummaryStats,
 } from "reltab"; // eslint-disable-line
-import { initS3 } from "./s3utils";
+import { databaseFileError } from "./csvimport";
 import { trackWork } from "./pendingWork";
 import { quoteIdent } from "./sqlUtil";
 
 export * from "./csvimport";
 export { quoteIdent, sqlString } from "./sqlUtil";
 export { finishPendingWork, pendingWorkCount } from "./pendingWork";
+export { initS3Credentials, isS3AccessError, isS3Path, s3AccessError } from "./s3utils";
+export type { S3Credentials, S3CredentialSource } from "./s3utils";
 
 const columnTypes = DuckDBDialect.columnTypes;
 
@@ -141,9 +144,7 @@ class ConnectionPool {
     if (this.pool.length > 0) {
       return this.pool.pop()!;
     } else {
-      const conn = await trackWork(() => this.db.connect());
-      await trackWork(() => initS3(conn), conn);
-      return conn;
+      return trackWork(() => this.db.connect());
     }
   }
 
@@ -455,24 +456,41 @@ export class DuckDBDriver implements DbDriver {
  * is / for an app opened from the Finder (so a file bigger than memory
  * didn't open, #156, #187), and the home folder from a Linux desktop.
  */
+let memoryDbCount = 0; // (each has a folder of its own)
 const instanceOptions = (dbfile: string): Record<string, string> | undefined =>
   dbfile === ":memory:" || dbfile === ""
-    ? { temp_directory: path.join(os.tmpdir(), `tad-duckdb-${process.pid}`) }
+    ? { temp_directory: path.join(os.tmpdir(), `tad-duckdb-${process.pid}-${++memoryDbCount}`) }
     : undefined;
+
+/** Opens a database (":memory:" for a new one in memory). */
+export const openDuckDB = async (dbfile: string): Promise<DuckDBDriver> => {
+  const db = await trackWork(() => DuckDBInstance.create(dbfile, instanceOptions(dbfile)));
+  // Extensions (httpfs for s3:// and https://, sqlite, excel) are installed
+  // and loaded by DuckDB when a query first needs one, not at startup.
+  // turn on fast parallel CSV loading:
+  // await db.exec("SET experimental_parallel_csv=true;");
+  const dbConn = await trackWork(() => db.connect());
+  return new DuckDBDriver(dbfile, db, dbConn);
+};
 
 const duckdbDataSourceProvider: DataSourceProvider = {
   providerName: "duckdb",
   connect: async (resourceId: any): Promise<DataSourceConnection> => {
     const dbfile = resourceId as string;
-    const db = await trackWork(() => DuckDBInstance.create(dbfile, instanceOptions(dbfile)));
-    // Extensions (httpfs for s3:// and https://, sqlite, excel) are installed
-    // and loaded by DuckDB when a query first needs one, not at startup.
-    // turn on fast parallel CSV loading:
-    // await db.exec("SET experimental_parallel_csv=true;");
-    const dbConn = await trackWork(() => db.connect());
-    const driver = new DuckDBDriver(dbfile, db, dbConn);
-    const dsConn = new DbDataSource(driver);
-    return dsConn;
+    // (DuckDB would make a new, empty database there.)
+    if (dbfile !== "" && dbfile !== ":memory:" && !/^\w{2,}:/.test(dbfile) && !fs.existsSync(dbfile)) {
+      throw new Error(`There's no file at ${dbfile}.`);
+    }
+    try {
+      const driver = await openDuckDB(dbfile);
+      if (/\.(sqlite|sqlite3|db3|db)$/i.test(dbfile)) {
+        // (A SQLite file isn't read until it's asked for its tables.)
+        await driver.runSqlQuery("SELECT count(*) AS n FROM duckdb_tables()");
+      }
+      return new DbDataSource(driver);
+    } catch (err) {
+      throw databaseFileError(dbfile, err);
+    }
   },
 };
 

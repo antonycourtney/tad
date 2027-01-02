@@ -5,6 +5,7 @@
  */
 import * as React from "react";
 import { DateFormatOptions, formatDateAs } from "../../DateFormatOptions";
+import { TimeZoneFormatOptions } from "../../TimeZoneFormatOptions";
 import { StateRef } from "oneref";
 import { ColumnKind, Schema } from "reltab";
 import * as actions from "../../actions";
@@ -96,9 +97,12 @@ export interface FormatEditorProps {
 }
 
 /** What a format does, in a few words (as the header menu's Format… shows it). */
-export function formatSummary(opts: NumFormatOptions | TextFormatOptions | DateFormatOptions): string {
+export function formatSummary(opts: NumFormatOptions | TextFormatOptions | DateFormatOptions | TimeZoneFormatOptions): string {
   if (opts instanceof TextFormatOptions) {
     return opts.urlsAsHyperlinks ? "URLs as links" : "Plain text";
+  }
+  if (opts instanceof TimeZoneFormatOptions) {
+    return opts.timeZone === "UTC" ? "In UTC" : "In this computer’s time zone";
   }
   if (opts instanceof DateFormatOptions) {
     return "Like " + formatDateAs("2026-07-13", opts.dateFormat);

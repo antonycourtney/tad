@@ -17,6 +17,7 @@ import { saveStdin, wantsStdin, withStdinFile } from "./stdinFile";
 import * as appMenu from "./appMenu";
 import * as appWindow from "./appWindow";
 import * as updater from "./updater";
+import { openSavedSources, registerSavedSourceHandlers } from "./savedSources";
 import electron, { BrowserWindow, contextBridge, ipcMain } from "electron";
 import fs from "fs";
 
@@ -83,12 +84,12 @@ class ElectronTransportServer implements TransportServer {
  *
  */
 
-let mainInitialized = false;
+let mainInitialized: Promise<void> | undefined;
 
-const initMainAsync = async (options: any): Promise<void> => {
-  if (mainInitialized) {
-    return;
-  }
+/** Once, for the first window (a second may open before it's done). */
+const initMainAsync = (options: any): Promise<void> => (mainInitialized ??= initMain(options));
+
+const initMain = async (options: any): Promise<void> => {
   let rtOptions: any = {};
 
   if (options["show-queries"]) {
@@ -129,7 +130,9 @@ const initMainAsync = async (options: any): Promise<void> => {
   const ts = new ElectronTransportServer();
   serverInit(ts);
 
-  mainInitialized = true;
+  // The S3 connections kept in Data sources (at first, one for the AWS
+  // credentials Tad was started with, if any: see savedSources.ts):
+  await openSavedSources();
 };
 
 const newWindowFromDSPath = async (path: DataSourcePath) => {
@@ -149,6 +152,7 @@ const remotableNewWindowFromDSPath = (
 const appInit = (options: any) => {
   // log.log('appInit: ', options)
   ipcMain.handle("initMain", async (event) => initMainAsync(options));
+  registerSavedSourceHandlers();
   // The region's locale, for numbers (#175); TAD_NUMBER_LOCALE overrides it (tests):
   ipcMain.handle("numberLocale", () => process.env.TAD_NUMBER_LOCALE || app.getSystemLocale());
   ipcMain.handle("errorDialog", (event, title, msg, fatal) =>

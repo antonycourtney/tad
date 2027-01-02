@@ -8,10 +8,11 @@
  */
 import * as React from "react";
 import { DateFormatOptions } from "../../DateFormatOptions";
+import { TimeZoneFormatOptions } from "../../TimeZoneFormatOptions";
 import { calcInfo } from "../../calcColumns";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { StateRef } from "oneref";
-import { AggFn } from "reltab";
+import { AggFn, hasTimeZone } from "reltab";
 import * as actions from "../../actions";
 import * as columnActions from "../../columnActions";
 import { nCols } from "../../columnActions";
@@ -157,10 +158,12 @@ const ColumnMenu: React.FC<HeaderMenuProps> = ({ column, viewState, stateRef }) 
   const format =
     editableFormat({ column }, viewParams, schema) ??
     (ct.kind === "date" || ct.kind === "timestamp"
-      ? ownDate instanceof DateFormatOptions
+      ? ownDate instanceof DateFormatOptions || ownDate instanceof TimeZoneFormatOptions
         ? ownDate
         : ct.kind === "date" || calcInfo(viewParams.calcColumns.find((c) => c.id === column)?.sql ?? "").grain
         ? new DateFormatOptions()
+        : hasTimeZone(ct)
+        ? new TimeZoneFormatOptions()
         : null
       : null);
   const isCalc = viewParams.calcColumns.some((c) => c.id === column);

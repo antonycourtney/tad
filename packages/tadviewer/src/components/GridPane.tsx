@@ -3,10 +3,13 @@ import { mutableGet, StateRef } from "oneref";
 import * as React from "react";
 import { useRef } from "react";
 import * as reltab from "reltab";
+import { hasTimeZone } from "reltab";
 import { AppState } from "../AppState";
 import { DataRow } from "../PagedDataView";
 import { shownParams, shownSchema, ViewState } from "../ViewState";
-import { FX_ID } from "../calcColumns";
+import { calcInfo, FX_ID } from "../calcColumns";
+import { DateFormatOptions, formatDateAs, GRAIN_FORMATS } from "../DateFormatOptions";
+import { isoOfDuckDBTime } from "../TimeZoneFormatOptions";
 import * as actions from "../actions";
 import * as columnActions from "../columnActions";
 import * as colSel from "../columnSelection";
@@ -473,6 +476,16 @@ const GridPaneInternal: React.FunctionComponent<GridPaneProps> = ({
             v = Number(key);
           } else if (kind === "date") {
             v = key;
+          } else if (kind === "timestamp" && viewParams.isDatePeriod(cid)) {
+            // (A month's key is its first day, at 00:00:00.)
+            const calc = viewParams.calcColumns.find((c) => c.id === cid)!;
+            const f = viewParams.columnFormats.get(cid);
+            return formatDateAs(key, f instanceof DateFormatOptions ? f.dateFormat : GRAIN_FORMATS[calcInfo(calc.sql).grain!][0]);
+          } else if (kind === "timestamp" && hasTimeZone(baseSchema.columnType(cid))) {
+            v = isoOfDuckDBTime(key);
+            if (v === null) {
+              return key;
+            }
           } else {
             return key;
           }

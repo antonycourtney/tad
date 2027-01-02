@@ -14,6 +14,8 @@
 import * as reltab from "reltab";
 import type { AggSpec, AggSpecMap } from "./aggtree";
 import {
+  hasTimeZone,
+  utcTimeString,
   aggAsFormula,
   aggFormula,
   aggResultKind,
@@ -81,6 +83,9 @@ export const sortIdValue = (sortId: string): string | null => {
 const keyScalar = (v: any, ct: ColumnType): Scalar => {
   if (v == null) {
     return null;
+  }
+  if (hasTimeZone(ct)) {
+    return utcTimeString(v); // (the same key in every time zone, as it's saved in sort keys)
   }
   if (v instanceof Date || ct.kind === "date" || ct.kind === "timestamp") {
     return ct.stringRender(v);

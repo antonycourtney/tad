@@ -17,6 +17,7 @@ export const openExportBeginDialog = async (
 
 export const exportFile = async (
   win: BrowserWindow,
+  source: DbDataSource,
   exportFormat: ExportFormat,
   exportPath: string,
   filterRowCount: number,
@@ -25,9 +26,9 @@ export const exportFile = async (
   columns?: ExportColumn[]
 ) => {
   if (exportFormat === "csv") {
-    return copyTo(win, exportPath, query, "FORMAT csv, HEADER true", columns);
+    return copyTo(win, source, exportPath, query, "FORMAT csv, HEADER true", columns);
   } else if (exportFormat === "parquet") {
-    return exportParquet(win, exportPath, query, parquetExportOptions, columns);
+    return exportParquet(win, source, exportPath, query, parquetExportOptions, columns);
   } else {
     console.error("Unsupported export format: ", exportFormat);
   }
@@ -39,13 +40,15 @@ const sqlString = (s: string): string => "'" + s.replace(/'/g, "''") + "'";
 const PARQUET_COMPRESSIONS = ["snappy", "zstd", "gzip", "lz4", "brotli", "uncompressed"];
 
 /**
- * Write a query's rows to a file with DuckDB's COPY (#217): the columns
+ * Write a query's rows to a file with DuckDB's COPY (#217), in the database
+ * of the view's own data source (an S3 connection has its own): the columns
  * under their display names (made unique), the path quoted. With `columns`
  * (the view as shown, #144), those columns, in that order, by those names;
  * a pivot's column only on rows at least its depth.
  */
 const copyTo = async (
   win: BrowserWindow,
+  appRtc: DbDataSource,
   saveFilename: string,
   query: reltab.QueryExp,
   formatOptions: string,
@@ -58,7 +61,6 @@ const copyTo = async (
     exportPercent: 0,
   });
   try {
-    const appRtc = reltab.getExportConnection() as DbDataSource;
     const schema = await appRtc.getSchema(query);
     const baseQuery = await appRtc.getSqlForQuery(query);
     const used = new Set<string>();
@@ -98,6 +100,7 @@ const copyTo = async (
 
 const exportParquet = (
   win: BrowserWindow,
+  source: DbDataSource,
   saveFilename: string,
   query: reltab.QueryExp,
   parquetExportOptions: ParquetExportOptions,
@@ -105,5 +108,5 @@ const exportParquet = (
 ) => {
   const requested = String(parquetExportOptions.compression ?? "snappy").toLowerCase();
   const compression = PARQUET_COMPRESSIONS.includes(requested) ? requested : "snappy";
-  return copyTo(win, saveFilename, query, `FORMAT parquet, COMPRESSION ${compression}`, columns);
+  return copyTo(win, source, saveFilename, query, `FORMAT parquet, COMPRESSION ${compression}`, columns);
 };

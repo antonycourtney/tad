@@ -18,7 +18,7 @@ import * as React from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Immutable from "immutable";
 import { StateRef } from "oneref";
-import { AggFn, aggFns, ColumnKind, defaultAggFn, Schema } from "reltab";
+import { AggFn, aggFns, ColumnKind, defaultAggFn, hasTimeZone, localTimeString, Schema, utcTimeString } from "reltab";
 import * as columnActions from "../../columnActions";
 import { nCols } from "../../columnActions";
 import * as sel from "../../columnSelection";
@@ -48,6 +48,7 @@ import { ChevronDown } from "./icons";
 import * as calcActions from "../../calcActions";
 import { calcInfo, hasPartNames, partName, rangeLabel } from "../../calcColumns";
 import { DateFormatOptions, formatDateAs, GRAIN_FORMATS } from "../../DateFormatOptions";
+import { TimeZoneChoice } from "../../TimeZoneFormatOptions";
 import { canCalc, NewColumnSub } from "./NewColumnMenu";
 import "./ui.css";
 import { getNumberLocale } from "../../numberLocale";
@@ -453,7 +454,7 @@ const middleLoaded = (viewState: ViewState, c: string): any => {
 interface LabelChoices {
   /** The row's label: Format for a date, Show as for a number. */
   label: string;
-  options: { text: string; patch: Record<string, any>; what: string }[];
+  options: { text: string; title?: string; patch: Record<string, any>; what: string }[];
   /** The option that's on. */
   on: number;
 }
@@ -483,6 +484,23 @@ export const labelChoices = (viewState: ViewState, c: string, example?: any): La
         what: "Dates as " + formatDateAs(text, id),
       })),
       on: ids.indexOf(cur),
+    };
+  }
+  if (hasTimeZone(ct)) {
+    const v = sample ?? new Date();
+    const zones: { text: string; title: string; timeZone: TimeZoneChoice }[] = [
+      { text: "This computer’s", title: localTimeString(v), timeZone: "local" },
+      { text: "UTC", title: utcTimeString(v), timeZone: "UTC" },
+    ];
+    return {
+      label: "Time zone",
+      options: zones.map(({ text, title, timeZone }) => ({
+        text,
+        title,
+        patch: { timeZone },
+        what: timeZone === "UTC" ? "Times in UTC" : "Times in this computer’s time zone",
+      })),
+      on: vp.showsUTC(c) ? 1 : 0,
     };
   }
   if (ct.kind !== "integer" && ct.kind !== "real") {
@@ -688,7 +706,7 @@ const ColumnsCard: React.FC<ColumnCardProps & { columns: string[]; setTitle?: st
           label={labels.label}
           className="tui-wrap"
           vals={[labels.on]}
-          options={labels.options.map((o, i) => ({ v: i, label: o.text, title: o.text }))}
+          options={labels.options.map((o, i) => ({ v: i, label: o.text, title: o.title ?? o.text }))}
           allOwn={own}
           apply={(i) => columnActions.setFormats([one!], () => labels.options[i].patch, labels.options[i].what, stateRef)}
         />

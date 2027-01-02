@@ -161,7 +161,9 @@ function mkEngineReqHandler<Req, Resp>(
 
 const handleDbConnEvalQuery = mkEngineReqHandler(dbConnEvalQuery);
 const handleDbConnRowCount = mkEngineReqHandler(dbConnRowCount);
-const handleDbConnGetRootNode = mkEngineReqHandler(dbConnGetRootNode);
+// (Asked for as a source is opened, so it's listed again if it had been removed.)
+const handleDbConnGetRootNode = async ({ engine }: EngineReq<unknown>): Promise<DataSourceNode> =>
+  dbConnGetRootNode(await listConnection(engine));
 const handleDbConnGetChildren = mkEngineReqHandler(dbConnGetChildren);
 const handleDbConnGetTableName = mkEngineReqHandler(dbConnGetTableName);
 const handleDbConnGetTableSchema = mkEngineReqHandler(dbConnGetTableSchema);
@@ -180,39 +182,27 @@ let instanceCache: { [key: string]: Promise<DataSourceConnection> } = {};
 
 let resolvedConnections: DataSourceConnection[] = [];
 
-let exportConnection: DataSourceConnection | null = null;
-
-export function getExportConnection(): DataSourceConnection | null {
-  return exportConnection;
-}
-
 /*
  * internal utility to record a DataSourceConnection in our connection cache
  * when the initial connection promise resolves.
  */
 const saveOnResolve = async (
   pconn: Promise<DataSourceConnection>,
-  hidden: boolean,
-  forExport: boolean
+  hidden: boolean
 ): Promise<DataSourceConnection> => {
   const c = await pconn;
   if (!hidden) {
     resolvedConnections.push(c);
-  }
-  if (forExport) {
-    exportConnection = c;
   }
   return c;
 };
 
 interface GetConnectionOptions {
   hidden: boolean; // hidden connections won't appear in getDataSources list
-  forExport: boolean; // if true, use this connection for queries when exporting
 }
 
 const defaultGetConnectionOptions: GetConnectionOptions = {
   hidden: false,
-  forExport: false,
 };
 
 /**
@@ -239,12 +229,38 @@ export async function getConnection(
     }
     connPromise = saveOnResolve(
       provider.connect(resourceId),
-      opts.hidden,
-      opts.forExport
+      opts.hidden
     );
     instanceCache[key] = connPromise;
   }
   return connPromise;
+}
+
+const isSource = (id: DataSourceId) => (c: DataSourceConnection) =>
+  c.sourceId.providerName === id.providerName && c.sourceId.resourceId === id.resourceId;
+
+/**
+ * Connect to a data source, and list it (getDataSources), as when it's opened:
+ * it may have been taken off the list. `at`: where in the list (default: the end).
+ */
+export async function listConnection(sourceId: DataSourceId, at?: number): Promise<DataSourceConnection> {
+  const conn = await getConnection(sourceId);
+  const listed = resolvedConnections.some(isSource(conn.sourceId));
+  if (!listed) {
+    resolvedConnections.splice(at ?? resolvedConnections.length, 0, conn);
+  }
+  return conn;
+}
+
+/**
+ * Take a data source off the list of data sources (getDataSources), as when
+ * it's removed from Data sources. It stays connected, as another window may
+ * be showing a table from it. Returns where in the list it was (-1: it wasn't).
+ */
+export function unlistConnection(sourceId: DataSourceId): number {
+  const at = resolvedConnections.findIndex(isSource(sourceId));
+  resolvedConnections = resolvedConnections.filter((c) => !isSource(sourceId)(c));
+  return at;
 }
 
 const connectionNodeId = async (

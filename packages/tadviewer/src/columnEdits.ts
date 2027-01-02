@@ -14,7 +14,8 @@
  */
 import * as reltab from "reltab";
 import { DateFormatOptions } from "./DateFormatOptions";
-import { Schema } from "reltab";
+import { TimeZoneFormatOptions } from "./TimeZoneFormatOptions";
+import { hasTimeZone, Schema } from "reltab";
 import type { ViewAgg } from "./components/ui/aggs";
 import { FormatOptions } from "./FormatOptions";
 import { NumFormatOptions } from "./NumFormatOptions";
@@ -350,9 +351,16 @@ export function setFormats(vp: ViewParams, schema: Schema, cs: string[], patch: 
     let f = vp.getColumnFormat(schema, c);
     const kind = schema.columnType(c).kind;
     if (f == null && (kind === "date" || kind === "timestamp")) {
-      f = new DateFormatOptions();
+      f = hasTimeZone(schema.columnType(c)) && !vp.isDatePeriod(c) ? new TimeZoneFormatOptions() : new DateFormatOptions();
     }
-    if (!(f instanceof NumFormatOptions || f instanceof TextFormatOptions || f instanceof DateFormatOptions)) {
+    if (
+      !(
+        f instanceof NumFormatOptions ||
+        f instanceof TextFormatOptions ||
+        f instanceof DateFormatOptions ||
+        f instanceof TimeZoneFormatOptions
+      )
+    ) {
       continue;
     }
     const p = patch(f, c);

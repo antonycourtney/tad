@@ -8,6 +8,7 @@ import OneRef, { mkRef, refContainer, mutableGet, StateRef } from "oneref";
 import {
   AppPane,
   AppPaneBaseProps,
+  DataSourceHost,
   ExportFormat,
   ParquetExportOptions,
 } from "tadviewer";
@@ -49,6 +50,14 @@ const newWindowFromDSPath = (
   dsPath: DataSourcePath,
   stateRef: StateRef<AppState>
 ) => ipcRenderer.invoke("newWindowFromDSPath", dsPath);
+
+// Data sources' S3 connections, kept by the main process (see app/savedSources.ts):
+const dataSourceHost: DataSourceHost = {
+  awsProfiles: () => ipcRenderer.invoke("awsProfiles"),
+  addS3Connection: (spec) => ipcRenderer.invoke("addS3Connection", spec),
+  removeDataSource: (sourceId) => ipcRenderer.invoke("removeDataSource", sourceId),
+  restoreDataSource: () => ipcRenderer.invoke("restoreDataSource"),
+};
 
 type InitInfo = {
   connKey: DataSourceId;
@@ -123,6 +132,12 @@ async function openFromOpenParams(
   if (openParams) {
     [targetDSPath, viewParams] = openParamsDSPath(openParams);
     if (targetDSPath !== null) {
+      if (
+        openParams.openType === "tad" &&
+        !(await ipcRenderer.invoke("mayOpenSavedView", openParams.fileBaseName, targetDSPath))
+      ) {
+        return;
+      }
       await actions.openDataSourcePath(
         targetDSPath,
         stateRef,
@@ -211,6 +226,20 @@ const init = async () => {
             what,
           })
         }
+        dataSourceHost={dataSourceHost}
+        onOpenLocation={(location: string) => {
+          ipcRenderer
+            .invoke("locationOpenParams", location)
+            .then(({ openParams, error }: { openParams?: OpenParams; error?: string }) => {
+              if (error !== undefined) {
+                throw new Error(error);
+              }
+              return openFromOpenParams(openParams, stateRef);
+            })
+            .catch((err) =>
+              actions.setOpenError({ title: openTitle(location), message: openErrorText(err) }, stateRef)
+            );
+        }}
       />
     );
     const tRender = performance.now();
@@ -220,6 +249,10 @@ const init = async () => {
     // A file that doesn't open leaves the window empty: say why, and offer
     // Retry or Close Window (#265, #305).
     const openParams = (window as any).openParams as OpenParams | undefined;
+    // An empty window shows Data sources, from which to open something:
+    if (openParams === undefined || openParams.openType === "empty") {
+      await actions.setActivity("DataSource", stateRef);
+    }
     try {
       await openFromOpenParams(openParams, stateRef);
     } catch (err) {
@@ -301,6 +334,7 @@ const init = async () => {
       const { percentComplete } = req;
       actions.setExportProgress(percentComplete, stateRef);
     });
+    ipcRenderer.on("open-location-dialog", () => actions.setOpenLocationDialogOpen(true, stateRef));
     ipcRenderer.on("open-file", (event, req) => {
       const { openParams } = req;
       openFromOpenParams(openParams, stateRef).catch((err) =>

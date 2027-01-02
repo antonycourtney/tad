@@ -20,6 +20,7 @@ import {
   uniqueName,
 } from "../src/calcColumns";
 import * as edits from "../src/columnEdits";
+import { isoOfDuckDBTime, TimeZoneFormatOptions } from "../src/TimeZoneFormatOptions";
 import { DATE_FORMATS, DateFormatId, DateFormatOptions, formatDateAs, GRAIN_FORMATS } from "../src/DateFormatOptions";
 import { NumFormatOptions } from "../src/NumFormatOptions";
 import { ViewParams } from "../src/ViewParams";
@@ -372,4 +373,24 @@ describe("date formats (as in the mock-up)", () => {
     expect(calcInfo("floor(revenue / 500) * 500")).toEqual({ range: 500 });
     expect(calcInfo("floor(revenue / 500) * 100")).toEqual({});
   });
+});
+
+test("a column of moments in UTC: its months and hours are in UTC too", () => {
+  const sql = (utc: boolean, label: string) => {
+    const t = templatesFor("at", "timestamp", ["at"], null, false, [], utc).find((x) => x.kind === "template" && x.t.label === label);
+    return t?.kind === "template" ? t.t.sql : undefined;
+  };
+  expect(sql(false, "Month")).toBe("date_trunc('month', \"at\")"); // (AT is a keyword)
+  expect(sql(true, "Month")).toBe("date_trunc('month', timezone('UTC', \"at\"))");
+  // They're still known for what they are (so they show as 2024-07, and as 7):
+  expect(calcInfo(sql(true, "Month")!)).toEqual({ grain: "month" });
+  expect(calcInfo(sql(true, "Hour of the day")!)).toEqual({ part: "hour" });
+  expect(calcInfo("year(greatest(a, b))")).toEqual({});
+});
+
+test("a pivot row's key for a moment, as DuckDB writes it", () => {
+  expect(isoOfDuckDBTime("2024-07-01 05:00:00-07")).toBe("2024-07-01T12:00:00.000Z");
+  expect(isoOfDuckDBTime("2024-07-01 05:30:00.123456+05:30")).toBe("2024-07-01T00:00:00.123456Z");
+  expect(isoOfDuckDBTime("2024-07-01 05:00:00")).toBeNull();
+  expect(new TimeZoneFormatOptions({ timeZone: "UTC" }).getFormatter()(new Date(0))).toBe("1970-01-01T00:00:00.000Z");
 });

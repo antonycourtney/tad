@@ -28,6 +28,7 @@ export type DataSourceProviderName =
   | "sqlite"
   | "snowflake"
   | "localfs"
+  | "s3"
   | "motherduck";
 
 export interface DataSourceId {
@@ -46,6 +47,8 @@ export interface DataSourceNode {
   displayName: string;
   description?: string;
   isContainer: boolean; // true iff this node can have children
+  /** On the last of a container's children: it has more, which weren't listed. */
+  moreNotListed?: boolean;
 }
 
 export interface EvalQueryOptions {

@@ -71,6 +71,13 @@ export const createMenu = () => {
         appWindow.openDialog("openDirectory", asBrowserWindow(focusedWindow));
       },
     },
+    {
+      label: "Open Location...",
+      accelerator: "CmdOrCtrl+L",
+      click: (item: MenuItem, focusedWindow: BaseWindow | undefined) => {
+        appWindow.openLocationDialog(asBrowserWindow(focusedWindow));
+      },
+    },
 
     separatorMenuItem,
     {
